@@ -47,4 +47,28 @@ export default defineSchema({
     gatewayTxnRef: v.optional(v.string()),
     holdUntil: v.number(),
   }).index("by_orderCode", ["orderCode"]),
+
+  siteConfig: defineTable({
+    key: v.string(),
+    value: v.any(),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.string()),
+  }).index("by_key", ["key"]),
+
+  adminUsers: defineTable({
+    username: v.string(),
+    displayName: v.string(),
+    role: v.union(v.literal("owner"), v.literal("staff")),
+    salt: v.string(),
+    passwordHash: v.string(),
+    createdAt: v.number(),
+  }).index("by_username", ["username"]),
+
+  adminSessions: defineTable({
+    token: v.string(),
+    username: v.string(),
+    role: v.union(v.literal("owner"), v.literal("staff")),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  }).index("by_token", ["token"]),
 });

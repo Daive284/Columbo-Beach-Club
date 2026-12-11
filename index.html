@@ -8,25 +8,28 @@
   <script src="./vendor/convex.bundle.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --gold: #C59B27;
       --gold-dark: #9E720C;
       --gold-soft: #FEF9EC;
+      --ivory: #FFFDF9;
+      --sand-surface: #FAF6EE;
+      --sand-border: #E6DAC6;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      font-family: 'DM Sans', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #F8FAFC;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #FAF7F2;
       color: #0F172A;
       overflow: hidden;
       user-select: none;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
-    .font-outfit { font-family: 'Montserrat', 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; }
-    .font-serif-lux { font-family: 'Montserrat', 'DM Sans', sans-serif; letter-spacing: -0.02em; }
+    .font-outfit { font-family: 'Be Vietnam Pro', sans-serif; font-variant-numeric: tabular-nums; }
+    .font-serif-lux { font-family: 'Be Vietnam Pro', sans-serif; letter-spacing: -0.02em; }
 
     /* Luxury Gold Gradient & Glass Effects */
     .bg-gold-lux {
@@ -59,11 +62,12 @@
       transform: translateY(-4px) scale(1.06);
     }
 
-    /* Map Viewport & Stage */
+    /* Map Viewport & Stage — Architectural Studio Canvas */
     #mapViewport {
       position: relative;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 38%, #FFFDF9 0%, #F1F5F9 100%);
+      background:
+        radial-gradient(circle at 50% 42%, #F8FAFC 0%, #EAF0F6 100%);
       touch-action: none;
       cursor: grab;
     }
@@ -77,110 +81,246 @@
       transform-origin: 0 0;
       will-change: transform;
     }
+    #clubFloorplanSvg {
+      border-radius: 18px;
+      box-shadow:
+        0 20px 44px -16px rgba(15, 23, 42, 0.16),
+        0 4px 14px -4px rgba(15, 23, 42, 0.08),
+        0 0 0 1px rgba(148, 163, 184, 0.28);
+    }
 
     /* Pool shimmer animation */
     @keyframes poolRipple {
-      0%, 100% { opacity: 0.28; stroke-dashoffset: 0; }
-      50% { opacity: 0.65; stroke-dashoffset: 22; }
+      0%, 100% { opacity: 0.22; stroke-dashoffset: 0; }
+      50% { opacity: 0.56; stroke-dashoffset: 24; }
     }
-    .pool-shimmer { animation: poolRipple 6.5s ease-in-out infinite; }
+    .pool-shimmer { animation: poolRipple 7s ease-in-out infinite; }
+    .pool-shimmer-slow { animation: poolRipple 9.5s ease-in-out infinite reverse; }
 
-    /* Modern Venue Table Markers */
+    /* Selected Table Beacon Pulse */
+    @keyframes selectedBeacon {
+      0%, 100% { box-shadow: 0 0 0 2.5px #F5C451, 0 0 0 5px rgba(245, 196, 81, 0.24), 0 10px 22px -4px rgba(15, 23, 42, 0.42); }
+      50% { box-shadow: 0 0 0 2.5px #FDE047, 0 0 0 9px rgba(245, 196, 81, 0.08), 0 12px 26px -4px rgba(15, 23, 42, 0.46); }
+    }
+
+    /* Tactile Architectural Ceramic Table Buttons */
     .table-marker {
+      --chip-edge: rgba(15, 23, 42, 0.32);
       position: absolute;
       transform: translate(-50%, -50%) scale(1);
-      min-width: 37px;
-      height: 26px;
-      padding: 0 5px;
+      min-width: 38px;
+      height: 27px;
+      padding: 0 5.5px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 8px;
-      font-family: 'Montserrat', 'DM Sans', sans-serif;
+      border-radius: 8.5px;
+      font-family: 'Be Vietnam Pro', sans-serif;
       font-size: 10.5px;
       font-weight: 800;
-      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
       cursor: pointer;
-      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease, box-shadow 0.2s ease, filter 0.2s ease;
-      box-shadow: 0 3px 7px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.2s ease,
+        box-shadow 0.18s ease,
+        filter 0.18s ease,
+        background 0.2s ease;
+      box-shadow:
+        0 2px 0 var(--chip-edge),
+        0 5px 11px -3px rgba(15, 23, 42, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
       border: 1.5px solid rgba(255, 255, 255, 0.94);
       z-index: 10;
       white-space: nowrap;
-      text-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.28);
+      text-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.24);
+      outline: none;
+    }
+    .table-marker:focus-visible {
+      z-index: 48;
+      box-shadow: 0 0 0 3px #F5C451, 0 8px 18px rgba(15, 23, 42, 0.3);
     }
     .table-marker:hover {
       z-index: 45;
-      transform: translate(-50%, -50%) scale(1.15);
-      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      transform: translate(-50%, -58%) scale(1.14);
+      box-shadow:
+        0 4px 0 var(--chip-edge),
+        0 14px 24px -6px rgba(15, 23, 42, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
       filter: brightness(1.06);
     }
-    .table-marker.is-selected {
-      z-index: 40;
-      transform: translate(-50%, -50%) scale(1.2);
-      box-shadow: 0 0 0 3px #FACC15, 0 10px 24px rgba(15, 23, 42, 0.34);
+    .table-marker:active {
+      transform: translate(-50%, -48%) scale(1.02);
+      box-shadow:
+        0 1px 0 var(--chip-edge),
+        0 3px 6px -2px rgba(15, 23, 42, 0.24),
+        inset 0 1px 2px rgba(15, 23, 42, 0.2);
     }
-    .table-marker.is-in-cart {
-      box-shadow: 0 0 0 2.5px #10B981, 0 8px 18px rgba(5, 150, 105, 0.36);
-    }
-    .table-marker.is-dimmed {
-      opacity: 0.22;
-      transform: translate(-50%, -50%) scale(0.86);
-      z-index: 4;
-    }
-    .table-marker.is-dimmed:hover {
-      opacity: 0.9;
-      transform: translate(-50%, -50%) scale(1.05);
-      z-index: 45;
-    }
+
+    /* Refined Resort Palette (Harmonized 8 Zones matching Venue Map) */
     .table-marker.status-available { background: linear-gradient(180deg, #334155 0%, #1E293B 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-vip { background: linear-gradient(180deg, #22C55E 0%, #15803D 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-s { background: linear-gradient(180deg, #14B8A6 0%, #0F766E 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-a { background: linear-gradient(180deg, #FB923C 0%, #EA580C 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-b { background: linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-c { background: linear-gradient(180deg, #8B5CF6 0%, #6D28D9 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-d { background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-e { background: linear-gradient(180deg, #F43F5E 0%, #BE185D 100%); color: #FFFFFF; }
-    .table-marker.status-available.zone-f { background: linear-gradient(180deg, #0891B2 0%, #115E59 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-vip { --chip-edge: #0E5A30; background: linear-gradient(180deg, #1E9E58 0%, #157A42 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-s { --chip-edge: #084E49; background: linear-gradient(180deg, #139A91 0%, #0D736C 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-a { --chip-edge: #9A3F09; background: linear-gradient(180deg, #E87429 0%, #C95712 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-b { --chip-edge: #153C85; background: linear-gradient(180deg, #3273DC 0%, #1F55B5 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-c { --chip-edge: #43228E; background: linear-gradient(180deg, #7C4FE0 0%, #5E34BD 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-d { --chip-edge: #0C5682; background: linear-gradient(180deg, #279CD8 0%, #1378B2 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-e { --chip-edge: #80173E; background: linear-gradient(180deg, #D93A73 0%, #B02357 100%); color: #FFFFFF; }
+    .table-marker.status-available.zone-f { --chip-edge: #084251; background: linear-gradient(180deg, #11819B 0%, #0C5F73 100%); color: #FFFFFF; }
+
+    /* Booking Status States */
     .table-marker.status-holding {
-      background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%);
-      color: #451A03;
-      border-color: #FFFFFF;
+      --chip-edge: #B45309;
+      background: linear-gradient(180deg, #FEF3C7 0%, #FDE047 100%);
+      color: #78350F;
+      border-color: #F59E0B;
       text-shadow: none;
     }
     .table-marker.status-reserved {
-      background: linear-gradient(180deg, #FEE2E2 0%, #FECACA 100%);
-      color: #991B1B;
-      border-color: #F87171;
+      --chip-edge: #94A3B8;
+      background: repeating-linear-gradient(
+        -45deg,
+        #E2E8F0,
+        #E2E8F0 4px,
+        #F1F5F9 4px,
+        #F1F5F9 8px
+      );
+      color: #64748B;
+      border-color: #CBD5E1;
       text-decoration: line-through;
       text-shadow: none;
-      opacity: 0.88;
+      opacity: 0.86;
+      cursor: not-allowed;
+      box-shadow: 0 1px 0 #CBD5E1, inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+    .table-marker.status-reserved:hover {
+      transform: translate(-50%, -52%) scale(1.05);
+      filter: none;
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.14);
     }
 
-    /* Bouncy Cutout PNG Hover Preview above table */
+    /* Active Selected Table — Obsidian & Champagne Gold */
+    .table-marker.is-selected {
+      z-index: 42;
+      --chip-edge: #020617;
+      background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%) !important;
+      color: #FDE68A !important;
+      border-color: #F5C451 !important;
+      text-decoration: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      transform: translate(-50%, -54%) scale(1.18);
+      animation: selectedBeacon 2.4s ease-in-out infinite;
+    }
+    .table-marker.is-selected.status-reserved {
+      color: #FCA5A5 !important;
+      text-decoration: line-through;
+    }
+
+    /* In-Cart Check Badge */
+    .table-marker.is-in-cart {
+      box-shadow: 0 0 0 2.5px #10B981, 0 8px 18px rgba(5, 150, 105, 0.34);
+    }
+    .table-cart-dot {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #059669;
+      color: #FFFFFF;
+      border: 1.5px solid #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.45);
+      pointer-events: none;
+    }
+    .table-hold-dot {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #F59E0B;
+      border: 1.5px solid #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
+      pointer-events: none;
+    }
+
+    .table-marker.is-dimmed {
+      opacity: 0.2;
+      transform: translate(-50%, -50%) scale(0.86);
+      z-index: 4;
+      filter: saturate(0.45);
+    }
+    .table-marker.is-dimmed:hover {
+      opacity: 0.92;
+      transform: translate(-50%, -54%) scale(1.06);
+      filter: saturate(1);
+      z-index: 45;
+    }
+
+    /* Elevated Hover Preview Card above Table Button */
     .table-hover-cutout {
       position: absolute;
       left: 50%;
-      bottom: calc(100% + 6px);
-      width: 68px;
-      height: 68px;
+      bottom: calc(100% + 9px);
       pointer-events: none;
       opacity: 0;
-      transform: translateX(-50%) translateY(14px) scale(0.45);
-      transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
-      filter: drop-shadow(0 10px 14px rgba(15, 23, 42, 0.28));
+      transform: translateX(-50%) translateY(10px) scale(0.88);
+      transition:
+        opacity 0.18s ease,
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 60;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      z-index: 65;
     }
-    .table-marker:hover .table-hover-cutout {
+    .table-marker:hover .table-hover-cutout,
+    .table-marker:focus-visible .table-hover-cutout {
       opacity: 1;
       transform: translateX(-50%) translateY(0px) scale(1);
     }
     .table-hover-cutout img {
-      width: 100%;
-      height: 100%;
+      width: 56px;
+      height: 56px;
       object-fit: contain;
+      filter: drop-shadow(0 8px 12px rgba(15, 23, 42, 0.28));
+    }
+    .table-hover-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 196, 81, 0.55);
+      box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.38);
+      color: #FFFFFF;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-shadow: none;
+      text-decoration: none;
+    }
+    .table-hover-pill strong {
+      color: #FDE68A;
+      font-weight: 800;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pool-shimmer, .pool-shimmer-slow, .table-marker.is-selected, .ting-float-card, .ting-sonar-ring, .ting-sheen, .ting-eq span, .ting-drink-svg {
+        animation: none !important;
+      }
+      .table-marker, .table-hover-cutout {
+        transition: opacity 0.1s ease !important;
+      }
     }
 
     /* Floating "Ting Ting" Live Stage & Bar Callout Badges */
@@ -240,7 +380,7 @@
       color: #FFFBEB;
       border: 1.5px solid rgba(250, 204, 21, 0.78);
       box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.42), 0 0 16px rgba(245, 158, 11, 0.32);
-      font-family: 'Montserrat', 'DM Sans', sans-serif;
+      font-family: 'Be Vietnam Pro', sans-serif;
       animation: tingPopFloat 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
       will-change: transform;
       overflow: hidden;
@@ -477,65 +617,59 @@
     }
   </style>
 </head>
-<body class="h-[100dvh] w-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
+<body class="h-[100dvh] w-screen flex flex-col bg-[#FAF7F2] text-slate-900 overflow-hidden">
 
-  <!-- ==================== 1. TOP NAVIGATION BAR ==================== -->
-  <header class="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30 shadow-xs">
+  <!-- ==================== 1. TOP NAVIGATION BAR (WARM RESORT LUXURY) ==================== -->
+  <header class="h-[60px] bg-[#FFFDF9]/95 backdrop-blur-md border-b border-[#E6DAC6]/90 px-3 sm:px-5 flex items-center justify-between gap-2.5 shrink-0 z-30 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)]">
     <!-- Brand -->
     <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-9 h-9 rounded-xl bg-gold-lux text-white font-outfit font-black text-base flex items-center justify-center shadow-sm shrink-0">C</div>
+      <img src="./assets/columbo-ship.png" alt="Columbo Beach Club Logo" class="h-9 sm:h-10 w-auto object-contain shrink-0" />
       <div class="min-w-0 leading-tight">
-        <div class="font-outfit font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">COLUMBO BEACH</div>
-        <div id="hdrSubBrand" class="text-[10px] font-semibold text-[#9E720C] uppercase tracking-wider truncate lang-fade">Đà Nẵng • Luxury Beach Club</div>
+        <div class="font-outfit font-extrabold text-sm sm:text-[15px] tracking-tight text-slate-900 truncate">COLUMBO BEACH</div>
+        <div id="hdrSubBrand" class="text-[10px] font-semibold text-[#9E720C] uppercase tracking-[0.09em] truncate lang-fade">Đà Nẵng • Luxury Beach Club</div>
       </div>
     </div>
 
     <!-- Center Modern Date Picker Trigger -->
     <div class="hidden md:flex items-center">
       <input type="hidden" id="bookingDateDesktop" />
-      <button type="button" id="dateTriggerDesktop" onclick="toggleGlobalDatePicker('dateTriggerDesktop', event)" class="group flex items-center gap-2.5 bg-slate-100/90 hover:bg-white px-3.5 py-1.5 rounded-full border border-slate-200 hover:border-[#C59B27]/60 hover:shadow-xs transition cursor-pointer">
-        <svg class="w-4 h-4 text-slate-500 group-hover:text-[#9E720C] transition shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span id="dateDisplayDesktop" class="font-outfit text-xs font-extrabold text-slate-800 tracking-tight">11/12/2026</span>
-        <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+      <button type="button" id="dateTriggerDesktop" onclick="toggleGlobalDatePicker('dateTriggerDesktop', event)" class="group h-9 flex items-center gap-2.5 bg-[#FAF6EE] hover:bg-white px-4 rounded-full border border-[#E4D8C3] hover:border-[#C59B27] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="dateDisplayDesktop" class="font-outfit text-xs font-bold text-slate-900 tracking-tight">11/12/2026</span>
+        <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#9E720C] transition shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
       </button>
     </div>
 
     <!-- Right Actions -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- Language Toggle (Fixed width prevents jitter) -->
-      <div class="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200">
-        <button id="btnLangVi" type="button" onclick="setLang('vi')" class="w-8 py-1 rounded-full text-[11px] font-extrabold transition">VI</button>
-        <button id="btnLangEn" type="button" onclick="setLang('en')" class="w-8 py-1 rounded-full text-[11px] font-extrabold transition">EN</button>
+      <div class="h-9 flex items-center bg-[#F4EEE3] p-0.5 rounded-full border border-[#E4D8C3]">
+        <button id="btnLangVi" type="button" onclick="setLang('vi')" class="w-8 h-full rounded-full text-[11px] font-bold transition">VI</button>
+        <button id="btnLangEn" type="button" onclick="setLang('en')" class="w-8 h-full rounded-full text-[11px] font-bold transition">EN</button>
       </div>
 
       <!-- Auth / Member Button -->
-      <button id="btnAuthHeader" type="button" onclick="openAuthModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold transition min-w-[40px] sm:min-w-[104px] justify-center">
-        <span id="authHeaderAvatar" class="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+      <button id="btnAuthHeader" type="button" onclick="openAuthModal()" class="h-9 flex items-center gap-1.5 px-2.5 sm:px-3.5 rounded-full bg-white hover:bg-[#FAF6EE] border border-[#E4D8C3] hover:border-[#C59B27]/70 text-slate-800 text-xs font-bold transition min-w-[38px] sm:min-w-[106px] justify-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <span id="authHeaderAvatar" class="w-5 h-5 rounded-full bg-slate-900 text-[#FDE68A] text-[10px] font-extrabold flex items-center justify-center"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
         <span id="authHeaderLabel" class="hidden sm:inline truncate max-w-[92px] lang-fade">Đăng nhập</span>
       </button>
 
       <!-- Cart Button -->
-      <button id="btnCartHeader" type="button" onclick="openCartModal(1)" class="relative flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-gold-lux text-white text-xs font-extrabold shadow-sm hover:brightness-105 transition">
+      <button id="btnCartHeader" type="button" onclick="openCartModal(1)" class="relative h-9 flex items-center gap-1.5 px-2.5 sm:px-3.5 rounded-full bg-gold-lux text-white text-xs font-bold shadow-[0_4px_12px_-3px_rgba(184,134,11,0.45)] hover:brightness-105 active:scale-[0.98] transition">
         <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         <span id="hdrCartLbl" class="hidden sm:inline lang-fade">Giỏ</span>
-        <span id="cartCountBadge" class="min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-amber-300 text-[10px] font-black flex items-center justify-center">0</span>
-      </button>
-
-      <!-- Admin Button -->
-      <button id="btnAdminHeader" type="button" onclick="openAdminModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold transition">
-        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span id="hdrAdminLbl" class="hidden sm:inline lang-fade">Quản trị</span>
+        <span id="cartCountBadge" class="min-w-[18px] h-[18px] px-1 rounded-full bg-slate-950/90 text-[#FDE68A] text-[10px] font-extrabold flex items-center justify-center">0</span>
       </button>
     </div>
   </header>
 
-  <!-- ==================== 2. COMPACT ZONE PILL BAR ==================== -->
-  <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-1.5 flex items-center gap-2 shrink-0 z-20">
+  <!-- ==================== 2. COMPACT ZONE PILL BAR (WARM RESORT LUXURY) ==================== -->
+  <div class="bg-[#FAF7F2]/95 border-b border-[#E6DAC6]/85 px-3 sm:px-5 py-2 flex items-center gap-2 shrink-0 z-20">
     <!-- Mobile Modern Date Picker Trigger -->
     <div class="flex md:hidden items-center shrink-0">
       <input type="hidden" id="bookingDateMobile" />
-      <button type="button" id="dateTriggerMobile" onclick="toggleGlobalDatePicker('dateTriggerMobile', event)" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/70 px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-extrabold text-slate-800 transition">
-        <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <button type="button" id="dateTriggerMobile" onclick="toggleGlobalDatePicker('dateTriggerMobile', event)" class="h-8 flex items-center gap-1.5 bg-white hover:bg-[#FEF9EC] px-2.5 rounded-full border border-[#E4D8C3] text-[11px] font-bold text-slate-800 transition">
+        <svg class="w-3.5 h-3.5 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span id="dateDisplayMobile" class="font-outfit">11/12/2026</span>
       </button>
     </div>
@@ -548,204 +682,225 @@
 
     <!-- LEFT: INTERACTIVE BEACH CLUB MAP -->
     <section class="flex-1 lg:w-[70%] relative flex flex-col min-w-0 bg-slate-100">
-      <!-- Admin Edit Banner -->
-      <div id="mapEditBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 text-white px-4 py-2 rounded-full border border-[#C59B27] shadow-xl flex items-center gap-3 text-xs font-bold">
-        <span id="mapEditBannerTxt">Chế độ Kéo thả & Sửa bàn đang BẬT</span>
-        <button type="button" onclick="setMapEditMode('none')" class="px-2.5 py-1 rounded-full bg-[#C59B27] text-slate-950 font-extrabold text-[11px]">Xong</button>
-      </div>
-
-      <!-- Legend Pill (Top Left) -->
-      <div class="absolute top-3 left-3 z-20 bg-white/92 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 shadow-sm flex items-center gap-3 text-[10px] sm:text-[11px] font-bold text-slate-700 pointer-events-none">
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span id="legAvail" class="lang-fade">Trống</span></span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span id="legHold" class="lang-fade">Đang giữ</span></span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span id="legRes" class="lang-fade">Đã đặt</span></span>
+      <!-- Legend Pill (Top Left — Synced with Tactile Table States) -->
+      <div class="absolute top-3 left-3 z-20 bg-white/94 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-slate-200/90 shadow-md flex items-center gap-3 text-[10.5px] sm:text-[11px] font-bold text-slate-700 pointer-events-none">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-emerald-600 shadow-xs"></span><span id="legAvail" class="lang-fade">Trống</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-amber-400 border border-amber-500"></span><span id="legHold" class="lang-fade">Đang giữ</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-slate-300 border border-slate-400"></span><span id="legRes" class="lang-fade">Đã đặt</span></span>
       </div>
 
       <!-- Map Viewport -->
-      <div id="mapViewport" class="flex-1 w-full h-full">
+      <div id="mapViewport" role="region" aria-label="Sơ đồ chọn bàn tương tác Columbo Beach Club" class="flex-1 w-full h-full">
         <div id="mapStage">
           <!-- Optional Custom Uploaded Floorplan Background -->
           <img id="customMapBgImg" src="" alt="" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none" />
 
-          <!-- Architectural Resort Vector Map (1200x850) -->
+          <!-- Architectural Resort Vector Masterplan (1200x850) -->
           <svg id="clubFloorplanSvg" viewBox="0 0 1200 850" width="1200" height="850" class="block w-full h-full pointer-events-none select-none">
             <defs>
+              <!-- Luxury Coastal Ocean & Sand -->
               <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#0891B2" />
-                <stop offset="52%" stop-color="#22D3EE" />
-                <stop offset="100%" stop-color="#CFFAFE" />
+                <stop offset="0%" stop-color="#0B6384" />
+                <stop offset="46%" stop-color="#0F93B5" />
+                <stop offset="82%" stop-color="#45CBE0" />
+                <stop offset="100%" stop-color="#B9F1F6" />
+              </linearGradient>
+              <linearGradient id="wetSandGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#E7CE9F" />
+                <stop offset="100%" stop-color="#F7E8CB" stop-opacity="0" />
               </linearGradient>
               <linearGradient id="sandGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#FEF8E6" />
-                <stop offset="55%" stop-color="#FBE5B6" />
-                <stop offset="100%" stop-color="#F3D59B" />
+                <stop offset="0%" stop-color="#FAF0DC" />
+                <stop offset="55%" stop-color="#F6E5C6" />
+                <stop offset="100%" stop-color="#EED6AD" />
               </linearGradient>
+              <!-- Architectural Travertine Limestone Deck -->
               <linearGradient id="deckGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#FBF7EE" />
-                <stop offset="100%" stop-color="#F3ECE0" />
+                <stop offset="0%" stop-color="#FBF8F2" />
+                <stop offset="100%" stop-color="#F2EBE0" />
               </linearGradient>
               <linearGradient id="stageGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#FFFDF7" />
-                <stop offset="100%" stop-color="#F7EEDB" />
+                <stop offset="0%" stop-color="#FFFDF8" />
+                <stop offset="100%" stop-color="#F5EBD6" />
               </linearGradient>
-              <linearGradient id="poolGrad" x1="0.15" y1="0" x2="0.85" y2="1">
-                <stop offset="0%" stop-color="#0284C7" />
-                <stop offset="45%" stop-color="#06B6D4" />
-                <stop offset="100%" stop-color="#22D3EE" />
+              <radialGradient id="stageWash" cx="50%" cy="0%" r="85%">
+                <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+              </radialGradient>
+              <!-- Sunlit Crystal Lagoon Pool -->
+              <radialGradient id="poolGrad" cx="46%" cy="42%" r="68%">
+                <stop offset="0%" stop-color="#38D6E8" />
+                <stop offset="48%" stop-color="#0BA5C7" />
+                <stop offset="100%" stop-color="#036A96" />
+              </radialGradient>
+              <linearGradient id="poolCopingGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FDF9F0" />
+                <stop offset="100%" stop-color="#EDE2CC" />
               </linearGradient>
+              <!-- Espresso Walnut Bar & Burma Teak Boardwalk -->
               <linearGradient id="barWood" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#7C4A21" />
-                <stop offset="50%" stop-color="#9A6232" />
-                <stop offset="100%" stop-color="#7C4A21" />
+                <stop offset="0%" stop-color="#3D2415" />
+                <stop offset="28%" stop-color="#5B3620" />
+                <stop offset="50%" stop-color="#6A4026" />
+                <stop offset="72%" stop-color="#5B3620" />
+                <stop offset="100%" stop-color="#3D2415" />
               </linearGradient>
               <linearGradient id="boardwalkWood" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#B98552" />
-                <stop offset="100%" stop-color="#8C5A2B" />
+                <stop offset="0%" stop-color="#AE7A4A" />
+                <stop offset="55%" stop-color="#936236" />
+                <stop offset="100%" stop-color="#784C26" />
               </linearGradient>
-              <linearGradient id="palmLeaf" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#22C55E" />
-                <stop offset="100%" stop-color="#15803D" />
+              <linearGradient id="palmLeafDeep" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2E8B57" />
+                <stop offset="100%" stop-color="#175B3A" />
               </linearGradient>
-              <pattern id="resortTiles" width="44" height="44" patternUnits="userSpaceOnUse">
-                <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#E5DDD0" stroke-width="0.9" opacity="0.65" />
+              <linearGradient id="palmLeafLight" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#52B788" />
+                <stop offset="100%" stop-color="#247A4E" />
+              </linearGradient>
+              <!-- Architectural Stone Pavers & Cabana Pergola -->
+              <pattern id="resortTiles" width="48" height="48" patternUnits="userSpaceOnUse">
+                <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#DFD5C5" stroke-width="0.85" opacity="0.55" />
               </pattern>
-              <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
-                <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.1" />
+              <pattern id="pergolaSlats" width="16" height="16" patternUnits="userSpaceOnUse">
+                <line x1="0" y1="8" x2="16" y2="8" stroke="#C9B79C" stroke-width="1" opacity="0.34" />
+              </pattern>
+              <filter id="softShadow" x="-12%" y="-12%" width="124%" height="128%">
+                <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.11" />
               </filter>
+              <filter id="poolShadow" x="-8%" y="-8%" width="116%" height="120%">
+                <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.13" />
+              </filter>
+              <!-- Reusable Top-Down Architectural Botanical Palm Canopy -->
+              <g id="archPalm">
+                <circle cx="3" cy="5" r="24" fill="#0F172A" opacity="0.1" />
+                <g fill="url(#palmLeafDeep)">
+                  <path d="M0,0 C-5,-12 -4,-24 0,-30 C4,-24 5,-12 0,0 Z" transform="rotate(8)" />
+                  <path d="M0,0 C-5,-12 -4,-23 0,-29 C4,-23 5,-12 0,0 Z" transform="rotate(62)" />
+                  <path d="M0,0 C-5,-12 -4,-24 0,-30 C4,-24 5,-12 0,0 Z" transform="rotate(118)" />
+                  <path d="M0,0 C-5,-12 -4,-23 0,-29 C4,-23 5,-12 0,0 Z" transform="rotate(174)" />
+                  <path d="M0,0 C-5,-12 -4,-24 0,-30 C4,-24 5,-12 0,0 Z" transform="rotate(232)" />
+                  <path d="M0,0 C-5,-12 -4,-23 0,-29 C4,-23 5,-12 0,0 Z" transform="rotate(296)" />
+                </g>
+                <g fill="url(#palmLeafLight)" opacity="0.92">
+                  <path d="M0,0 C-4,-9 -3,-18 0,-23 C3,-18 4,-9 0,0 Z" transform="rotate(35)" />
+                  <path d="M0,0 C-4,-9 -3,-18 0,-22 C3,-18 4,-9 0,0 Z" transform="rotate(92)" />
+                  <path d="M0,0 C-4,-9 -3,-18 0,-23 C3,-18 4,-9 0,0 Z" transform="rotate(148)" />
+                  <path d="M0,0 C-4,-9 -3,-18 0,-22 C3,-18 4,-9 0,0 Z" transform="rotate(205)" />
+                  <path d="M0,0 C-4,-9 -3,-18 0,-23 C3,-18 4,-9 0,0 Z" transform="rotate(264)" />
+                  <path d="M0,0 C-4,-9 -3,-18 0,-22 C3,-18 4,-9 0,0 Z" transform="rotate(326)" />
+                </g>
+                <circle cx="0" cy="0" r="3.4" fill="#134E2E" />
+                <circle cx="-1" cy="-1" r="1.2" fill="#86EFAC" opacity="0.7" />
+              </g>
             </defs>
 
-            <!-- 1. Sandy Beach Base & Ocean Shoreline -->
-            <rect x="0" y="0" width="1200" height="204" fill="url(#sandGrad)" />
-            <path d="M 0 0 L 1200 0 L 1200 72 Q 1080 96 945 78 T 675 84 T 395 78 T 145 88 L 0 74 Z" fill="url(#oceanGrad)" />
-            <!-- Soft Seafoam Wave Layers -->
-            <path d="M 0 64 Q 140 84 285 68 T 575 74 T 865 68 T 1200 72 L 1200 84 Q 1055 102 915 84 T 625 90 T 345 84 T 110 92 L 0 78 Z" fill="#FFFFFF" opacity="0.58" />
-            <path d="M 0 78 Q 145 96 295 80 T 595 88 T 895 80 T 1200 84" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.88" />
-            <path d="M 0 38 Q 180 54 360 38 T 720 42 T 1080 34 L 1200 40" fill="none" stroke="#E0F2FE" stroke-width="2" opacity="0.45" />
+            <!-- 1. Sandy Beach Base & Sunlit Coastal Shoreline -->
+            <rect x="0" y="0" width="1200" height="208" fill="url(#sandGrad)" />
+            <!-- Wet Sand Shoreline Band -->
+            <path d="M 0 68 Q 145 96 295 82 T 595 90 T 895 82 T 1200 86 L 1200 116 Q 1055 128 915 112 T 625 118 T 345 112 T 110 120 L 0 106 Z" fill="url(#wetSandGrad)" />
+            <!-- Ocean Layer -->
+            <path d="M 0 0 L 1200 0 L 1200 72 Q 1080 95 945 78 T 675 84 T 395 78 T 145 88 L 0 74 Z" fill="url(#oceanGrad)" />
+            <!-- Translucent Swell & Seafoam Ribbons -->
+            <path d="M 0 36 Q 175 50 355 35 T 715 40 T 1075 32 L 1200 38" fill="none" stroke="#E0F7FA" stroke-width="1.6" opacity="0.38" />
+            <path d="M 0 62 Q 140 82 285 67 T 575 73 T 865 67 T 1200 71 L 1200 84 Q 1055 101 915 84 T 625 90 T 345 84 T 110 92 L 0 78 Z" fill="#FFFFFF" opacity="0.54" />
+            <path d="M 0 77 Q 145 95 295 80 T 595 87 T 895 80 T 1200 83" fill="none" stroke="#FFFFFF" stroke-width="2.6" opacity="0.92" />
 
             <!-- Top Beach Club Title -->
-            <text x="612" y="57" text-anchor="middle" font-family="'Montserrat', 'DM Sans', sans-serif" font-size="27" font-weight="900" fill="#FFFFFF" letter-spacing="5.5" filter="url(#softShadow)">COLUMBO BEACH</text>
+            <text x="612" y="54" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="25" font-weight="900" fill="#FFFFFF" letter-spacing="7" filter="url(#softShadow)">COLUMBO BEACH</text>
 
-            <!-- 2. Main Travertine Resort Deck -->
-            <rect x="16" y="204" width="1170" height="638" rx="6" fill="url(#deckGrad)" stroke="#C6B9A3" stroke-width="2" />
-            <rect x="16" y="204" width="1170" height="638" fill="url(#resortTiles)" />
+            <!-- 2. Main Architectural Travertine Deck -->
+            <rect x="16" y="204" width="1170" height="638" rx="10" fill="url(#deckGrad)" stroke="#C7B9A2" stroke-width="2" />
+            <rect x="16" y="204" width="1170" height="638" rx="10" fill="url(#resortTiles)" />
+            <!-- Subtle Seawall Top Edge Shadow -->
+            <rect x="17" y="205" width="1168" height="7" fill="#0F172A" opacity="0.045" />
 
             <!-- Architectural Perimeter & Partition Walls -->
-            <g stroke="#B8A992" stroke-width="2" fill="#EFE7D8">
-              <!-- Left wall alcoves -->
-              <rect x="16" y="204" width="34" height="82" />
-              <rect x="16" y="346" width="38" height="270" />
-              <!-- Divider wall between Zone B Left & Zone B Right -->
-              <line x1="330" y1="204" x2="330" y2="378" stroke="#A89880" stroke-width="2.5" />
+            <g stroke="#B8A992" stroke-width="1.8" fill="#EFE7D8">
+              <rect x="16" y="204" width="34" height="82" rx="3" />
+              <rect x="16" y="346" width="38" height="270" rx="3" />
+              <line x1="330" y1="204" x2="330" y2="378" stroke="#A89880" stroke-width="2.4" stroke-linecap="round" />
             </g>
 
-            <!-- Bottom-Left Diagonal Teak Boardwalk & Planter -->
+            <!-- Shaded Cabana Area A Architectural Pergola Pad -->
             <g>
-              <polygon points="16,642 496,842 16,842" fill="url(#boardwalkWood)" stroke="#784B23" stroke-width="2" />
-              <g stroke="#6E421D" stroke-width="1.2" opacity="0.48">
-                <line x1="16" y1="670" x2="430" y2="842" />
-                <line x1="16" y1="698" x2="364" y2="842" />
-                <line x1="16" y1="726" x2="298" y2="842" />
-                <line x1="16" y1="754" x2="232" y2="842" />
-              </g>
-              <polygon points="16,704 162,768 162,842 16,842" fill="#EFE5D4" stroke="#B8A992" stroke-width="2.5" />
+              <rect x="130" y="300" width="174" height="368" rx="12" fill="#F5EDE0" stroke="#D1C1A7" stroke-width="1.8" />
+              <rect x="134" y="304" width="166" height="360" rx="9" fill="url(#pergolaSlats)" />
             </g>
 
-            <!-- Shaded Area A Architectural Floor Pad -->
-            <rect x="130" y="300" width="174" height="368" rx="10" fill="#F6EFE2" stroke="#D3C4AC" stroke-width="1.8" />
-
-            <!-- 3. STAGE (English Title) -->
+            <!-- 3. STAGE (Champagne Marble Platform, English Title) -->
             <g filter="url(#softShadow)">
-              <rect x="446" y="205" width="232" height="79" rx="10" fill="url(#stageGrad)" stroke="#C59B27" stroke-width="2.2" />
-              <rect x="453" y="211" width="218" height="67" rx="7" fill="none" stroke="#E7D39A" stroke-width="1" />
-              <line x1="486" y1="206" x2="638" y2="206" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" />
+              <rect x="446" y="205" width="232" height="79" rx="11" fill="url(#stageGrad)" stroke="#C59B27" stroke-width="2" />
+              <rect x="448" y="207" width="228" height="75" rx="9" fill="url(#stageWash)" />
+              <rect x="453" y="211" width="218" height="67" rx="7" fill="none" stroke="#E5CF93" stroke-width="1" />
+              <line x1="484" y1="206" x2="640" y2="206" stroke="#D97706" stroke-width="3" stroke-linecap="round" />
             </g>
-            <text id="mapLblStage" x="562" y="238" text-anchor="middle" font-family="Montserrat, DM Sans, sans-serif" font-size="21" font-weight="900" fill="#7C2D12" letter-spacing="3.5">STAGE</text>
+            <text id="mapLblStage" x="562" y="238" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="20" font-weight="900" fill="#78350F" letter-spacing="4.5">STAGE</text>
 
-            <!-- 4. CENTRAL LAGOON SWIMMING POOL (Exact Venue Shape) -->
-            <!-- Travertine Coping Rim -->
+            <!-- 4. CENTRAL LAGOON SWIMMING POOL (Exact Venue Curve) -->
+            <!-- Outer Travertine Coping Stone -->
             <path d="M 545 294 C 618 294, 678 308, 728 335 C 778 362, 824 408, 838 472 C 850 532, 846 592, 825 644 C 807 688, 782 712, 744 714 L 470 714 C 430 714, 402 678, 384 622 C 354 535, 350 436, 376 376 C 400 322, 468 294, 545 294 Z"
-                  fill="#FBF3E2" stroke="#C8B99E" stroke-width="2.5" filter="url(#softShadow)" />
-            <!-- Turquoise Lagoon Water -->
+                  fill="url(#poolCopingGrad)" stroke="#C7B89D" stroke-width="2.2" filter="url(#poolShadow)" />
+            <!-- Crystal Turquoise Lagoon Water -->
             <path d="M 545 307 C 614 307, 670 320, 718 345 C 766 371, 809 415, 822 475 C 834 531, 830 587, 811 636 C 794 677, 772 699, 738 701 L 476 701 C 440 701, 414 668, 397 616 C 369 533, 365 440, 390 383 C 412 332, 474 307, 545 307 Z"
-                  fill="url(#poolGrad)" stroke="#BAE6FD" stroke-width="3.5" />
-            <!-- Water Shimmer Ripples & Subtle Brand Watermark -->
-            <ellipse cx="595" cy="512" rx="168" ry="118" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="10 14" class="pool-shimmer" />
-            <ellipse cx="595" cy="512" rx="112" ry="74" fill="none" stroke="#E0F2FE" stroke-width="1.1" stroke-dasharray="7 11" class="pool-shimmer" />
-            <text x="595" y="524" text-anchor="middle" font-family="Montserrat, DM Sans, sans-serif" font-size="36" font-weight="900" fill="#FFFFFF" letter-spacing="8" opacity="0.28">COLUMBO</text>
+                  fill="url(#poolGrad)" stroke="#D8F3FC" stroke-width="3.2" />
+            <!-- Shallow Water Contour & Animated Caustic Ripples -->
+            <path d="M 545 322 C 608 322, 661 334, 706 357 C 750 381, 791 422, 803 478 C 814 530, 810 582, 793 628 C 777 666, 757 685, 728 687 L 485 687 C 452 687, 429 656, 413 608 C 387 531, 383 445, 406 392 C 427 345, 480 322, 545 322 Z"
+                  fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.22" />
+            <ellipse cx="595" cy="512" rx="164" ry="114" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-dasharray="12 16" class="pool-shimmer" />
+            <ellipse cx="595" cy="512" rx="108" ry="70" fill="none" stroke="#E0F2FE" stroke-width="1.1" stroke-dasharray="8 12" class="pool-shimmer-slow" />
+            <!-- Submerged Pool Floor Club Logo Watermark -->
+            <image href="./assets/columbo-logo-white.png" x="477" y="424" width="236" height="168" preserveAspectRatio="xMidYMid meet" opacity="0.4" />
 
-            <!-- 5. BAR COUNTER -->
+            <!-- 5. ESPRESSO-WALNUT BAR PAVILION -->
             <g filter="url(#softShadow)">
-              <rect x="336" y="744" width="444" height="92" rx="10" fill="url(#barWood)" stroke="#C59B27" stroke-width="2.4" />
-              <line x1="348" y1="762" x2="768" y2="762" stroke="#5C3415" stroke-width="1.4" opacity="0.55" />
-              <line x1="348" y1="794" x2="768" y2="794" stroke="#5C3415" stroke-width="1.2" opacity="0.35" />
-              <rect x="342" y="749" width="432" height="82" rx="7" fill="none" stroke="#FDE68A" stroke-width="0.9" opacity="0.38" />
+              <rect x="336" y="744" width="444" height="92" rx="11" fill="url(#barWood)" stroke="#C59B27" stroke-width="2" />
+              <line x1="348" y1="758" x2="768" y2="758" stroke="#FDE68A" stroke-width="0.9" opacity="0.26" />
+              <line x1="348" y1="794" x2="768" y2="794" stroke="#24130A" stroke-width="1.2" opacity="0.45" />
+              <rect x="342" y="749" width="432" height="82" rx="7" fill="none" stroke="#D4AF37" stroke-width="0.9" opacity="0.34" />
             </g>
-            <text id="mapLblBar" x="558" y="778" text-anchor="middle" font-family="Montserrat, DM Sans, sans-serif" font-size="21" font-weight="900" fill="#FEF3C7" letter-spacing="4">BAR</text>
+            <text id="mapLblBar" x="558" y="778" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="20" font-weight="900" fill="#FEF3C7" letter-spacing="5">BAR</text>
 
             <!-- 6. RIGHT WING: KHU D & THANG MÁY -->
-            <rect x="1050" y="206" width="134" height="146" rx="10" fill="#F5EFE4" stroke="#C7B9A3" stroke-width="1.8" />
-            <text id="mapLblZoneDTop" x="1117" y="285" text-anchor="middle" font-family="Montserrat, DM Sans, sans-serif" font-size="20" font-weight="800" fill="#78350F" letter-spacing="0.5">Khu D</text>
+            <rect x="1050" y="206" width="134" height="146" rx="10" fill="#F4EDE2" stroke="#C7B9A2" stroke-width="1.8" />
+            <text id="mapLblZoneDTop" x="1117" y="285" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="19" font-weight="800" fill="#78350F" letter-spacing="0.4">Khu D</text>
 
-            <rect x="1050" y="358" width="134" height="88" rx="10" fill="#FAF6EE" stroke="#C7B9A3" stroke-width="1.8" />
-            <text id="mapLblElevator" x="1117" y="407" text-anchor="middle" font-family="Montserrat, DM Sans, sans-serif" font-size="14.5" font-weight="800" fill="#78350F" letter-spacing="0.4">Thang máy</text>
+            <rect x="1050" y="358" width="134" height="88" rx="10" fill="#FAF6EE" stroke="#C7B9A2" stroke-width="1.8" />
+            <!-- Minimal Architectural Elevator Icon -->
+            <g transform="translate(1108,370)" stroke="#9A7B4F" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+              <rect x="0" y="0" width="18" height="16" rx="2.5" />
+              <line x1="9" y1="0" x2="9" y2="16" />
+              <path d="M4.5 9.5 L4.5 6.5 M3 8 L4.5 6.5 L6 8" />
+              <path d="M13.5 6.5 L13.5 9.5 M12 8 L13.5 9.5 L15 8" />
+            </g>
+            <text id="mapLblElevator" x="1117" y="416" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="14" font-weight="800" fill="#78350F" letter-spacing="0.2">Thang máy</text>
 
-            <rect x="1050" y="452" width="134" height="304" rx="10" fill="#F5EFE4" stroke="#C7B9A3" stroke-width="1.8" />
+            <rect x="1050" y="452" width="134" height="304" rx="10" fill="#F4EDE2" stroke="#C7B9A2" stroke-width="1.8" />
 
-            <!-- 7. ARCHITECTURAL TROPICAL PALM ROSETTES & COASTAL STONES -->
+            <!-- 7. TOP-DOWN ARCHITECTURAL PALM CANOPIES & COASTAL STONES -->
             <g id="architecturalPalms">
-              <!-- Reusable Palm Rosette Helper via crisp multi-frond paths -->
               <!-- Top-Left Coastal Stones & Palms -->
-              <ellipse cx="118" cy="154" rx="18" ry="13" fill="#D8C8AE" stroke="#C2B195" stroke-width="1" />
-              <ellipse cx="144" cy="168" rx="12" ry="9" fill="#E5D8C3" stroke="#C2B195" stroke-width="1" />
-              <path d="M 12 10 C 56 12, 92 34, 112 72 C 74 54, 42 46, 12 52 Z" fill="url(#palmLeaf)" opacity="0.92" />
-              <path d="M 12 34 C 60 44, 88 70, 98 106 C 64 88, 36 78, 12 84 Z" fill="#15803D" opacity="0.88" />
-              <!-- Palm Rosette 1 (58, 162) -->
-              <g transform="translate(58,162)" filter="url(#softShadow)">
-                <polygon points="0,-26 5,-7 20,-20 8,-3 26,0 8,4 20,20 4,8 0,26 -4,8 -20,20 -8,4 -26,0 -8,-3 -20,-20 -5,-7" fill="#15803D" stroke="#166534" stroke-width="0.6" stroke-linejoin="round" />
-                <polygon points="0,-19 4,-5 15,-14 6,-2 19,0 6,3 14,15 3,6 0,19 -3,6 -15,14 -6,3 -19,0 -6,-2 -14,-15 -4,-5" fill="#22C55E" opacity="0.92" />
-                <circle cx="0" cy="0" r="3.5" fill="#14532D" />
-              </g>
-              <!-- Palm Rosette 2 (178, 134) -->
-              <g transform="translate(178,134)" filter="url(#softShadow)">
-                <polygon points="0,-28 6,-8 22,-22 8,-3 28,0 8,4 22,22 4,8 0,28 -4,8 -22,22 -8,4 -28,0 -8,-3 -22,-22 -6,-8" fill="#15803D" stroke="#166534" stroke-width="0.6" stroke-linejoin="round" />
-                <polygon points="0,-20 4,-5 16,-16 6,-2 20,0 6,3 16,16 3,6 0,20 -3,6 -16,16 -6,3 -20,0 -6,-2 -16,-16 -4,-5" fill="#22C55E" opacity="0.92" />
-                <circle cx="0" cy="0" r="3.8" fill="#14532D" />
-              </g>
+              <ellipse cx="118" cy="154" rx="18" ry="12" fill="#D8C8AE" stroke="#C2B195" stroke-width="1" />
+              <ellipse cx="144" cy="168" rx="11" ry="8" fill="#E5D8C3" stroke="#C2B195" stroke-width="1" />
+              <path d="M 8 8 C 52 10, 90 32, 112 72 C 74 54, 40 46, 8 52 Z" fill="url(#palmLeafDeep)" opacity="0.88" />
+              <path d="M 8 34 C 58 44, 86 70, 96 106 C 62 88, 34 78, 8 84 Z" fill="url(#palmLeafLight)" opacity="0.82" />
+              <use href="#archPalm" transform="translate(58,162) scale(1.02)" />
+              <use href="#archPalm" transform="translate(178,134) scale(1.1)" />
 
               <!-- Top-Right Coastal Planter & Palms -->
               <rect x="1008" y="140" width="176" height="14" rx="6" fill="#D8C8AE" stroke="#C2B195" stroke-width="1" />
-              <path d="M 1188 10 C 1126 14, 1078 36, 1050 78 C 1098 58, 1142 50, 1188 58 Z" fill="url(#palmLeaf)" opacity="0.92" />
-              <path d="M 1188 40 C 1134 52, 1096 78, 1080 118 C 1120 98, 1156 90, 1188 96 Z" fill="#15803D" opacity="0.88" />
-              <g transform="translate(1034,122)" filter="url(#softShadow)">
-                <polygon points="0,-22 5,-6 17,-17 6,-2 22,0 6,3 17,17 3,6 0,22 -3,6 -17,17 -6,3 -22,0 -6,-2 -17,-17 -5,-6" fill="#15803D" />
-                <polygon points="0,-15 3,-4 12,-12 5,-2 15,0 5,2 12,12 2,5 0,15 -2,5 -12,12 -5,2 -15,0 -5,-2 -12,-12 -3,-4" fill="#22C55E" />
-                <circle cx="0" cy="0" r="3" fill="#14532D" />
-              </g>
-              <g transform="translate(1136,118)" filter="url(#softShadow)">
-                <polygon points="0,-26 5,-7 20,-20 8,-3 26,0 8,4 20,20 4,8 0,26 -4,8 -20,20 -8,4 -26,0 -8,-3 -20,-20 -5,-7" fill="#15803D" />
-                <polygon points="0,-18 4,-5 14,-14 6,-2 18,0 6,3 14,14 3,6 0,18 -3,6 -14,14 -6,3 -18,0 -6,-2 -14,-14 -4,-5" fill="#22C55E" />
-                <circle cx="0" cy="0" r="3.4" fill="#14532D" />
-              </g>
+              <path d="M 1192 8 C 1128 12, 1080 34, 1050 78 C 1098 58, 1144 50, 1192 58 Z" fill="url(#palmLeafDeep)" opacity="0.88" />
+              <path d="M 1192 38 C 1136 50, 1098 76, 1082 116 C 1122 96, 1158 88, 1192 94 Z" fill="url(#palmLeafLight)" opacity="0.82" />
+              <use href="#archPalm" transform="translate(1034,122) scale(0.84)" />
+              <use href="#archPalm" transform="translate(1136,118) scale(1.0)" />
 
               <!-- Bottom-Left Planter Palms -->
-              <g transform="translate(56,778)" filter="url(#softShadow)">
-                <polygon points="0,-26 5,-7 20,-20 8,-3 26,0 8,4 20,20 4,8 0,26 -4,8 -20,20 -8,4 -26,0 -8,-3 -20,-20 -5,-7" fill="#15803D" />
-                <polygon points="0,-18 4,-5 14,-14 6,-2 18,0 6,3 14,14 3,6 0,18 -3,6 -14,14 -6,3 -18,0 -6,-2 -14,-14 -4,-5" fill="#22C55E" />
-                <circle cx="0" cy="0" r="3.4" fill="#14532D" />
-              </g>
-              <g transform="translate(96,808)" filter="url(#softShadow)">
-                <polygon points="0,-21 4,-6 16,-16 6,-2 21,0 6,3 16,16 3,6 0,21 -3,6 -16,16 -6,3 -21,0 -6,-2 -16,-16 -4,-6" fill="#16A34A" />
-                <polygon points="0,-14 3,-4 11,-11 4,-1 14,0 4,2 11,11 2,4 0,14 -2,4 -11,11 -4,2 -14,0 -4,-1 -11,-11 -3,-4" fill="#4ADE80" />
-                <circle cx="0" cy="0" r="2.8" fill="#14532D" />
-              </g>
+              <use href="#archPalm" transform="translate(56,778) scale(1.0)" />
+              <use href="#archPalm" transform="translate(98,808) scale(0.8)" />
 
               <!-- Bottom-Right Planter Box & Palms -->
               <rect x="974" y="768" width="210" height="72" rx="10" fill="#EAE0CE" stroke="#C7B9A3" stroke-width="1.8" />
-              <g transform="translate(1018,798)" filter="url(#softShadow)">
-                <polygon points="0,-26 5,-7 20,-20 8,-3 26,0 8,4 20,20 4,8 0,26 -4,8 -20,20 -8,4 -26,0 -8,-3 -20,-20 -5,-7" fill="#15803D" />
-                <polygon points="0,-18 4,-5 14,-14 6,-2 18,0 6,3 14,14 3,6 0,18 -3,6 -14,14 -6,3 -18,0 -6,-2 -14,-14 -4,-5" fill="#22C55E" />
-                <circle cx="0" cy="0" r="3.4" fill="#14532D" />
-              </g>
+              <use href="#archPalm" transform="translate(1018,800) scale(0.98)" />
             </g>
           </svg>
 
@@ -755,51 +910,76 @@
         </div>
       </div>
 
-      <!-- Floating Zoom Controls (Compact Horizontal Pill so D01 is never covered) -->
-      <div class="absolute bottom-2.5 right-3 z-20 flex items-center gap-1 bg-white/92 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-md">
-        <button type="button" onclick="zoomMapBy(1.22)" title="Phóng to" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center transition">+</button>
-        <button type="button" onclick="zoomMapBy(0.82)" title="Thu nhỏ" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-800 font-extrabold text-base flex items-center justify-center transition">−</button>
-        <button type="button" onclick="resetMapView()" title="Vừa khung" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">⌖</button>
+      <!-- Floating Zoom Controls (Compact Horizontal Pill with Authored SVG Icons, Clear of D01) -->
+      <div class="absolute bottom-2.5 right-3 z-20 flex items-center gap-0.5 bg-white/94 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-md">
+        <button type="button" onclick="zoomMapBy(1.22)" title="Phóng to" aria-label="Phóng to sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <div class="w-px h-4 bg-slate-200"></div>
+        <button type="button" onclick="zoomMapBy(0.82)" title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <div class="w-px h-4 bg-slate-200"></div>
+        <button type="button" onclick="resetMapView()" title="Vừa khung" aria-label="Đặt lại góc nhìn vừa khung" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>
+        </button>
       </div>
     </section>
 
-    <!-- RIGHT: DESKTOP SIDEBAR (30% SPLIT-SCREEN) -->
-    <aside id="desktopSidebar" class="hidden lg:flex lg:w-[30%] xl:w-[380px] shrink-0 bg-white border-l border-slate-200 flex-col overflow-y-auto no-scrollbar z-20">
+    <!-- RIGHT: DESKTOP SIDEBAR (WARM RESORT LUXURY) -->
+    <aside id="desktopSidebar" class="hidden lg:flex lg:w-[30%] xl:w-[388px] shrink-0 bg-[#FFFDF9] border-l border-[#E6DAC6] flex-col overflow-y-auto no-scrollbar z-20">
       <!-- Selected Table Magazine Luxury Card Container -->
-      <div id="desktopTableCardWrap" class="p-4 border-b border-slate-200"></div>
+      <div id="desktopTableCardWrap" class="p-4 border-b border-[#EFE6D6]"></div>
 
       <!-- Event Promo Banner -->
       <div class="p-4 space-y-3">
-        <div id="sidebarPromoCard" class="relative rounded-2xl overflow-hidden border border-[#C59B27]/40 shadow-sm group cursor-pointer" onclick="openEventsModal()">
+        <div id="sidebarPromoCard" class="relative rounded-[20px] overflow-hidden border border-[#E4D5B8] shadow-[0_8px_22px_-12px_rgba(15,23,42,0.2)] group cursor-pointer" onclick="openEventsModal()">
           <img id="sidebarPromoImg" src="" alt="Event" class="w-full h-36 object-cover group-hover:scale-105 transition duration-500" />
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent p-3.5 flex flex-col justify-end">
-            <span id="sidebarPromoBadge" class="inline-block w-fit px-2 py-0.5 rounded-full bg-[#C59B27] text-slate-950 text-[9px] font-black uppercase tracking-wider mb-1">TONIGHT LIVE</span>
-            <div id="sidebarPromoTitle" class="font-outfit font-extrabold text-sm text-white leading-snug">Sunset DJ Live &amp; Fire Show</div>
-            <div id="sidebarPromoSub" class="text-[11px] text-amber-200 font-medium mt-0.5">17:00 – 23:00 • Giảm 10% mã COLUMBO10</div>
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-900/35 to-transparent p-3.5 flex flex-col justify-end">
+            <span id="sidebarPromoBadge" class="inline-block w-fit px-2.5 py-0.5 rounded-full bg-[#F5C451] text-slate-950 text-[9px] font-extrabold uppercase tracking-wider mb-1">TONIGHT LIVE</span>
+            <div id="sidebarPromoTitle" class="font-outfit font-bold text-sm text-white leading-snug">Sunset DJ Live &amp; Fire Show</div>
+            <div id="sidebarPromoSub" class="text-[11px] text-amber-200/95 font-medium mt-0.5">17:00 – 23:00 • Giảm 10% mã COLUMBO10</div>
           </div>
         </div>
 
         <!-- Quick Menu Button below Event Banner -->
-        <button id="btnSidebarMenu" type="button" onclick="openMenuModal('all')" class="w-full py-3 px-4 rounded-2xl bg-[#FEF9EC] hover:bg-amber-100/80 border border-[#C59B27]/50 text-[#854D0E] font-extrabold text-xs flex items-center justify-between transition shadow-xs">
-          <span class="flex items-center gap-2"><svg class="w-4 h-4 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span id="lblSidebarMenuBtn" class="lang-fade">Xem Menu Columbo (Đồ ăn &amp; Nước uống)</span></span>
-          <span>→</span>
+        <button id="btnSidebarMenu" type="button" onclick="openMenuModal('all')" class="group w-full py-3 px-4 rounded-2xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E4D8C3] hover:border-[#C59B27] text-slate-800 hover:text-[#78350F] font-bold text-xs flex items-center justify-between transition shadow-[0_2px_8px_-4px_rgba(15,23,42,0.06)]">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-white border border-[#E6DAC6] text-[#9E720C] flex items-center justify-center shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            </span>
+            <span id="lblSidebarMenuBtn" class="truncate lang-fade">Xem Menu Columbo (Đồ ăn &amp; Nước uống)</span>
+          </span>
+          <svg class="w-4 h-4 text-[#9E720C] group-hover:translate-x-0.5 transition shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
       </div>
     </aside>
   </main>
 
-  <!-- ==================== 4. COMPACT BOTTOM UTILITY BAR ==================== -->
-  <footer class="h-[48px] bg-white border-t border-slate-200 px-2 sm:px-3 py-1.5 grid grid-cols-4 gap-1.5 sm:gap-2.5 shrink-0 z-30">
-    <button type="button" onclick="openTicketsModal()" class="w-full h-full flex items-center justify-center px-2 rounded-xl bg-slate-50 hover:bg-[#FEF9EC] border border-slate-200/80 hover:border-[#C59B27]/50 text-slate-800 hover:text-[#9E720C] text-xs sm:text-sm md:text-[15px] font-extrabold tracking-tight transition">
+  <!-- ==================== 4. COMPACT BOTTOM UTILITY BAR (WARM RESORT LUXURY) ==================== -->
+  <footer class="h-[56px] bg-[#FFFDF9]/96 backdrop-blur-md border-t border-[#E6DAC6] px-2.5 sm:px-4 py-1.5 grid grid-cols-4 gap-2 sm:gap-3 shrink-0 z-30 shadow-[0_-4px_16px_-8px_rgba(15,23,42,0.08)]">
+    <button type="button" onclick="openTicketsModal()" class="group w-full h-full flex items-center justify-center gap-2 px-2.5 rounded-2xl bg-[#FAF6EE]/90 hover:bg-[#FEF9EC] border border-[#E6DAC6]/90 hover:border-[#C59B27] text-slate-800 hover:text-[#78350F] text-xs sm:text-[13px] font-bold tracking-tight transition hover:-translate-y-0.5 hover:shadow-xs">
+      <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white border border-[#E8DFCE] group-hover:border-[#C59B27]/60 text-[#9E720C] flex items-center justify-center shrink-0 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+      </span>
       <span id="navTicketsLbl" class="truncate lang-fade">Vé vào cửa</span>
     </button>
-    <button type="button" onclick="openEventsModal()" class="w-full h-full flex items-center justify-center px-2 rounded-xl bg-slate-50 hover:bg-[#FEF9EC] border border-slate-200/80 hover:border-[#C59B27]/50 text-slate-800 hover:text-[#9E720C] text-xs sm:text-sm md:text-[15px] font-extrabold tracking-tight transition">
+    <button type="button" onclick="openEventsModal()" class="group w-full h-full flex items-center justify-center gap-2 px-2.5 rounded-2xl bg-[#FAF6EE]/90 hover:bg-[#FEF9EC] border border-[#E6DAC6]/90 hover:border-[#C59B27] text-slate-800 hover:text-[#78350F] text-xs sm:text-[13px] font-bold tracking-tight transition hover:-translate-y-0.5 hover:shadow-xs">
+      <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white border border-[#E8DFCE] group-hover:border-[#C59B27]/60 text-[#9E720C] flex items-center justify-center shrink-0 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+      </span>
       <span id="navEventsLbl" class="truncate lang-fade">Sự kiện</span>
     </button>
-    <button type="button" onclick="openMenuModal('all')" class="w-full h-full flex items-center justify-center px-2 rounded-xl bg-slate-50 hover:bg-[#FEF9EC] border border-slate-200/80 hover:border-[#C59B27]/50 text-slate-800 hover:text-[#9E720C] text-xs sm:text-sm md:text-[15px] font-extrabold tracking-tight transition">
+    <button type="button" onclick="openMenuModal('all')" class="group w-full h-full flex items-center justify-center gap-2 px-2.5 rounded-2xl bg-[#FAF6EE]/90 hover:bg-[#FEF9EC] border border-[#E6DAC6]/90 hover:border-[#C59B27] text-slate-800 hover:text-[#78350F] text-xs sm:text-[13px] font-bold tracking-tight transition hover:-translate-y-0.5 hover:shadow-xs">
+      <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white border border-[#E8DFCE] group-hover:border-[#C59B27]/60 text-[#9E720C] flex items-center justify-center shrink-0 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+      </span>
       <span id="navMenuLbl" class="truncate lang-fade">Menu</span>
     </button>
-    <button type="button" onclick="openPricingModal()" class="w-full h-full flex items-center justify-center px-2 rounded-xl bg-slate-50 hover:bg-[#FEF9EC] border border-slate-200/80 hover:border-[#C59B27]/50 text-slate-800 hover:text-[#9E720C] text-xs sm:text-sm md:text-[15px] font-extrabold tracking-tight transition">
+    <button type="button" onclick="openPricingModal()" class="group w-full h-full flex items-center justify-center gap-2 px-2.5 rounded-2xl bg-[#FAF6EE]/90 hover:bg-[#FEF9EC] border border-[#E6DAC6]/90 hover:border-[#C59B27] text-slate-800 hover:text-[#78350F] text-xs sm:text-[13px] font-bold tracking-tight transition hover:-translate-y-0.5 hover:shadow-xs">
+      <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white border border-[#E8DFCE] group-hover:border-[#C59B27]/60 text-[#9E720C] flex items-center justify-center shrink-0 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.3 9.3a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z"/><circle cx="7" cy="7" r="1.2" fill="currentColor"/></svg>
+      </span>
       <span id="navPricingLbl" class="truncate lang-fade">Bảng giá</span>
     </button>
   </footer>
@@ -1206,43 +1386,7 @@
     </div>
   </div>
 
-  <!-- ==================== 11. ADMIN & MAP BUILDER MODAL (5 TABS + CONVEX BACKEND) ==================== -->
-  <div id="adminModal" class="hidden fixed inset-0 z-[65] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" onclick="if(event.target===this) closeModal('adminModal')">
-    <div class="bg-white w-full max-w-5xl h-[92dvh] rounded-[28px] overflow-hidden shadow-2xl border border-slate-200 flex flex-col sheet-animate">
-      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-        <div>
-          <h3 class="font-outfit font-extrabold text-base text-amber-300">Quản Trị Columbo Beach &amp; Map Builder</h3>
-          <p class="text-[11px] text-slate-300">Chỉnh sửa sơ đồ 89 bàn, giá, ưu đãi, thực đơn xóa phông &amp; mã nguồn Convex Backend</p>
-        </div>
-        <button type="button" onclick="closeModal('adminModal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
-      </div>
-      <!-- Admin Tabs -->
-      <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-        <button type="button" id="adTabMap" onclick="switchAdminTab('map')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition">1. Sơ đồ &amp; Bàn</button>
-        <button type="button" id="adTabPromos" onclick="switchAdminTab('promos')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition">2. Ghim Ưu Đãi</button>
-        <button type="button" id="adTabTickets" onclick="switchAdminTab('tickets')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition">3. Thực đơn F&amp;B</button>
-        <button type="button" id="adTabPricing" onclick="switchAdminTab('pricing')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition">4. Giá &amp; Hover PNG</button>
-        <button type="button" id="adTabOrders" onclick="switchAdminTab('orders')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition">5. Đơn đặt &amp; Convex</button>
-      </div>
-      <div id="adminTabBody" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 text-xs"></div>
-    </div>
-  </div>
-
-  <!-- ==================== 12. CONVEX BACKEND CODE VIEWER MODAL ==================== -->
-  <div id="backendCodeModal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('backendCodeModal')">
-    <div class="bg-slate-900 w-full max-w-4xl max-h-[88dvh] rounded-[24px] overflow-hidden shadow-2xl border border-slate-700 flex flex-col sheet-animate">
-      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-        <div class="font-outfit font-extrabold text-sm text-amber-300">Convex Production Backend (Atomic Locking + 10m TTL)</div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="copyBackendCode()" class="px-3 py-1.5 rounded-xl bg-gold-lux text-white font-extrabold text-xs">Copy Code</button>
-          <button type="button" onclick="closeModal('backendCodeModal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
-        </div>
-      </div>
-      <pre id="backendCodePre" class="flex-1 overflow-auto p-4 text-[11px] leading-relaxed text-emerald-300 font-mono whitespace-pre"></pre>
-    </div>
-  </div>
-
-  <!-- ==================== 13. ROOT FLOATING SEARCHABLE DROPDOWNS, DATE PICKER & TOAST ==================== -->
+  <!-- ==================== 11. ROOT FLOATING SEARCHABLE DROPDOWNS, DATE PICKER & TOAST ==================== -->
   <div id="globalDatePickerPanel" class="hidden custom-dd-panel fixed w-[304px] max-w-[92vw] bg-white rounded-[22px] overflow-hidden z-[96] border border-slate-200 p-3.5 space-y-3">
     <div class="flex items-center justify-between">
       <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
@@ -1791,10 +1935,6 @@
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
     let calSelectedDate = state.selectedDate;
-    let mapEditMode = 'none';
-    let activeAdminTab = 'map';
-    let adminEditTableId = null;
-    let adminConfirmDeleteId = null;
 
     // Map Transform State (Locked minScale = fitScale, centered zoom-out)
     let mapScale = 1;
@@ -1807,7 +1947,6 @@
     let panStartY = 0;
     let panOriginTx = 0;
     let panOriginTy = 0;
-    let draggingTableId = null;
     let lastPinchDist = null;
 
     function getTodayIso() {
@@ -2227,14 +2366,13 @@
       const btnVi = document.getElementById('btnLangVi');
       const btnEn = document.getElementById('btnLangEn');
       if (btnVi && btnEn) {
-        btnVi.className = `w-8 py-1 rounded-full text-[11px] font-extrabold transition ${state.lang === 'vi' ? 'bg-slate-900 text-amber-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
-        btnEn.className = `w-8 py-1 rounded-full text-[11px] font-extrabold transition ${state.lang === 'en' ? 'bg-slate-900 text-amber-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
+        btnVi.className = `w-8 h-full rounded-full text-[11px] font-bold transition flex items-center justify-center ${state.lang === 'vi' ? 'bg-slate-900 text-[#FDE68A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
+        btnEn.className = `w-8 h-full rounded-full text-[11px] font-bold transition flex items-center justify-center ${state.lang === 'en' ? 'bg-slate-900 text-[#FDE68A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
       }
 
       const mapIds = {
         hdrSubBrand: t.subBrand,
         hdrCartLbl: t.cart,
-        hdrAdminLbl: t.admin,
         legAvail: t.legAvail,
         legHold: t.legHold,
         legRes: t.legRes,
@@ -2347,8 +2485,9 @@
       const availTotal = state.tables.filter(tb => getTableStatus(tb.id) === 'available').length;
 
       let html = `
-        <button type="button" onclick="setActiveZoneFilter('all')" class="px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap border transition ${activeZoneFilter === 'all' ? 'bg-slate-900 text-amber-300 border-slate-900 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
-          ${t.allZones} • ${availTotal}/${state.tables.length}
+        <button type="button" onclick="setActiveZoneFilter('all')" class="h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${activeZoneFilter === 'all' ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-white hover:bg-[#FEF9EC] text-slate-700 border-[#E4D8C3]'}">
+          <span>${t.allZones}</span>
+          <span class="font-outfit text-[10px] px-1.5 py-0.5 rounded-full ${activeZoneFilter === 'all' ? 'bg-white/12 text-amber-200' : 'bg-[#FAF6EE] text-slate-600'}">${availTotal}/${state.tables.length}</span>
         </button>
       `;
 
@@ -2358,10 +2497,10 @@
         const zName = state.lang === 'en' ? z.nameEn : z.nameVi;
         const isAct = activeZoneFilter === z.id;
         html += `
-          <button type="button" onclick="setActiveZoneFilter('${z.id}')" class="px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap border transition flex items-center gap-1.5 ${isAct ? 'bg-[#FEF9EC] text-[#854D0E] border-[#C59B27] shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">
+          <button type="button" onclick="setActiveZoneFilter('${z.id}')" class="h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${isAct ? 'bg-[#FEF9EC] text-[#78350F] border-[#C59B27] shadow-xs' : 'bg-white hover:bg-[#FFFDF9] text-slate-700 border-[#E6DAC6] hover:border-[#C59B27]/60'}">
             <span class="w-2 h-2 rounded-full shrink-0" style="background:${z.color}"></span>
             <span>${zName}</span>
-            <span class="text-[10px] opacity-75">(${zAvail})</span>
+            <span class="font-outfit text-[10px] font-semibold ${isAct ? 'text-[#9E720C]' : 'text-slate-400'}">${zAvail}</span>
           </button>
         `;
       });
@@ -2390,22 +2529,38 @@
         }
       }
 
+      const t = I18N[state.lang];
       layer.innerHTML = state.tables.map(tb => {
         const status = getTableStatus(tb.id);
         const zone = state.zones[tb.zone] || state.zones.vip;
+        const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
+        const statusTxt = status === 'available' ? t.statusAvailable : status === 'holding' ? t.statusHolding : t.statusReserved;
+        const pricing = getEffectiveTablePricing(tb);
+        const shortPrice = pricing.minSpend >= 1000000
+          ? `${(pricing.minSpend / 1000000).toFixed(pricing.minSpend % 1000000 === 0 ? 0 : 1)}${state.lang === 'en' ? 'M' : 'tr'}`
+          : formatMoney(pricing.minSpend);
         const isSel = tb.id === selectedTableId;
         const isInCart = cartTables.includes(tb.id);
         const isDimmed = activeZoneFilter !== 'all' && tb.zone !== activeZoneFilter;
         const hoverPng = tb.hoverImg || zone.hoverImg;
 
         return `
-          <div data-table-id="${tb.id}"
-               onmousedown="startTableDrag(event, '${tb.id}')"
+          <div role="button"
+               tabindex="0"
+               aria-label="${tb.id} • ${zoneName} • ${statusTxt} • ${formatMoney(pricing.minSpend)}"
+               aria-pressed="${isSel ? 'true' : 'false'}"
+               data-table-id="${tb.id}"
                onclick="handleTableClick(event, '${tb.id}')"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTableClick(event,'${tb.id}');}"
                style="left:${tb.x}px; top:${tb.y}px;"
                class="table-marker status-${status} zone-${tb.zone} ${isSel ? 'is-selected' : ''} ${isInCart ? 'is-in-cart' : ''} ${isDimmed ? 'is-dimmed' : ''}">
-            <div class="table-hover-cutout"><img src="${hoverPng}" alt="${tb.id}" /></div>
+            <div class="table-hover-cutout">
+              <img src="${hoverPng}" alt="" />
+              <div class="table-hover-pill"><span>${tb.id} · ${tb.capacity || 4}p</span><strong>${shortPrice}</strong></div>
+            </div>
             <span>${tb.id}</span>
+            ${isInCart ? `<span class="table-cart-dot" aria-hidden="true"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg></span>` : ''}
+            ${status === 'holding' && !isInCart ? `<span class="table-hold-dot" aria-hidden="true"></span>` : ''}
           </div>
         `;
       }).join('');
@@ -2441,20 +2596,7 @@
 
     function handleTableClick(ev, tableId) {
       ev.stopPropagation();
-      if (mapEditMode === 'drag') {
-        const cur = getTableStatus(tableId);
-        const next = cur === 'available' ? 'holding' : cur === 'holding' ? 'reserved' : 'available';
-        setTableStatus(tableId, next);
-        saveState();
-        renderZonePills();
-        renderMapMarkers();
-        renderSelectedTableCard();
-        showToast(`Bàn ${tableId} → ${next.toUpperCase()}`);
-        return;
-      }
-
       selectedTableId = tableId;
-      adminEditTableId = tableId;
       galleryIdx = 0;
       dateStripStart = state.selectedDate;
       renderMapMarkers();
@@ -2476,18 +2618,6 @@
 
       vp.addEventListener('mousedown', (e) => {
         if (e.target.closest('.table-marker') || e.target.closest('.map-promo-pin')) return;
-        if (mapEditMode === 'addTable') {
-          const rect = document.getElementById('mapStage').getBoundingClientRect();
-          const x = Math.round((e.clientX - rect.left) / mapScale);
-          const y = Math.round((e.clientY - rect.top) / mapScale);
-          const newId = 'T' + String(state.tables.length + 1).padStart(2, '0');
-          state.tables.push({ id: newId, zone: 'vip', x, y, capacity: 4 });
-          saveState();
-          renderZonePills();
-          renderMapMarkers();
-          showToast(`Đã thêm bàn ${newId} tại (${x}, ${y})`);
-          return;
-        }
         isPanningMap = true;
         panStartX = e.clientX;
         panStartY = e.clientY;
@@ -2496,16 +2626,6 @@
       });
 
       window.addEventListener('mousemove', (e) => {
-        if (draggingTableId) {
-          const rect = document.getElementById('mapStage').getBoundingClientRect();
-          const tb = state.tables.find(x => x.id === draggingTableId);
-          if (tb) {
-            tb.x = Math.round(Math.max(20, Math.min(1180, (e.clientX - rect.left) / mapScale)));
-            tb.y = Math.round(Math.max(20, Math.min(830, (e.clientY - rect.top) / mapScale)));
-            renderMapMarkers();
-          }
-          return;
-        }
         if (!isPanningMap) return;
         mapTx = panOriginTx + (e.clientX - panStartX);
         mapTy = panOriginTy + (e.clientY - panStartY);
@@ -2513,10 +2633,6 @@
       });
 
       window.addEventListener('mouseup', () => {
-        if (draggingTableId) {
-          draggingTableId = null;
-          saveState();
-        }
         isPanningMap = false;
       });
 
@@ -2569,21 +2685,6 @@
       });
 
       window.addEventListener('resize', () => resetMapView());
-    }
-
-    function startTableDrag(ev, tableId) {
-      if (mapEditMode !== 'drag') return;
-      ev.stopPropagation();
-      draggingTableId = tableId;
-    }
-
-    function setMapEditMode(mode) {
-      mapEditMode = mode;
-      const banner = document.getElementById('mapEditBanner');
-      if (banner) {
-        if (mode === 'none') banner.classList.add('hidden');
-        else banner.classList.remove('hidden');
-      }
     }
 
     function resetMapView() {
@@ -2675,64 +2776,84 @@
       const stripDays = [0, 1, 2, 3, 4].map(offset => addDaysIso(dateStripStart, offset));
 
       const statusBadge = status === 'available'
-        ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/95 text-white text-[10px] font-extrabold">${t.statusAvailable}</span>`
+        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>${t.statusAvailable}</span>`
         : status === 'holding'
-          ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold">${t.statusHolding}</span>`
-          : `<span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">${t.statusReserved}</span>`;
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-amber-900"></span>${t.statusHolding}</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
 
+      const capHeading = state.lang === 'en' ? 'Capacity & Zone' : 'Sức chứa & Khu vực';
       const cardHtml = `
-        <div class="rounded-3xl bg-[#FFFDF7] border border-[#C59B27]/40 overflow-hidden shadow-sm">
+        <div class="rounded-[24px] bg-white border border-[#E6DAC6] overflow-hidden shadow-[0_12px_30px_-14px_rgba(15,23,42,0.14)]">
           <!-- Media Hero -->
           <div class="relative h-44 bg-slate-900 overflow-hidden">
             ${curMedia.type === 'video'
               ? `<video src="${curMedia.url}" autoplay muted loop playsinline class="w-full h-full object-cover"></video>`
               : `<img src="${curMedia.url}" alt="${tb.id}" class="w-full h-full object-cover" />`
             }
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/20 to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/88 via-slate-950/20 to-transparent"></div>
             <div class="absolute top-3 left-3 flex items-center gap-1.5">
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-950/80 text-amber-300 border border-[#C59B27]/50 text-[10px] font-extrabold">${zoneName}</span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 backdrop-blur-md text-[#FDE68A] border border-[#D4AF37]/45 text-[10px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full" style="background:${zone.color}"></span>${zoneName}
+              </span>
               ${statusBadge}
             </div>
             ${mediaList.length > 1 ? `
-              <button type="button" onclick="cycleTableGallery(1)" class="absolute right-3 top-3 px-2.5 py-1 rounded-full bg-black/55 hover:bg-black/75 text-white text-[10px] font-extrabold backdrop-blur-xs">
+              <button type="button" onclick="cycleTableGallery(1)" class="absolute right-3 top-3 px-2.5 py-1 rounded-full bg-slate-950/60 hover:bg-slate-950/80 text-white text-[10px] font-bold backdrop-blur-md border border-white/15 transition">
                 ${(galleryIdx % mediaList.length) + 1}/${mediaList.length} ›
               </button>
             ` : ''}
-            <div class="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between text-white">
+            <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between text-white">
               <div>
-                <div class="font-outfit font-black text-2xl leading-none tracking-tight">${tb.id}</div>
-                <div class="text-[11px] text-slate-200 font-semibold mt-1">${tb.capacity || 4} ${t.guests} • ${formatDisplayDate(state.selectedDate)}</div>
+                <div class="font-outfit font-extrabold text-[26px] leading-none tracking-tight">${tb.id}</div>
+                <div class="text-[11px] text-slate-200/95 font-medium mt-1">${formatDisplayDate(state.selectedDate)}</div>
               </div>
-              <div class="text-right">
-                <div class="text-[9px] uppercase tracking-wider text-amber-300 font-extrabold">${pricing.priceLabel}</div>
-                <div class="font-outfit font-black text-base text-white">${formatMoney(pricing.minSpend)}</div>
+              <div class="px-2.5 py-1 rounded-xl bg-white/12 backdrop-blur-md border border-white/15 text-[11px] font-bold text-amber-100">
+                ${tb.capacity || 4} ${t.guests}
               </div>
             </div>
           </div>
 
           <!-- Body -->
-          <div class="p-3.5 space-y-3">
-            <div class="text-[11px] text-slate-600 font-medium leading-relaxed bg-white p-2.5 rounded-2xl border border-slate-100">
-              <span class="font-extrabold text-[#9E720C]">${pricing.priceNote}.</span> ${perkText}
+          <div class="p-4 space-y-3.5">
+            <!-- Clean 2-Column Architectural Spec Strip -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${pricing.priceLabel}</div>
+                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${formatMoney(pricing.minSpend)}</div>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${capHeading}</div>
+                <div class="font-outfit font-bold text-[13px] text-slate-900 mt-0.5 truncate">${tb.capacity || 4} ${t.guests} · ${zoneName}</div>
+              </div>
+            </div>
+
+            <!-- Privilege Callout -->
+            <div class="flex items-start gap-2.5 text-[11.5px] text-slate-600 font-medium leading-relaxed bg-[#FFFDF9] p-3 rounded-2xl border border-[#EFE6D6]">
+              <svg class="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+              <div><span class="font-bold text-[#854D0E]">${pricing.priceNote}.</span> ${perkText}</div>
             </div>
 
             <!-- 5-Day Availability Strip (Fixed Anchor, No Left Jump) -->
-            <div class="space-y-1.5">
+            <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">${t.avail5Days}</span>
-                <button type="button" onclick="openCalendarModal('${tb.id}')" class="text-[11px] font-extrabold text-[#9E720C] hover:underline">${t.pickOtherDate} →</button>
+                <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">${t.avail5Days}</span>
+                <button type="button" onclick="openCalendarModal('${tb.id}')" class="text-[11px] font-bold text-[#9E720C] hover:text-[#78350F] hover:underline transition">${t.pickOtherDate} →</button>
               </div>
               <div class="grid grid-cols-5 gap-1.5">
                 ${stripDays.map(dIso => {
                   const st = getTableStatus(tb.id, dIso);
                   const isCur = dIso === state.selectedDate;
                   const parts = dIso.split('-');
+                  const dtObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                  const wdIdx = (dtObj.getDay() + 6) % 7;
+                  const wdLbl = t.weekdays[wdIdx] || '';
                   const shortD = `${parts[2]}/${parts[1]}`;
-                  const dotCol = st === 'available' ? 'bg-emerald-500' : st === 'holding' ? 'bg-amber-400' : 'bg-rose-500';
+                  const dotCol = st === 'available' ? 'bg-emerald-500' : st === 'holding' ? 'bg-amber-400' : 'bg-slate-400';
                   return `
-                    <button type="button" onclick="selectStripDate('${dIso}')" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-amber-300 border-slate-900 shadow-xs' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">
-                      <div class="font-outfit text-[11px] font-extrabold">${shortD}</div>
-                      <span class="inline-block w-1.5 h-1.5 rounded-full ${dotCol} mt-0.5"></span>
+                    <button type="button" onclick="selectStripDate('${dIso}')" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
+                      <div class="text-[9px] font-semibold uppercase ${isCur ? 'text-amber-200/80' : 'text-slate-400'}">${wdLbl}</div>
+                      <div class="font-outfit text-[11px] font-bold leading-tight mt-0.5">${shortD}</div>
+                      <span class="inline-block w-1.5 h-1.5 rounded-full ${dotCol} mt-1"></span>
                     </button>
                   `;
                 }).join('')}
@@ -2741,11 +2862,11 @@
 
             <!-- Primary CTA -->
             ${isAvail ? `
-              <button type="button" onclick="bookSelectedTable('${tb.id}')" class="w-full py-3 rounded-2xl ${isInCart ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-gold-lux hover:brightness-105'} text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition">
+              <button type="button" onclick="bookSelectedTable('${tb.id}')" class="w-full py-3.5 rounded-2xl ${isInCart ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25' : 'bg-gold-lux hover:brightness-105 shadow-[0_8px_20px_-6px_rgba(184,134,11,0.55)]'} text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition">
                 ${isInCart ? t.inCartBtn : t.addToCart}
               </button>
             ` : `
-              <button type="button" disabled class="w-full py-3 rounded-2xl bg-slate-200 text-slate-500 font-extrabold text-xs uppercase tracking-wider cursor-not-allowed">
+              <button type="button" disabled class="w-full py-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs uppercase tracking-wider cursor-not-allowed">
                 ${t.soldOutBtn}
               </button>
             `}
@@ -3599,454 +3720,90 @@
     }
 
     // =========================================================================
-    // 13. ADMIN & MAP BUILDER (WITH PER-TABLE CUSTOMIZATION)
-    // =========================================================================
-    function openAdminModal() {
-      switchAdminTab(activeAdminTab);
-      document.getElementById('adminModal')?.classList.remove('hidden');
-    }
-
-    function switchAdminTab(tab) {
-      activeAdminTab = tab;
-      ['Map', 'Promos', 'Tickets', 'Pricing', 'Orders'].forEach(k => {
-        const key = k.toLowerCase();
-        const btn = document.getElementById(`adTab${k}`);
-        if (btn) {
-          btn.className = key === tab
-            ? 'px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 text-xs font-extrabold whitespace-nowrap transition'
-            : 'px-3 py-1.5 rounded-xl bg-white text-slate-700 hover:bg-slate-200/70 text-xs font-extrabold whitespace-nowrap transition';
-        }
-      });
-
-      const body = document.getElementById('adminTabBody');
-      if (!body) return;
-
-      if (tab === 'map') {
-        if (!adminEditTableId || !state.tables.some(tb => tb.id === adminEditTableId)) {
-          adminEditTableId = selectedTableId || (state.tables[0] && state.tables[0].id) || '';
-        }
-        const editTb = state.tables.find(tb => tb.id === adminEditTableId) || state.tables[0];
-        const editZone = editTb ? (state.zones[editTb.zone] || state.zones.vip) : state.zones.vip;
-        const editStatus = editTb ? getTableStatus(editTb.id) : 'available';
-        const editGallery = (editTb && Array.isArray(editTb.gallery)) ? editTb.gallery : [];
-        const isConfirmDel = editTb && adminConfirmDeleteId === editTb.id;
-
-        body.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <button type="button" onclick="closeModal('adminModal'); setMapEditMode('drag');" class="p-3 rounded-2xl bg-[#FEF9EC] border border-[#C59B27] font-extrabold text-slate-900 text-left">Bật kéo thả &amp; đổi trạng thái bàn</button>
-            <button type="button" onclick="closeModal('adminModal'); setMapEditMode('addTable');" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 font-extrabold text-slate-800 text-left">+ Thêm bàn mới lên sơ đồ</button>
-            <button type="button" onclick="if(state.customMapBg){state.customMapBg=''; saveState(); renderMapMarkers(); showToast('Đã gỡ ảnh nền');}" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 font-extrabold text-slate-800 text-left">Gỡ ảnh nền tùy chỉnh</button>
-          </div>
-          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="font-extrabold text-slate-900">Tải ảnh sơ đồ nền mới (PNG/JPG)</div>
-            <input type="file" accept="image/*" onchange="uploadCustomMapBg(this)" class="text-xs" />
-          </div>
-
-          ${editTb ? `
-          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div>
-                <div class="font-outfit font-extrabold text-sm text-slate-900">Tùy chỉnh thông tin chi tiết từng bàn</div>
-                <div class="text-[11px] text-slate-500">Chọn bàn cần sửa giá, sức chứa, trạng thái ngày ${formatDisplayDate(state.selectedDate)}, icon &amp; ảnh góc nhìn</div>
-              </div>
-              <select id="adminTableSelect" onchange="selectAdminEditTable(this.value)" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-outfit font-extrabold text-xs text-slate-900 focus:outline-none focus:border-[#C59B27]">
-                ${state.tables.map(tb => {
-                  const zn = state.zones[tb.zone] ? state.zones[tb.zone].nameVi : tb.zone;
-                  const st = getTableStatus(tb.id);
-                  const stLbl = st === 'reserved' ? 'Đã đặt' : st === 'holding' ? 'Đang giữ' : 'Trống';
-                  return `<option value="${tb.id}" ${tb.id === editTb.id ? 'selected' : ''}>${tb.id} • ${zn} (${stLbl})</option>`;
-                }).join('')}
-              </select>
-            </div>
-
-            <form onsubmit="saveAdminTableDetails(event)" class="space-y-3">
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Mã bàn</label>
-                  <input type="text" id="adTbId" value="${editTb.id}" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-[#C59B27]" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Khu vực</label>
-                  <select id="adTbZone" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#C59B27]">
-                    ${Object.values(state.zones).map(z => `<option value="${z.id}" ${z.id === editTb.zone ? 'selected' : ''}>${z.nameVi}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Trạng thái (${formatDisplayDate(state.selectedDate)})</label>
-                  <select id="adTbStatus" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#C59B27]">
-                    <option value="available" ${editStatus === 'available' ? 'selected' : ''}>Còn trống (Available)</option>
-                    <option value="holding" ${editStatus === 'holding' ? 'selected' : ''}>Đang giữ chỗ (Holding)</option>
-                    <option value="reserved" ${editStatus === 'reserved' ? 'selected' : ''}>Đã đặt (Reserved)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Sức chứa (khách)</label>
-                  <input type="number" id="adTbCapacity" min="1" max="50" value="${editTb.capacity || 4}" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#C59B27]" />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tọa độ X</label>
-                  <input type="number" id="adTbX" min="20" max="1180" value="${editTb.x}" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tọa độ Y</label>
-                  <input type="number" id="adTbY" min="20" max="830" value="${editTb.y}" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Giá riêng (VNĐ)</label>
-                  <input type="number" id="adTbMinSpend" min="0" step="50000" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="Mặc định: ${editZone.minSpend}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#C59B27]" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nhãn giá riêng</label>
-                  <input type="text" id="adTbPriceLabel" value="${editTb.priceLabel || ''}" placeholder="${editZone.priceLabelVi}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#C59B27]" />
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Ghi chú giá riêng (để trống sẽ dùng mặc định khu vực)</label>
-                <input type="text" id="adTbPriceNote" value="${editTb.priceNote || ''}" placeholder="${editZone.priceNoteVi}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#C59B27]" />
-              </div>
-
-              <!-- Per-Table Hover PNG & Custom Gallery -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="font-extrabold text-slate-800 text-[11px]">Icon Hover PNG riêng của bàn ${editTb.id}</span>
-                    ${editTb.hoverImg ? `<button type="button" onclick="resetSingleTableHoverPng('${editTb.id}')" class="text-[10px] font-extrabold text-rose-600">Dùng mặc định khu</button>` : ''}
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <img src="${editTb.hoverImg || editZone.hoverImg}" alt="${editTb.id}" class="w-12 h-12 rounded-xl bg-white border border-slate-200 object-contain p-1 shrink-0" />
-                    <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-extrabold text-[11px] cursor-pointer transition">
-                      Tải PNG xóa phông
-                      <input type="file" accept="image/*" class="hidden" onchange="uploadSingleTableHoverPng(this, '${editTb.id}')" />
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div class="font-extrabold text-slate-800 text-[11px]">Ảnh / Video góc nhìn riêng (${editGallery.length})</div>
-                  <div class="flex items-center gap-1.5">
-                    <input type="url" id="adTbMediaUrl" placeholder="Dán link ảnh/video..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px]" />
-                    <button type="button" onclick="addSingleTableMediaUrl('${editTb.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-300 font-extrabold text-[11px]">Thêm</button>
-                    <label class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-extrabold text-[11px] cursor-pointer">
-                      File
-                      <input type="file" accept="image/*,video/*" class="hidden" onchange="uploadSingleTableMedia(this, '${editTb.id}')" />
-                    </label>
-                  </div>
-                  ${editGallery.length ? `
-                    <div class="flex items-center gap-2 overflow-x-auto pt-1">
-                      ${editGallery.map((m, idx) => `
-                        <div class="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
-                          ${m.type === 'video' ? `<video src="${m.url}" class="w-full h-full object-cover"></video>` : `<img src="${m.url}" class="w-full h-full object-cover" />`}
-                          <button type="button" onclick="removeSingleTableMedia('${editTb.id}', ${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">✕</button>
-                        </div>
-                      `).join('')}
-                    </div>
-                  ` : `<div class="text-[10px] text-slate-400">Đang dùng ảnh góc nhìn mặc định của ${editZone.nameVi}</div>`}
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="deleteAdminTable('${editTb.id}')" class="px-3.5 py-2 rounded-xl ${isConfirmDel ? 'bg-rose-600 text-white' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200'} font-extrabold text-xs transition">
-                  ${isConfirmDel ? 'Bấm lần nữa để xác nhận xóa bàn ' + editTb.id : 'Xóa bàn này'}
-                </button>
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-gold-lux text-white font-extrabold text-xs uppercase tracking-wider shadow-sm hover:brightness-105 transition">
-                  Lưu thông tin bàn ${editTb.id}
-                </button>
-              </div>
-            </form>
-          </div>
-          ` : ''}
-        `;
-      } else if (tab === 'promos') {
-        body.innerHTML = `
-          <div class="space-y-2.5">
-            ${(state.promos || []).map((pr, idx) => `
-              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                <input type="text" value="${pr.code}" onchange="state.promos[${idx}].code=this.value.toUpperCase(); saveState();" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-extrabold" />
-                <input type="number" value="${pr.discountPercent}" onchange="state.promos[${idx}].discountPercent=Number(this.value)||0; saveState();" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold" />
-                <input type="text" value="${pr.title}" onchange="state.promos[${idx}].title=this.value; saveState();" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold" />
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tab === 'tickets') {
-        body.innerHTML = `
-          <div class="space-y-2.5">
-            ${(state.fbAddons || []).map((it, idx) => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                  <img src="${it.img}" alt="" class="w-10 h-10 object-contain bg-white rounded-xl p-1 border border-slate-200" />
-                  <div>
-                    <div class="font-extrabold text-slate-900">${it.nameVi}</div>
-                    <div class="text-[11px] text-[#9E720C] font-bold">${formatMoney(it.price)}</div>
-                  </div>
-                </div>
-                <label class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-extrabold text-[11px] cursor-pointer">
-                  PNG xóa phông
-                  <input type="file" accept="image/*" class="hidden" onchange="uploadFbItemPng(this, ${idx})" />
-                </label>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tab === 'pricing') {
-        body.innerHTML = `
-          <div class="space-y-3">
-            ${Object.values(state.zones).map(z => `
-              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                  <img src="${z.hoverImg}" alt="" class="w-10 h-10 object-contain bg-white rounded-xl p-1 border border-slate-200" />
-                  <div>
-                    <div class="font-extrabold text-slate-900">${z.nameVi}</div>
-                    <input type="number" step="100000" value="${z.minSpend}" onchange="state.zones['${z.id}'].minSpend=Number(this.value)||0; saveState(); renderSelectedTableCard();" class="mt-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-xs" />
-                  </div>
-                </div>
-                <label class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-extrabold text-[11px] cursor-pointer">
-                  Đổi Icon Hover PNG khu
-                  <input type="file" accept="image/*" class="hidden" onchange="uploadZoneHoverPng(this, '${z.id}')" />
-                </label>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tab === 'orders') {
-        body.innerHTML = `
-          <div class="p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="font-outfit font-extrabold text-sm text-amber-300">Convex Production Backend (Atomic Locking + 10m TTL)</div>
-              <div class="text-[11px] text-slate-300">Bao gồm schema.ts, bookings.ts, http.ts và crons.ts</div>
-            </div>
-            <button type="button" onclick="openBackendCodeModal()" class="px-4 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs">Xem &amp; Copy Code Convex</button>
-          </div>
-          <div class="space-y-2 mt-3">
-            ${(state.bookings || []).length ? state.bookings.map(b => `
-              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div>
-                  <div class="font-outfit font-extrabold text-slate-900">${b.id} • ${b.name} (${b.phone})</div>
-                  <div class="text-[11px] text-slate-500">Ngày ${formatDisplayDate(b.date)} • Bàn: ${b.tables.join(', ') || 'F&B'} • Đã thu: <strong class="text-emerald-600">${formatMoney(b.paid)}</strong></div>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">PAID</span>
-              </div>
-            `).join('') : `<div class="p-6 text-center text-slate-400">Chưa có đơn đặt bàn nào trong phiên làm việc này.</div>`}
-          </div>
-        `;
-      }
-    }
-
-    function uploadCustomMapBg(input) {
-      const f = input.files && input.files[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        state.customMapBg = r.result;
-        saveState();
-        renderMapMarkers();
-        showToast('Đã cập nhật ảnh sơ đồ nền!');
-      };
-      r.readAsDataURL(f);
-    }
-
-    function uploadFbItemPng(input, idx) {
-      const f = input.files && input.files[0];
-      if (!f || !state.fbAddons[idx]) return;
-      const r = new FileReader();
-      r.onload = () => {
-        state.fbAddons[idx].img = r.result;
-        saveState();
-        switchAdminTab('tickets');
-        showToast('Đã cập nhật ảnh PNG món ăn!');
-      };
-      r.readAsDataURL(f);
-    }
-
-    function uploadZoneHoverPng(input, zoneId) {
-      const f = input.files && input.files[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        state.zones[zoneId].hoverImg = r.result;
-        saveState();
-        renderMapMarkers();
-        switchAdminTab('pricing');
-        showToast('Đã cập nhật icon bàn xóa phông!');
-      };
-      r.readAsDataURL(f);
-    }
-
-    function selectAdminEditTable(tableId) {
-      adminEditTableId = tableId;
-      adminConfirmDeleteId = null;
-      selectedTableId = tableId;
-      renderMapMarkers();
-      renderSelectedTableCard();
-      switchAdminTab('map');
-    }
-
-    function saveAdminTableDetails(e) {
-      e.preventDefault();
-      const tb = state.tables.find(x => x.id === adminEditTableId);
-      if (!tb) return;
-
-      const oldId = tb.id;
-      const newId = document.getElementById('adTbId').value.trim().toUpperCase();
-      if (!newId) return;
-      if (newId !== oldId && state.tables.some(x => x.id === newId)) {
-        showToast(`Mã bàn ${newId} đã tồn tại!`);
-        return;
-      }
-
-      tb.id = newId;
-      tb.zone = document.getElementById('adTbZone').value;
-      tb.capacity = Math.max(1, Number(document.getElementById('adTbCapacity').value) || 4);
-      tb.x = Math.round(Math.max(20, Math.min(1180, Number(document.getElementById('adTbX').value) || tb.x)));
-      tb.y = Math.round(Math.max(20, Math.min(830, Number(document.getElementById('adTbY').value) || tb.y)));
-
-      const rawMinSpend = document.getElementById('adTbMinSpend').value.trim();
-      if (rawMinSpend === '') delete tb.minSpend;
-      else tb.minSpend = Math.max(0, Number(rawMinSpend) || 0);
-
-      const rawLabel = document.getElementById('adTbPriceLabel').value.trim();
-      if (!rawLabel) delete tb.priceLabel;
-      else tb.priceLabel = rawLabel;
-
-      const rawNote = document.getElementById('adTbPriceNote').value.trim();
-      if (!rawNote) delete tb.priceNote;
-      else tb.priceNote = rawNote;
-
-      if (newId !== oldId) {
-        Object.keys(state.reservationsByDate || {}).forEach(d => {
-          if (state.reservationsByDate[d] && state.reservationsByDate[d][oldId]) {
-            state.reservationsByDate[d][newId] = state.reservationsByDate[d][oldId];
-            delete state.reservationsByDate[d][oldId];
-          }
-        });
-        cartTables = cartTables.map(id => id === oldId ? newId : id);
-        if (selectedTableId === oldId) selectedTableId = newId;
-        adminEditTableId = newId;
-      }
-
-      const newStatus = document.getElementById('adTbStatus').value;
-      setTableStatus(newId, newStatus, state.selectedDate);
-
-      adminConfirmDeleteId = null;
-      saveState();
-      renderZonePills();
-      renderMapMarkers();
-      renderSelectedTableCard();
-      switchAdminTab('map');
-      showToast(`Đã lưu thông tin bàn ${newId}!`);
-    }
-
-    function uploadSingleTableHoverPng(input, tableId) {
-      const f = input.files && input.files[0];
-      const tb = state.tables.find(x => x.id === tableId);
-      if (!f || !tb) return;
-      const r = new FileReader();
-      r.onload = () => {
-        tb.hoverImg = r.result;
-        saveState();
-        renderMapMarkers();
-        switchAdminTab('map');
-        showToast(`Đã cập nhật icon PNG cho bàn ${tableId}!`);
-      };
-      r.readAsDataURL(f);
-    }
-
-    function resetSingleTableHoverPng(tableId) {
-      const tb = state.tables.find(x => x.id === tableId);
-      if (!tb) return;
-      delete tb.hoverImg;
-      saveState();
-      renderMapMarkers();
-      switchAdminTab('map');
-      showToast(`Đã đặt lại icon mặc định cho bàn ${tableId}`);
-    }
-
-    function uploadSingleTableMedia(input, tableId) {
-      const f = input.files && input.files[0];
-      const tb = state.tables.find(x => x.id === tableId);
-      if (!f || !tb) return;
-      const isVideo = f.type.startsWith('video/');
-      const r = new FileReader();
-      r.onload = () => {
-        if (!Array.isArray(tb.gallery)) tb.gallery = [];
-        tb.gallery.push({ type: isVideo ? 'video' : 'image', url: r.result });
-        saveState();
-        renderSelectedTableCard();
-        switchAdminTab('map');
-        showToast(`Đã thêm ${isVideo ? 'video' : 'ảnh'} góc nhìn cho bàn ${tableId}!`);
-      };
-      r.readAsDataURL(f);
-    }
-
-    function addSingleTableMediaUrl(tableId) {
-      const inp = document.getElementById('adTbMediaUrl');
-      const url = inp ? inp.value.trim() : '';
-      const tb = state.tables.find(x => x.id === tableId);
-      if (!url || !tb) return;
-      const isVideo = /\.(mp4|webm|ogg)(\?|$)/i.test(url);
-      if (!Array.isArray(tb.gallery)) tb.gallery = [];
-      tb.gallery.push({ type: isVideo ? 'video' : 'image', url });
-      saveState();
-      renderSelectedTableCard();
-      switchAdminTab('map');
-      showToast(`Đã thêm media cho bàn ${tableId}!`);
-    }
-
-    function removeSingleTableMedia(tableId, idx) {
-      const tb = state.tables.find(x => x.id === tableId);
-      if (!tb || !Array.isArray(tb.gallery)) return;
-      tb.gallery.splice(idx, 1);
-      if (!tb.gallery.length) delete tb.gallery;
-      galleryIdx = 0;
-      saveState();
-      renderSelectedTableCard();
-      switchAdminTab('map');
-    }
-
-    function deleteAdminTable(tableId) {
-      if (state.tables.length <= 1) {
-        showToast('Cần giữ lại ít nhất 1 bàn trên sơ đồ!');
-        return;
-      }
-      if (adminConfirmDeleteId !== tableId) {
-        adminConfirmDeleteId = tableId;
-        switchAdminTab('map');
-        return;
-      }
-      state.tables = state.tables.filter(x => x.id !== tableId);
-      cartTables = cartTables.filter(id => id !== tableId);
-      adminConfirmDeleteId = null;
-      adminEditTableId = state.tables[0] ? state.tables[0].id : '';
-      if (selectedTableId === tableId) selectedTableId = adminEditTableId;
-      saveState();
-      updateCartBadge();
-      renderZonePills();
-      renderMapMarkers();
-      renderSelectedTableCard();
-      switchAdminTab('map');
-      showToast(`Đã xóa bàn ${tableId}!`);
-    }
-
-    // =========================================================================
-    // 14. CONVEX REAL-TIME CLIENT CONNECTION (convex/schema.ts, bookings.ts, http.ts, crons.ts)
+    // 13. CONVEX REAL-TIME CLIENT CONNECTION & LIVE ADMIN CONFIG SYNC
     // =========================================================================
     const CONVEX_DEPLOYMENT_URL = window.CONVEX_DEPLOYMENT_URL || 'https://uncommon-mandrill-739.convex.cloud';
     let convexClient = null;
     let convexApi = null;
     let convexUnsubAll = null;
     let convexUnsubDate = null;
+    let convexUnsubConfig = null;
 
-    const BACKEND_CODE_SAMPLE = `// Convex Backend đã được tách thành các file thực tế trong thư mục convex/:
-// - convex/schema.ts    (tables, tableLocks, orders + 5 indexes)
-// - convex/bookings.ts  (getTableStatusesByDate, getAllTableStatuses, getAllTables, seedTables, setTableStatus, holdTablesAndCreateOrder, confirmOrderPayment, markOrderPaid, releaseExpiredOrder, cleanupExpiredHolds)
-// - convex/http.ts      (GET /health, POST /webhooks/payment-ipn với HMAC-SHA256)
-// - convex/crons.ts     (tự động dọn dẹp bàn giữ chỗ quá hạn mỗi 2 phút)
-//
-// Active Convex Deployment URL: ${CONVEX_DEPLOYMENT_URL}`;
+    function syncSidebarPromoUI() {
+      const promo = state.sidebarPromo;
+      if (!promo) return;
+      const promoImg = document.getElementById('sidebarPromoImg');
+      const promoBadge = document.getElementById('sidebarPromoBadge');
+      const promoTitle = document.getElementById('sidebarPromoTitle');
+      const promoSub = document.getElementById('sidebarPromoSub');
+      if (promoImg && promo.img) promoImg.src = promo.img;
+      if (promoBadge && promo.badge != null) promoBadge.textContent = promo.badge;
+      if (promoTitle && promo.title != null) promoTitle.textContent = promo.title;
+      if (promoSub && promo.sub != null) promoSub.textContent = promo.sub;
+    }
+
+    function applyConvexSiteConfig(payload) {
+      if (!payload || !payload.hasConfig || !payload.sections) return;
+      const sec = payload.sections;
+
+      if (Array.isArray(sec.tables) && sec.tables.length > 0) {
+        state.tables = sec.tables;
+        if (!state.tables.some(tb => tb.id === selectedTableId)) {
+          selectedTableId = state.tables[0].id;
+        }
+        cartTables = cartTables.filter(id => state.tables.some(tb => tb.id === id));
+      }
+
+      if (sec.zones && typeof sec.zones === 'object') {
+        Object.keys(sec.zones).forEach(zKey => {
+          const incoming = sec.zones[zKey];
+          if (!incoming) return;
+          const prev = state.zones[zKey] || {};
+          state.zones[zKey] = {
+            ...prev,
+            ...incoming,
+            hoverImg: incoming.hoverImg || prev.hoverImg || getDefaultHoverSvgDataUri(incoming.color || prev.color || '#16A34A'),
+            gallery: Array.isArray(incoming.gallery) && incoming.gallery.length ? incoming.gallery : (prev.gallery || [])
+          };
+        });
+      }
+
+      if (Array.isArray(sec.promos)) state.promos = sec.promos;
+      if (Array.isArray(sec.promoPins)) state.promoPins = sec.promoPins;
+      if (Array.isArray(sec.tickets)) state.tickets = sec.tickets;
+      if (Array.isArray(sec.fbAddons)) {
+        state.fbAddons = sec.fbAddons.map(item => ({
+          ...item,
+          img: item.img || getCutoutFoodSvg(item.category === 'bottles' ? 'champagne' : item.category === 'food' ? 'seafood' : item.category === 'mocktails' ? 'mocktail' : item.category === 'vip' ? 'shisha' : 'cocktail')
+        }));
+      }
+
+      if (sec.settings && typeof sec.settings === 'object') {
+        const st = sec.settings;
+        if (st.sidebarPromo && typeof st.sidebarPromo === 'object') {
+          state.sidebarPromo = { ...(state.sidebarPromo || {}), ...st.sidebarPromo };
+        }
+        if (Array.isArray(st.rules)) state.rules = st.rules;
+        if (st.menuUrls && typeof st.menuUrls === 'object') {
+          state.menuUrls = { ...(state.menuUrls || {}), ...st.menuUrls };
+        }
+        if (typeof st.customMapBg === 'string') state.customMapBg = st.customMapBg;
+        if (typeof st.customMapOpacity === 'number') state.customMapOpacity = st.customMapOpacity;
+      }
+
+      saveState();
+      syncSidebarPromoUI();
+      updateCartBadge();
+      renderZonePills();
+      renderMapMarkers();
+      renderSelectedTableCard();
+      if (!document.getElementById('menuModal')?.classList.contains('hidden')) {
+        renderMenuModalGrid();
+      }
+      if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
+        renderCartModalContent();
+      }
+    }
 
     function applyConvexStatusesSnapshot(byDate) {
       if (!byDate || typeof byDate !== 'object') return;
@@ -4091,7 +3848,7 @@
         convexApi = window.convex.anyApi;
         convexClient = new window.convex.ConvexClient(CONVEX_DEPLOYMENT_URL);
 
-        // 1. Seed 123 tables idempotently into Convex `tables`
+        // 1. Seed 123 tables idempotently into Convex 	ables
         const seedPayload = (state.tables || []).map(tb => ({
           tableCode: tb.id,
           zone: tb.zone,
@@ -4101,7 +3858,15 @@
         convexClient.mutation(convexApi.bookings.seedTables, { tables: seedPayload })
           .catch(err => console.warn('[Convex] seedTables error:', err));
 
-        // 2. Real-time subscription for all dates (map + 5-day strip + month calendar)
+        // 2. Real-time subscription for all Admin-managed site config (tables, zones, prices, menu, events, promos)
+        convexUnsubConfig = convexClient.onUpdate(
+          convexApi.admin.getPublicSiteConfig,
+          {},
+          (payload) => applyConvexSiteConfig(payload),
+          (err) => console.warn('[Convex] Site config subscription error:', err)
+        );
+
+        // 3. Real-time subscription for all dates (map + 5-day strip + month calendar)
         convexUnsubAll = convexClient.onUpdate(
           convexApi.bookings.getAllTableStatuses,
           {},
@@ -4109,27 +3874,11 @@
           (err) => console.warn('[Convex] All-dates subscription error:', err)
         );
 
-        // 3. Real-time subscription for currently selected date
+        // 4. Real-time subscription for currently selected date
         subscribeConvexDateStatuses(state.selectedDate);
       } catch (err) {
         console.warn('[Convex] Không thể khởi tạo kết nối real-time:', err);
       }
-    }
-
-    function openBackendCodeModal() {
-      const pre = document.getElementById('backendCodePre');
-      if (pre) pre.textContent = BACKEND_CODE_SAMPLE;
-      document.getElementById('backendCodeModal')?.classList.remove('hidden');
-    }
-
-    function copyBackendCode() {
-      const ta = document.createElement('textarea');
-      ta.value = BACKEND_CODE_SAMPLE;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast(I18N[state.lang].copiedBackend);
     }
 
     function closeModal(id) {
@@ -4138,12 +3887,10 @@
     }
 
     // =========================================================================
-    // 15. INITIALIZATION ON WINDOW LOAD
+    // 14. INITIALIZATION ON WINDOW LOAD
     // =========================================================================
     window.onload = function () {
-      const promoImg = document.getElementById('sidebarPromoImg');
-      if (promoImg && state.sidebarPromo) promoImg.src = state.sidebarPromo.img;
-
+      syncSidebarPromoUI();
       syncDateDisplays();
       applyLanguageUI();
       initWorldCountryDropdowns();

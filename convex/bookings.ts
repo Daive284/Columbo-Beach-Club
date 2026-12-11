@@ -225,8 +225,23 @@ export const holdTablesAndCreateOrder = mutation({
       tableSubtotal === 0 ? fbSubtotal : Math.max(tableSubtotal, fbSubtotal);
 
     const promoUpper = args.promoCode?.trim().toUpperCase();
-    const discountPct =
-      promoUpper === "COLUMBO10" ? 10 : promoUpper === "SUNSET15" ? 15 : 0;
+    let discountPct = 0;
+    if (promoUpper) {
+      const promosRow = await ctx.db
+        .query("siteConfig")
+        .withIndex("by_key", (q) => q.eq("key", "promos"))
+        .unique();
+      if (promosRow && Array.isArray(promosRow.value)) {
+        const matched = promosRow.value.find(
+          (p: { code?: string; discountPercent?: number }) =>
+            typeof p?.code === "string" && p.code.trim().toUpperCase() === promoUpper
+        );
+        if (matched) discountPct = Number(matched.discountPercent) || 0;
+      } else {
+        discountPct =
+          promoUpper === "COLUMBO10" ? 10 : promoUpper === "SUNSET15" ? 15 : 0;
+      }
+    }
     const discountAmount = Math.round(grossAmount * (discountPct / 100));
     const netAmount = Math.max(0, grossAmount - discountAmount);
     const payableAmount = Math.round(netAmount * (args.depositPercent / 100));

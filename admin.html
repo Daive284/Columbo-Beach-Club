@@ -1,0 +1,2847 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Columbo Beach Club — Cổng Quản Trị Realtime</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Playfair+Display:ital,wght@0,600;1,500;1,600;1,700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./vendor/convex.bundle.js"></script>
+
+  <style>
+    :root {
+      --gold-primary: #C59217;
+      --gold-deep: #9A6E08;
+      --gold-bright: #EAB308;
+      --gold-soft: #FDE68A;
+      --obsidian-warm: #1A150D;
+      --canvas-bg: #FAF5E8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(234, 179, 8, 0.22) 0%, rgba(234, 179, 8, 0) 44%),
+        radial-gradient(circle at 86% 16%, rgba(245, 158, 11, 0.16) 0%, rgba(245, 158, 11, 0) 42%),
+        radial-gradient(circle at 52% 90%, rgba(253, 224, 71, 0.18) 0%, rgba(253, 224, 71, 0) 48%),
+        linear-gradient(155deg, #FFFDF7 0%, #FAF3E3 50%, #F4E9D2 100%);
+      color: #1C1917;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-editorial-italic {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-style: italic;
+    }
+    .bg-gold-lux {
+      background: linear-gradient(135deg, #E2B335 0%, #B8860B 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Warm Champagne Frosted Bento Card */
+    .bento-card {
+      background: rgba(255, 253, 248, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(234, 214, 168, 0.72);
+      box-shadow:
+        0 10px 28px -14px rgba(120, 82, 12, 0.16),
+        0 2px 6px -2px rgba(120, 82, 12, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+    .bento-card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 18px 36px -16px rgba(146, 102, 14, 0.22),
+        0 4px 10px -3px rgba(120, 82, 12, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+      border-color: rgba(212, 160, 23, 0.65);
+    }
+
+    /* Dark Obsidian-Gold Live Monitor Panel */
+    .live-monitor-card {
+      background:
+        radial-gradient(circle at 84% 10%, rgba(245, 196, 81, 0.22) 0%, transparent 46%),
+        radial-gradient(circle at 12% 88%, rgba(217, 119, 6, 0.2) 0%, transparent 50%),
+        linear-gradient(168deg, #251E13 0%, #19140C 54%, #100D08 100%);
+      border: 1px solid rgba(234, 179, 8, 0.26);
+      box-shadow: 0 24px 52px -18px rgba(24, 18, 9, 0.52);
+    }
+
+    /* Floating Left Obsidian-Gold Pill Rail */
+    .floating-rail {
+      background: linear-gradient(180deg, #272014 0%, #19140C 54%, #100C07 100%);
+      border: 1px solid rgba(234, 179, 8, 0.2);
+      box-shadow:
+        0 24px 50px -14px rgba(24, 18, 9, 0.48),
+        inset 0 1px 0 rgba(253, 230, 138, 0.16);
+    }
+    .rail-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(243, 232, 206, 0.76);
+      outline: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rail-btn:hover {
+      color: #FEF3C7;
+      background: rgba(253, 230, 138, 0.12);
+      transform: scale(1.06);
+    }
+    .rail-btn:focus-visible {
+      box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.65);
+    }
+    .rail-btn.is-active {
+      background: linear-gradient(145deg, #FDE68A 0%, #D9A621 100%);
+      color: #1A140B;
+      box-shadow: 0 8px 22px -4px rgba(217, 166, 33, 0.55), 0 0 0 4px rgba(253, 230, 138, 0.16);
+    }
+    .rail-btn.is-active::after {
+      content: '';
+      position: absolute;
+      right: -13px;
+      width: 5px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #EAB308;
+      box-shadow: 0 0 12px rgba(234, 179, 8, 0.85);
+    }
+    .rail-tooltip {
+      position: absolute;
+      left: 58px;
+      top: 50%;
+      transform: translateY(-50%) translateX(-6px);
+      background: #1A150D;
+      color: #FEF3C7;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 10px 24px -6px rgba(24, 18, 9, 0.45);
+      border: 1px solid rgba(234, 179, 8, 0.28);
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 80;
+    }
+    .rail-btn:hover .rail-tooltip {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    /* Smooth Entrance & Micro-Animations */
+    @keyframes fadeSlideUp {
+      0% { opacity: 0; transform: translateY(12px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .anim-card {
+      animation: fadeSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .delay-1 { animation-delay: 0.04s; }
+    .delay-2 { animation-delay: 0.08s; }
+    .delay-3 { animation-delay: 0.12s; }
+    .delay-4 { animation-delay: 0.16s; }
+    .delay-5 { animation-delay: 0.2s; }
+
+    @keyframes drawLine {
+      from { stroke-dashoffset: 600; }
+      to { stroke-dashoffset: 0; }
+    }
+    .svg-draw-line {
+      stroke-dasharray: 600;
+      stroke-dashoffset: 0;
+      animation: drawLine 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes wavePulse {
+      0%, 100% { opacity: 0.96; filter: drop-shadow(0 0 6px rgba(245, 196, 81, 0.6)); }
+      50% { opacity: 0.76; filter: drop-shadow(0 0 12px rgba(234, 179, 8, 0.88)); }
+    }
+    .live-wave-glow { animation: wavePulse 2.8s ease-in-out infinite; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
+    .live-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+
+    /* Interactive Map Stage (Flicker-Free 60fps Drag) */
+    #adminMapViewport {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #F7EFE0 60%, #EFE4CE 100%);
+      user-select: none;
+      touch-action: none;
+    }
+    #adminMapViewport.mode-add { cursor: crosshair; }
+    #adminMapViewport.mode-drag { cursor: grab; }
+    #adminMapViewport.is-panning { cursor: grabbing; }
+    #adminMapStage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1200px;
+      height: 850px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .adm-table-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 44px;
+      height: 31px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      color: #FFFFFF;
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 6px rgba(24, 18, 9, 0.22);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      will-change: left, top;
+    }
+    .adm-table-marker:hover { transform: translate(-50%, -50%) scale(1.13); z-index: 30; }
+    .adm-table-marker.is-selected {
+      background: linear-gradient(155deg, #272014 0%, #120E08 100%) !important;
+      color: #FDE68A !important;
+      border: 2px solid #F5C451 !important;
+      box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.42), 0 8px 18px rgba(24, 18, 9, 0.42) !important;
+      transform: translate(-50%, -50%) scale(1.15);
+      z-index: 40;
+    }
+    .adm-table-marker.is-dragging {
+      transition: none !important;
+      cursor: grabbing !important;
+      transform: translate(-50%, -50%) scale(1.2) !important;
+      box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.55), 0 14px 28px rgba(24, 18, 9, 0.45) !important;
+      z-index: 60 !important;
+    }
+    .adm-table-marker.status-holding {
+      background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%) !important;
+      color: #1E1B18 !important;
+    }
+    .adm-table-marker.status-reserved {
+      background: repeating-linear-gradient(-45deg, #E7E2D8 0px, #E7E2D8 4px, #D4CCC0 4px, #D4CCC0 8px) !important;
+      color: #57534E !important;
+      border-color: #A8A29E !important;
+      opacity: 0.94;
+    }
+    .adm-table-marker.zone-vip { background: linear-gradient(180deg, #15803D 0%, #166534 100%); }
+    .adm-table-marker.zone-s { background: linear-gradient(180deg, #0F766E 0%, #115E59 100%); }
+    .adm-table-marker.zone-a { background: linear-gradient(180deg, #EA580C 0%, #C2410C 100%); }
+    .adm-table-marker.zone-b { background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%); }
+    .adm-table-marker.zone-c { background: linear-gradient(180deg, #7C3AED 0%, #6D28D9 100%); }
+    .adm-table-marker.zone-d { background: linear-gradient(180deg, #0284C7 0%, #0369A1 100%); }
+    .adm-table-marker.zone-e { background: linear-gradient(180deg, #DB2777 0%, #BE185D 100%); }
+    .adm-table-marker.zone-f { background: linear-gradient(180deg, #0E7490 0%, #155E75 100%); }
+    .adm-table-marker.is-dimmed { opacity: 0.25; }
+
+    .chart-dot { transition: r 0.16s ease; cursor: pointer; }
+    .chart-dot:hover { r: 6; }
+
+    /* Modern Luxury Gold Floating Popovers (Date / Period / Month / Year) */
+    @keyframes popSlideIn {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .lux-popover {
+      background: rgba(255, 253, 248, 0.97);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(234, 206, 146, 0.92);
+      box-shadow: 0 24px 54px -16px rgba(26, 21, 13, 0.28), 0 6px 16px -6px rgba(146, 102, 14, 0.14);
+      animation: popSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .lux-pill-trigger {
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      background: rgba(255, 253, 248, 0.96);
+      border: 1px solid rgba(234, 214, 168, 0.9);
+      box-shadow: 0 4px 12px -6px rgba(120, 82, 12, 0.15);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      color: #292524;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .lux-pill-trigger:hover, .lux-pill-trigger.is-open {
+      border-color: #C59217;
+      background: #FFFFFF;
+      color: #1C1917;
+      box-shadow: 0 6px 18px -6px rgba(184, 134, 11, 0.28);
+    }
+    .lux-pill-trigger .chev {
+      transition: transform 0.2s ease;
+    }
+    .lux-pill-trigger.is-open .chev {
+      transform: rotate(180deg);
+      color: #B8860B;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-stone-900 overflow-x-hidden">
+
+  <!-- ==================== 1. SECURE ADMIN LOGIN VIEW (GOLD LUXURY) ==================== -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bento-card rounded-[32px] p-8 sm:p-9 space-y-6 anim-card">
+      <div class="flex flex-col items-center text-center space-y-3">
+        <div class="w-16 h-16 rounded-2xl bg-[#1A150D] border border-amber-400/40 p-2.5 flex items-center justify-center shadow-lg">
+          <img src="./assets/columbo-logo-white.png" alt="Columbo Beach Club" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight text-stone-900">Columbo <span class="font-editorial-italic text-[#B8860B] font-semibold">Admin</span></h1>
+          <p class="text-xs font-semibold text-stone-500 mt-1">Đăng nhập để quản trị &amp; đồng bộ Realtime</p>
+        </div>
+      </div>
+
+      <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">Tài khoản quản trị</label>
+          <input id="loginUsername" type="text" required autocomplete="username" value="admin"
+                 placeholder="Nhập tài khoản..."
+                 class="w-full px-4 py-3 rounded-2xl bg-white/95 border border-amber-200/80 focus:border-[#C59217] focus:ring-2 focus:ring-amber-400/25 focus:outline-none text-sm font-semibold text-stone-900 transition" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">Mật khẩu</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password"
+                 placeholder="Nhập mật khẩu..."
+                 class="w-full px-4 py-3 rounded-2xl bg-white/95 border border-amber-200/80 focus:border-[#C59217] focus:ring-2 focus:ring-amber-400/25 focus:outline-none text-sm font-semibold text-stone-900 transition" />
+        </div>
+
+        <div id="loginErrorBox" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+
+        <button id="btnLoginSubmit" type="submit"
+                class="w-full py-3.5 rounded-2xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-sm tracking-wide shadow-[0_14px_28px_-10px_rgba(184,134,11,0.55)] transition flex items-center justify-center gap-2">
+          <span>Đăng nhập Cổng Quản Trị</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-amber-200/60 flex items-center justify-between text-xs text-stone-500">
+        <a href="./index.html" class="font-bold text-[#9A6E08] hover:underline">← Về trang đặt bàn</a>
+        <span class="flex items-center gap-1.5 font-semibold text-emerald-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+          Convex Cloud Live
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. LUXURY GOLD FLOATING-RAIL BENTO DASHBOARD ==================== -->
+  <div id="dashboardView" class="hidden h-[100dvh] w-screen flex overflow-hidden">
+
+    <div id="mobileNavBackdrop" onclick="toggleMobileNav(false)" class="hidden lg:hidden fixed inset-0 z-40 bg-stone-950/50 backdrop-blur-xs"></div>
+
+    <!-- FLOATING LEFT OBSIDIAN-GOLD PILL RAIL -->
+    <div id="railWrapper" class="fixed lg:static inset-y-0 left-0 z-50 -translate-x-full lg:translate-x-0 p-3 flex items-stretch transition-transform duration-200 shrink-0">
+      <aside class="floating-rail w-[66px] rounded-[33px] py-4 flex flex-col items-center justify-between text-white select-none">
+        <button type="button" onclick="switchSection('overview')" title="Columbo Beach Admin"
+                class="w-11 h-11 rounded-full bg-amber-300/12 hover:bg-amber-300/20 border border-amber-300/30 p-2 flex items-center justify-center transition">
+          <img src="./assets/columbo-logo-white.png" alt="Columbo" class="w-full h-full object-contain" />
+        </button>
+
+        <nav class="flex flex-col items-center gap-2.5 my-2">
+          <button type="button" data-nav="overview" onclick="switchSection('overview')" class="rail-btn is-active" aria-label="Tổng quan">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+            <span class="rail-tooltip">Tổng quan &amp; Thống kê</span>
+          </button>
+
+          <button type="button" data-nav="map" onclick="switchSection('map')" class="rail-btn" aria-label="Sơ đồ 123 bàn">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            <span id="railMapBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-stone-950 text-[9px] font-extrabold flex items-center justify-center shadow-sm">0</span>
+            <span class="rail-tooltip">Sơ đồ &amp; Chỉnh sửa 123 bàn</span>
+          </button>
+
+          <button type="button" data-nav="zones" onclick="switchSection('zones')" class="rail-btn" aria-label="Khu vực & Giá">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.3 9.3a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z"/><circle cx="7" cy="7" r="1.2" fill="currentColor"/></svg>
+            <span class="rail-tooltip">Khu vực &amp; Bảng giá</span>
+          </button>
+
+          <button type="button" data-nav="menu" onclick="switchSection('menu')" class="rail-btn" aria-label="Thực đơn F&B">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            <span class="rail-tooltip">Thực đơn F&amp;B &amp; Vé</span>
+          </button>
+
+          <button type="button" data-nav="events" onclick="switchSection('events')" class="rail-btn" aria-label="Sự kiện & Ưu đãi">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+            <span class="rail-tooltip">Sự kiện, Sân khấu &amp; Mã ưu đãi</span>
+          </button>
+
+          <button type="button" data-nav="security" onclick="switchSection('security')" class="rail-btn" aria-label="Quy định & Bảo mật">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="rail-tooltip">Quy định &amp; Bảo mật</span>
+          </button>
+        </nav>
+
+        <div class="flex flex-col items-center gap-2 pt-2 border-t border-amber-200/15">
+          <a href="./index.html" target="_blank" rel="noopener" class="rail-btn" aria-label="Mở trang khách">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span class="rail-tooltip">Mở trang khách ↗</span>
+          </a>
+          <button type="button" onclick="handleAdminLogout()" class="rail-btn hover:!bg-rose-500/25 hover:!text-rose-200" aria-label="Đăng xuất">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span class="rail-tooltip">Đăng xuất</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- MAIN FLUID WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+      <!-- SINGLE-ROW AIRY FLOATING TOP BAR -->
+      <header class="px-4 sm:px-5 pt-3 pb-1.5 flex items-center justify-between gap-2 shrink-0 z-20">
+        <div class="flex items-center gap-2 min-w-0">
+          <button type="button" onclick="toggleMobileNav(true)" class="lg:hidden w-9 h-9 rounded-full bg-white/95 border border-amber-200/70 shadow-sm flex items-center justify-center text-stone-800 shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
+          <div class="h-9 px-3.5 rounded-full bg-[#FFFDF8]/95 backdrop-blur-md border border-amber-200/70 shadow-[0_4px_14px_-6px_rgba(120,82,12,0.14)] flex items-center gap-1.5 text-[11.5px] shrink-0">
+            <span class="font-extrabold text-[#B8860B]">Columbo</span>
+            <span class="text-amber-300">›</span>
+            <span id="topBreadcrumbSection" class="font-bold text-stone-800 whitespace-nowrap">Tổng quan &amp; Doanh thu</span>
+          </div>
+
+          <div class="hidden xl:flex h-9 px-3 rounded-full bg-[#FFFDF8]/80 backdrop-blur-md border border-amber-200/60 items-center gap-1.5 text-[11px] font-semibold text-stone-600 whitespace-nowrap shrink-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+            <span id="liveClockLabel">Đang đồng bộ...</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="hidden md:flex items-center h-9 px-3 rounded-full bg-[#FFFDF8]/95 backdrop-blur-md border border-amber-200/70 shadow-[0_4px_14px_-6px_rgba(120,82,12,0.14)] w-44 lg:w-52 xl:w-64 gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-700/60 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="globalAdminSearch" type="text" oninput="handleGlobalSearch(this.value)"
+                   placeholder="Tìm đơn, khách, bàn..."
+                   class="w-full bg-transparent text-[11.5px] font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none" />
+            <span class="px-1.5 py-0.5 rounded-md bg-amber-100/80 text-[9px] font-bold text-amber-800 shrink-0">⌘K</span>
+          </div>
+
+          <button id="adminDateTrigger" type="button" onclick="toggleAdminPopover('date', this, event)" class="lux-pill-trigger">
+            <svg class="w-3.5 h-3.5 text-[#B8860B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="adminDateDisplay">11/12/2026</span>
+            <svg class="chev w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
+
+          <button type="button" onclick="switchSection('overview'); orderStatusFilter='PENDING'; renderOverviewSection();" title="Đơn chờ thanh toán"
+                  class="relative w-9 h-9 rounded-full bg-[#FFFDF8]/95 border border-amber-200/70 shadow-[0_4px_14px_-6px_rgba(120,82,12,0.14)] flex items-center justify-center text-stone-700 hover:text-[#B8860B] transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="pendingBellDot" class="hidden absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white"></span>
+          </button>
+
+          <button type="button" onclick="switchSection('security')"
+                  class="h-9 pl-1.5 pr-3 rounded-full bg-[#FFFDF8]/95 backdrop-blur-md border border-amber-200/70 shadow-[0_4px_14px_-6px_rgba(120,82,12,0.14)] flex items-center gap-2 hover:border-amber-400 transition">
+            <span class="w-6 h-6 rounded-full bg-[#1A150D] border border-amber-400/50 p-1 flex items-center justify-center shrink-0">
+              <img src="./assets/columbo-logo-white.png" alt="" class="w-full h-full object-contain" />
+            </span>
+            <span class="hidden sm:block text-left leading-tight">
+              <span id="topAdminName" class="block text-[11px] font-extrabold text-stone-900 whitespace-nowrap">Columbo Admin</span>
+              <span id="topAdminRole" class="block text-[9px] font-semibold text-amber-700 whitespace-nowrap">Chủ quản trị • Live</span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN DYNAMIC WORKSPACE -->
+      <main id="adminMainBody" class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pb-4 pt-1.5"></main>
+    </div>
+  </div>
+
+  <!-- FLOATING MODERN POPOVER (CALENDAR / PERIOD / MONTH / YEAR) -->
+  <div id="adminFloatingPopover" class="hidden lux-popover fixed z-[95] rounded-[24px] p-3.5"></div>
+
+  <!-- FLOATING TOAST -->
+  <div id="adminToast" class="hidden fixed bottom-5 right-5 z-[100] bg-[#1A150D] text-[#FDE68A] border border-amber-400/50 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2"></div>
+
+  <script>
+    const CONVEX_DEPLOYMENT_URL = window.CONVEX_DEPLOYMENT_URL || 'https://uncommon-mandrill-739.convex.cloud';
+    const SESSION_STORAGE_KEY = 'columbo_admin_session_v1';
+
+    let convexClient = null;
+    let convexApi = null;
+    let unsubDashboard = null;
+
+    let session = null;
+    let activeSection = 'overview';
+    let mountedSection = null;
+    let selectedDate = getTodayIso();
+
+    // Time & Analytics Filters
+    let periodScope = 'month';
+    let chartGranularity = 'monthly';
+    let selectedYear = Number(selectedDate.slice(0, 4));
+    let selectedMonth = Number(selectedDate.slice(5, 7));
+    let orderStatusFilter = 'ALL';
+    let orderSearchQuery = '';
+    let showAllOrdersLedger = false;
+
+    // Live Convex Data
+    let liveOrders = [];
+    let dateStatuses = {};
+    let statusesByDate = {};
+    let config = null;
+
+    // Interactive Map Editor State (Zero-Flicker)
+    let mapMode = 'select'; // 'select' | 'drag' | 'add'
+    let mapZoneFilter = 'all';
+    let newTableZone = 'vip';
+    let selectedTableId = 'V04';
+    let confirmDeleteTableId = null;
+    let mapScale = 0.72;
+    let mapTx = 0;
+    let mapTy = 0;
+    let isPanning = false;
+    let panStartX = 0;
+    let panStartY = 0;
+    let panOriginTx = 0;
+    let panOriginTy = 0;
+    let draggingTableId = null;
+    let dragOriginClientX = 0;
+    let dragOriginClientY = 0;
+    let dragStartTableX = 0;
+    let dragStartTableY = 0;
+    let hasMovedDraggingTable = false;
+
+    function getTodayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatMoney(v) {
+      return Number(v || 0).toLocaleString('vi-VN') + 'đ';
+    }
+
+    function formatCompactMoney(v) {
+      const n = Number(v || 0);
+      if (n >= 1000000000) return (n / 1000000000).toFixed(2).replace(/\.00$/, '') + ' tỷ';
+      if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + ' tr';
+      if (n >= 1000) return Math.round(n / 1000) + 'k';
+      return n + 'đ';
+    }
+
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateLiveClock() {
+      const el = document.getElementById('liveClockLabel');
+      if (!el) return;
+      const now = new Date();
+      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      el.textContent = `${days[now.getDay()]}, ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} • ${now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    setInterval(updateLiveClock, 15000);
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('adminToast');
+      if (!el) return;
+      el.className = isError
+        ? 'fixed bottom-5 right-5 z-[100] bg-rose-600 text-white border border-rose-300 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2'
+        : 'fixed bottom-5 right-5 z-[100] bg-[#1A150D] text-[#FDE68A] border border-amber-400/50 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2';
+      el.textContent = msg;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // =========================================================================
+    // DEFAULT COLUMBO DATASET (123 TABLES + 8 ZONES)
+    // =========================================================================
+    function generateDefault123Tables() {
+      const tables = [];
+      const addList = (zone, capacity, list) => {
+        list.forEach(([id, x, y]) => tables.push({ id, zone, x, y, capacity }));
+      };
+      addList('vip', 6, [
+        ['V01', 474, 314], ['V02', 422, 354], ['V03', 397, 416], ['V04', 397, 466], ['V05', 397, 519], ['V06', 409, 571], ['V07', 426, 622],
+        ['V08', 485, 718], ['V09', 549, 718], ['V10', 612, 718], ['V11', 676, 718], ['V12', 742, 718],
+        ['V14', 746, 670], ['V15', 791, 634], ['V16', 804, 557], ['V17', 798, 468], ['V18', 766, 384],
+        ['V26', 714, 314], ['V25', 775, 323], ['V29', 831, 323], ['V30', 725, 232],
+        ['V24', 822, 367], ['V28', 876, 367], ['V23', 862, 417], ['V27', 913, 434],
+        ['V22', 880, 483], ['V21', 880, 546], ['V20', 871, 619]
+      ]);
+      addList('s', 4, [
+        ['S26', 416, 129], ['S25', 524, 129], ['S07', 661, 129], ['S22', 785, 129], ['S21', 849, 129], ['S20', 908, 129],
+        ['S01', 359, 181], ['S02', 419, 181], ['S03', 481, 181], ['S24', 615, 181],
+        ['S23', 763, 181], ['S06', 821, 181], ['S08', 879, 181], ['S19', 935, 181]
+      ]);
+      addList('a', 4, [
+        ['A14', 162, 322], ['A05', 274, 322], ['A06', 217, 370], ['A12', 162, 424], ['A04', 274, 411],
+        ['A07', 217, 463], ['A11', 162, 496], ['A03', 274, 486], ['A08', 217, 533], ['A10', 162, 576],
+        ['A02', 274, 567], ['A09', 217, 608], ['A01', 274, 650], ['A15', 351, 658],
+        ['A18', 277, 709], ['A17', 339, 709], ['A16', 403, 709]
+      ]);
+      addList('b', 4, [
+        ['B08', 56, 230], ['B09', 104, 230], ['B10', 152, 230], ['B11', 200, 230], ['B12', 249, 230],
+        ['B07', 56, 274], ['B06', 104, 274], ['B05', 152, 274], ['B04', 200, 274], ['B03', 249, 274], ['B02', 298, 274],
+        ['B16', 363, 230], ['B15', 363, 272], ['B14', 363, 313], ['B01', 363, 355],
+        ['B17', 416, 230], ['B18', 416, 272], ['B19', 416, 313]
+      ]);
+      addList('c', 6, [
+        ['C06', 994, 181], ['C07', 1041, 181], ['C08', 1088, 181], ['C09', 1133, 181], ['C10', 1175, 181],
+        ['C18', 779, 232], ['C01', 826, 232], ['C02', 873, 232], ['C03', 920, 232], ['C04', 967, 232], ['C05', 1015, 232],
+        ['C17', 779, 274], ['C16', 826, 274], ['C15', 873, 274], ['C14', 920, 274], ['C12', 967, 274], ['C11', 1015, 274]
+      ]);
+      addList('d', 4, [
+        ['D06', 1080, 485], ['D05', 1080, 565], ['D04', 1080, 656],
+        ['D03', 1155, 604], ['D02', 1100, 725], ['D01', 1155, 725]
+      ]);
+      addList('e', 4, [
+        ['E18', 928, 320], ['E19', 969, 320], ['E20', 1010, 320],
+        ['E15', 928, 356], ['E16', 969, 356], ['E17', 1010, 356],
+        ['E14', 991, 395], ['E10', 964, 435], ['E12', 1015, 435],
+        ['E09', 954, 483], ['E07', 954, 546], ['E05', 940, 609], ['E03', 940, 661], ['E01', 940, 714],
+        ['E08', 1012, 516], ['E06', 1012, 578], ['E04', 1004, 634], ['E02', 1004, 682]
+      ]);
+      addList('f', 4, [
+        ['F06', 857, 684], ['F03', 822, 742], ['F05', 879, 742], ['F01', 822, 795], ['F02', 879, 795]
+      ]);
+      return tables;
+    }
+
+    function createDefaultSections() {
+      return {
+        tables: generateDefault123Tables(),
+        zones: {
+          vip: { id: 'vip', nameVi: 'VIP Pool', nameEn: 'VIP Pool', color: '#16A34A', minSpend: 4500000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Tặng 1 đĩa trái cây VIP & khăn tắm biển cao cấp cho cả nhóm', perkEn: 'Complimentary VIP fruit platter & luxury beach towels', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80' }] },
+          s: { id: 's', nameVi: 'Beachfront S', nameEn: 'Beachfront S', color: '#0D9488', minSpend: 3500000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Sát mép biển Mỹ Khê • Tặng Welcome Drink khi check-in trước 16:00', perkEn: 'Direct My Khe beachfront • Free Welcome Drink before 4 PM', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80' }] },
+          a: { id: 'a', nameVi: 'Dưới bóng râm A', nameEn: 'Shaded Area A', color: '#EA580C', minSpend: 2500000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Không gian mát mẻ có mái che • Phù hợp gia đình & nhóm bạn', perkEn: 'Cool shaded cabanas • Ideal for families & groups', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1573843981267-be1999ff37cd?auto=format&fit=crop&w=1000&q=80' }] },
+          b: { id: 'b', nameVi: 'Khu B', nameEn: 'Zone B', color: '#2563EB', minSpend: 2000000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Gần khu vườn nhiệt đới yên tĩnh • View biển thoáng rộng', perkEn: 'Lush tropical garden side • Breezy ocean view', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1000&q=80' }] },
+          c: { id: 'c', nameVi: 'Khu C', nameEn: 'Zone C', color: '#7C3AED', minSpend: 3200000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Sofa tiệc nhóm sức chứa 6 khách • Ngay cạnh hồ bơi chính', perkEn: 'Party sofa for 6 guests • Right beside the main pool', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80' }] },
+          d: { id: 'd', nameVi: 'Khu D', nameEn: 'Zone D', color: '#0284C7', minSpend: 1800000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Thuận tiện di chuyển gần thang máy & lối vào VIP', perkEn: 'Easy access near elevator & VIP entrance', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1000&q=80' }] },
+          e: { id: 'e', nameVi: 'Khu E', nameEn: 'Zone E', color: '#DB2777', minSpend: 1500000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Sát quầy Bar trung tâm • Nhanh chóng thưởng thức cocktail', perkEn: 'Steps from the central Bar • Fast cocktail service', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1000&q=80' }] },
+          f: { id: 'f', nameVi: 'Khu F', nameEn: 'Zone F', color: '#0E7490', minSpend: 1600000, priceLabelVi: 'Minimum Spend', priceLabelEn: 'Minimum Spend', priceNoteVi: 'Quy đổi 100% đồ ăn & thức uống', priceNoteEn: '100% redeemable on food & drinks', perkVi: 'Ngay góc quầy Bar & hồ bơi • Không khí sôi động, phục vụ nhanh', perkEn: 'Right beside the Bar & pool corner • Vibrant vibe & quick service', gallery: [{ type: 'image', url: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1000&q=80' }] }
+        },
+        promos: [
+          { id: 'pr1', code: 'COLUMBO10', discountPercent: 10, title: 'Giảm 10% đặt bàn & đồ ăn trước trên web', desc: 'Áp dụng cho tất cả các khu vực khi thanh toán trước.' },
+          { id: 'pr2', code: 'SUNSET15', discountPercent: 15, title: 'Happy Hour Hoàng Hôn (-15%)', desc: 'Áp dụng cho nhóm từ 4 khách đặt bàn VIP Pool.' }
+        ],
+        promoPins: [
+          { id: 'pin1', type: 'dj', x: 562, y: 264, tag: 'LIVE 17:00', label: 'Sunset DJ Live', labelEn: 'Sunset DJ Live', desc: 'DJ quốc tế biểu diễn trực tiếp tại STAGE mỗi chiều hoàng hôn (17:00 – 23:00).', descEn: 'International DJ spinning live sunset sets at the Main STAGE (17:00 – 23:00).' },
+          { id: 'pin2', type: 'drink', x: 558, y: 809, tag: '1+1', label: 'Cocktails & Nước uống', labelEn: 'Signature Drinks', desc: 'Happy Hour 1+1 toàn bộ Signature Cocktails & thức uống mát lạnh tại quầy Bar (16:00 – 18:30).', descEn: 'Happy Hour 1+1 on all Signature Cocktails & chilled drinks at the Bar (16:00 – 18:30).' }
+        ],
+        tickets: [
+          { id: 'tk1', name: 'Sunset General Entry (16:00 - 23:00)', price: 250000, status: 'open', desc: 'Bao gồm 1 đồ uống tiêu chuẩn & lối vào nhanh Skip The Queue.' },
+          { id: 'tk2', name: 'VIP Fast-Track & Pool Access', price: 450000, status: 'open', desc: 'Tặng khăn tắm, tủ khóa cá nhân & 2 Signature Cocktails.' }
+        ],
+        fbAddons: [
+          { id: 'fb1', category: 'cocktails', nameVi: 'Columbo Sunset Signature Cocktail', nameEn: 'Columbo Sunset Signature Cocktail', price: 240000, active: true, desc: 'Rum vàng, chanh dây tươi, xoài chín Đà Nẵng & siro thảo mộc.', descEn: '' },
+          { id: 'fb2', category: 'cocktails', nameVi: 'Tropical Beach Bucket (4–6 khách)', nameEn: 'Tropical Beach Bucket (4–6 Guests)', price: 890000, active: true, desc: 'Xô Cocktail nhiệt đới cỡ lớn phục vụ kèm trái cây tươi & đá viên.', descEn: '' },
+          { id: 'fb3', category: 'bottles', nameVi: 'Moët & Chandon Impérial Brut', nameEn: 'Moët & Chandon Impérial Brut', price: 3600000, active: true, desc: 'Chai 750ml ướp lạnh sẵn tại bàn kèm xô đá & pháo sáng VIP.', descEn: '' },
+          { id: 'fb4', category: 'bottles', nameVi: 'Grey Goose Vodka VIP Combo', nameEn: 'Grey Goose Vodka VIP Combo', price: 4200000, active: true, desc: '1 chai Grey Goose 700ml + 6 mixer tự chọn + đĩa trái cây tươi.', descEn: '' },
+          { id: 'fb5', category: 'food', nameVi: 'Khay Hải Sản Hoàng Hôn (4 khách)', nameEn: 'Sunset Seafood Platter (For 4)', price: 1850000, active: true, desc: 'Tôm hùm nướng bơ tỏi, hàu Nha Trang, mực nướng & vẹm xanh.', descEn: '' },
+          { id: 'fb6', category: 'food', nameVi: 'Thăn Bò Wagyu Áp Chảo & Truffle', nameEn: 'Seared Wagyu Beef & Black Truffle', price: 590000, active: true, desc: 'Thăn bò Wagyu áp chảo tái kèm sốt ponzu nấm truffle đen.', descEn: '' },
+          { id: 'fb7', category: 'mocktails', nameVi: 'Dừa Tươi Mỹ Khê & Dứa Ép Lạnh', nameEn: 'My Khe Fresh Coconut & Cold-Pressed Pineapple', price: 135000, active: true, desc: 'Giải nhiệt tươi mát không cồn, ép lạnh 100% trái cây tự nhiên.', descEn: '' },
+          { id: 'fb8', category: 'vip', nameVi: 'Shisha Premium & Trang Trí Sinh Nhật', nameEn: 'Premium Shisha & Birthday Setup', price: 950000, active: true, desc: '1 bình Shisha vị tự chọn + bóng bay trang trí & bảng đèn LED.', descEn: '' }
+        ],
+        settings: {
+          sidebarPromo: {
+            badge: 'TONIGHT LIVE',
+            title: 'Sunset DJ Live & Fire Show',
+            sub: '17:00 – 23:00 • Giảm 10% với mã COLUMBO10',
+            img: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=900&q=80'
+          },
+          menuUrls: { external: 'https://drive.google.com/drive/mobile/folders/1V3mUPUKt-TByjavQe0nC8s3xzlWoH7mW?usp=sharing' },
+          rules: [
+            'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.',
+            'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.',
+            'Hủy bàn miễn phí trước 24 giờ; sau thời gian này tiền cọc được bảo lưu đổi ngày 1 lần.',
+            'Không mang đồ ăn & thức uống từ bên ngoài vào khuôn viên Columbo Beach Club.'
+          ],
+          customMapBg: '',
+          customMapOpacity: 0.35
+        }
+      };
+    }
+
+    function mergeWithDefaults(sections) {
+      const def = createDefaultSections();
+      const s = sections || {};
+      return {
+        tables: Array.isArray(s.tables) && s.tables.length ? s.tables : def.tables,
+        zones: s.zones && typeof s.zones === 'object' ? { ...def.zones, ...s.zones } : def.zones,
+        promos: Array.isArray(s.promos) ? s.promos : def.promos,
+        promoPins: Array.isArray(s.promoPins) ? s.promoPins : def.promoPins,
+        tickets: Array.isArray(s.tickets) ? s.tickets : def.tickets,
+        fbAddons: Array.isArray(s.fbAddons) ? s.fbAddons : def.fbAddons,
+        settings: s.settings && typeof s.settings === 'object'
+          ? {
+              ...def.settings,
+              ...s.settings,
+              sidebarPromo: { ...def.settings.sidebarPromo, ...(s.settings.sidebarPromo || {}) },
+              menuUrls: { ...def.settings.menuUrls, ...(s.settings.menuUrls || {}) },
+              rules: Array.isArray(s.settings.rules) ? s.settings.rules : def.settings.rules
+            }
+          : def.settings
+      };
+    }
+
+    // =========================================================================
+    // CONVEX INIT & AUTH
+    // =========================================================================
+    function initConvexClient() {
+      if (!window.convex || !window.convex.ConvexClient) {
+        showToast('Không thể tải Convex client SDK!', true);
+        return false;
+      }
+      convexApi = window.convex.anyApi;
+      convexClient = new window.convex.ConvexClient(CONVEX_DEPLOYMENT_URL);
+      return true;
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErrorBox');
+      const btn = document.getElementById('btnLoginSubmit');
+      errBox.classList.add('hidden');
+
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!username || !password) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang xác thực...</span>';
+
+      try {
+        const res = await convexClient.mutation(convexApi.admin.login, { username, password });
+        session = res;
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res));
+        await enterDashboard();
+      } catch (err) {
+        errBox.textContent = 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Đăng nhập Cổng Quản Trị</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+      }
+    }
+
+    async function handleAdminLogout() {
+      if (typeof unsubDashboard === 'function') { unsubDashboard(); unsubDashboard = null; }
+      if (session?.token && convexClient) {
+        try { await convexClient.mutation(convexApi.admin.logout, { token: session.token }); } catch (_) {}
+      }
+      session = null;
+      mountedSection = null;
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      document.getElementById('dashboardView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      document.getElementById('loginPassword').value = '';
+    }
+
+    async function enterDashboard() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('dashboardView').classList.remove('hidden');
+      document.getElementById('topAdminName').textContent = session.displayName || 'Columbo Admin';
+      document.getElementById('topAdminRole').textContent = (session.role || 'owner').toUpperCase() === 'OWNER' ? 'Chủ quản trị • Live' : 'Nhân viên';
+      syncAdminDateTriggerUI();
+      updateLiveClock();
+
+      try {
+        await convexClient.mutation(convexApi.admin.seedSiteConfigIfEmpty, {
+          token: session.token,
+          sections: createDefaultSections()
+        });
+      } catch (err) {
+        console.warn('[Admin] seedSiteConfigIfEmpty:', err);
+      }
+
+      subscribeDashboardRealtime();
+      updateNavButtons();
+    }
+
+    function subscribeDashboardRealtime() {
+      if (!convexClient || !session?.token) return;
+      if (typeof unsubDashboard === 'function') { unsubDashboard(); unsubDashboard = null; }
+
+      unsubDashboard = convexClient.onUpdate(
+        convexApi.admin.getDashboardSnapshot,
+        { token: session.token, date: selectedDate },
+        (snap) => {
+          if (!snap) return;
+          liveOrders = snap.orders || [];
+          dateStatuses = snap.dateStatuses || {};
+          statusesByDate = snap.statusesByDate || {};
+
+          // Preserve local in-flight drag coordinates while actively dragging!
+          if (!draggingTableId) {
+            config = mergeWithDefaults(snap.sections);
+          }
+
+          if (config && !config.tables.some(t => t.id === selectedTableId) && config.tables[0]) {
+            selectedTableId = config.tables[0].id;
+          }
+
+          const bookedToday = Object.values(dateStatuses).filter(s => s === 'reserved' || s === 'holding').length;
+          const badge = document.getElementById('railMapBadge');
+          if (badge) {
+            badge.textContent = String(bookedToday);
+            badge.classList.toggle('hidden', bookedToday === 0);
+          }
+          const pendingCount = liveOrders.filter(o => o.status === 'PENDING').length;
+          const bellDot = document.getElementById('pendingBellDot');
+          if (bellDot) bellDot.classList.toggle('hidden', pendingCount === 0);
+
+          updateLiveClock();
+
+          // ZERO-FLICKER SMART UPDATE:
+          // On Map tab, NEVER rebuild DOM shell or reset zoom! Patch only markers + inspector!
+          if (activeSection === 'map' && mountedSection === 'map') {
+            if (!draggingTableId) {
+              patchMapMarkersInPlace();
+              patchMapToolbarCounts();
+              if (!isEditingInspectorInput()) {
+                patchTableInspectorInPlace();
+              }
+            }
+          } else {
+            renderCurrentSection();
+          }
+        },
+        (err) => {
+          const msg = String(err?.message || '');
+          if (msg.includes('UNAUTHORIZED') || msg.includes('SESSION_EXPIRED')) {
+            showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', true);
+            handleAdminLogout();
+          }
+        }
+      );
+    }
+
+    function isEditingInspectorInput() {
+      const ae = document.activeElement;
+      return !!(ae && ae.closest && ae.closest('#adminTableInspectorBody') && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA'));
+    }
+
+    function handleAdminDateChange(newDate) {
+      if (!newDate) return;
+      selectedDate = newDate;
+      selectedYear = Number(newDate.slice(0, 4));
+      selectedMonth = Number(newDate.slice(5, 7));
+      calViewYear = selectedYear;
+      calViewMonth = selectedMonth - 1;
+      syncAdminDateTriggerUI();
+      closeAdminPopover();
+      subscribeDashboardRealtime();
+    }
+
+    // =========================================================================
+    // MODERN LUXURY GOLD CUSTOM DATE PICKER & PERIOD / MONTH / YEAR POPOVERS
+    // =========================================================================
+    let activePopoverType = null; // 'date' | 'period' | 'month' | 'year' | null
+    let activePopoverAnchor = null;
+    let calViewYear = Number(selectedDate.slice(0, 4));
+    let calViewMonth = Number(selectedDate.slice(5, 7)) - 1; // 0..11
+    let yearGridStart = Number(selectedDate.slice(0, 4)) - 3;
+
+    function syncAdminDateTriggerUI() {
+      const disp = document.getElementById('adminDateDisplay');
+      if (disp) disp.textContent = formatDisplayDate(selectedDate);
+    }
+
+    function closeAdminPopover() {
+      const pop = document.getElementById('adminFloatingPopover');
+      if (pop) pop.classList.add('hidden');
+      document.querySelectorAll('.lux-pill-trigger.is-open').forEach(el => el.classList.remove('is-open'));
+      activePopoverType = null;
+      activePopoverAnchor = null;
+    }
+
+    function toggleAdminPopover(type, triggerEl, ev) {
+      if (ev) ev.stopPropagation();
+      const pop = document.getElementById('adminFloatingPopover');
+      if (!pop || !triggerEl) return;
+
+      if (activePopoverType === type && !pop.classList.contains('hidden')) {
+        closeAdminPopover();
+        return;
+      }
+
+      closeAdminPopover();
+      activePopoverType = type;
+      activePopoverAnchor = triggerEl;
+      triggerEl.classList.add('is-open');
+
+      if (type === 'date') {
+        calViewYear = Number(selectedDate.slice(0, 4));
+        calViewMonth = Number(selectedDate.slice(5, 7)) - 1;
+      } else if (type === 'year') {
+        yearGridStart = selectedYear - 3;
+      }
+
+      renderActivePopoverContent();
+      pop.classList.remove('hidden');
+      positionAdminPopover(triggerEl);
+    }
+
+    function positionAdminPopover(triggerEl) {
+      const pop = document.getElementById('adminFloatingPopover');
+      if (!pop || !triggerEl) return;
+      const rect = triggerEl.getBoundingClientRect();
+      const popW = pop.offsetWidth || 280;
+      const popH = pop.offsetHeight || 260;
+
+      let left = rect.left;
+      if (left + popW > window.innerWidth - 14) {
+        left = Math.max(14, rect.right - popW);
+      }
+      let top = rect.bottom + 8;
+      if (top + popH > window.innerHeight - 14 && rect.top > popH + 14) {
+        top = rect.top - popH - 8;
+      }
+      pop.style.left = Math.round(left) + 'px';
+      pop.style.top = Math.round(top) + 'px';
+    }
+
+    function renderActivePopoverContent() {
+      const pop = document.getElementById('adminFloatingPopover');
+      if (!pop || !activePopoverType) return;
+
+      if (activePopoverType === 'date') {
+        const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+        const offset = (firstDay + 6) % 7; // Monday = 0
+        const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+        const todayIso = getTodayIso();
+        const yesterdayIso = addDaysIso(todayIso, -1);
+
+        let cells = '';
+        for (let i = 0; i < offset; i++) cells += '<div></div>';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const isSel = iso === selectedDate;
+          const isToday = iso === todayIso;
+          const hasActivity = !!(statusesByDate && statusesByDate[iso] && Object.keys(statusesByDate[iso]).length > 0);
+          cells += `
+            <button type="button" onclick="handleAdminDateChange('${iso}')"
+                    class="relative h-9 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center transition ${
+                      isSel
+                        ? 'bg-[#1A150D] text-[#FDE68A] shadow-md scale-[1.04]'
+                        : isToday
+                        ? 'bg-amber-50 text-[#9A6E08] border border-[#C59217]'
+                        : 'text-stone-700 hover:bg-amber-100/80 hover:text-stone-950'
+                    }">
+              <span>${d}</span>
+              ${hasActivity ? `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-emerald-400' : 'bg-emerald-500'} mt-0.5"></span>` : ''}
+            </button>
+          `;
+        }
+
+        pop.style.width = '304px';
+        pop.innerHTML = `
+          <div class="space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="shiftAdminCalMonth(-1)" class="w-8 h-8 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/70 text-stone-700 font-bold flex items-center justify-center transition">←</button>
+              <div class="text-center">
+                <div class="text-xs font-extrabold text-stone-900">Tháng ${calViewMonth + 1} / ${calViewYear}</div>
+                <div class="text-[9.5px] font-semibold text-stone-400">Chấm xanh = Có đơn / giữ bàn</div>
+              </div>
+              <button type="button" onclick="shiftAdminCalMonth(1)" class="w-8 h-8 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/70 text-stone-700 font-bold flex items-center justify-center transition">→</button>
+            </div>
+
+            <div class="grid grid-cols-7 text-center text-[10px] font-extrabold text-amber-800/60 uppercase tracking-wider">
+              <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1">${cells}</div>
+
+            <div class="pt-2.5 border-t border-amber-100 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="handleAdminDateChange('${todayIso}')" class="px-3 py-1.5 rounded-xl bg-amber-100/80 hover:bg-amber-200/80 text-[#9A6E08] font-extrabold text-[11px] transition">Hôm nay</button>
+                <button type="button" onclick="handleAdminDateChange('${yesterdayIso}')" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold text-[11px] transition">Hôm qua</button>
+              </div>
+              <button type="button" onclick="closeAdminPopover()" class="px-2.5 py-1.5 rounded-xl text-stone-500 hover:text-stone-800 font-bold text-[11px]">Đóng</button>
+            </div>
+          </div>
+        `;
+      } else if (activePopoverType === 'period') {
+        const opts = [
+          { id: 'day', label: `Theo Ngày (${formatDisplayDate(selectedDate)})`, sub: 'Thống kê chi tiết 1 ngày' },
+          { id: 'week', label: '7 Ngày gần nhất', sub: 'Xu hướng 1 tuần qua' },
+          { id: 'month', label: `Tháng ${selectedMonth}/${selectedYear}`, sub: 'Tổng hợp cả tháng đã chọn' },
+          { id: 'year', label: `Cả Năm ${selectedYear}`, sub: 'Doanh thu 12 tháng trong năm' },
+          { id: 'all', label: 'Toàn thời gian', sub: 'Tất cả đơn từ trước đến nay' }
+        ];
+        pop.style.width = '248px';
+        pop.innerHTML = `
+          <div class="space-y-1" onclick="event.stopPropagation()">
+            <div class="px-2.5 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-800/70">Chọn kỳ thống kê</div>
+            ${opts.map(o => `
+              <button type="button" onclick="selectPeriodScope('${o.id}')"
+                      class="w-full px-3 py-2 rounded-2xl text-left flex items-center justify-between gap-2 transition ${
+                        periodScope === o.id
+                          ? 'bg-[#1A150D] text-[#FDE68A] shadow-sm'
+                          : 'hover:bg-amber-50 text-stone-800'
+                      }">
+                <div>
+                  <div class="text-xs font-extrabold leading-tight">${o.label}</div>
+                  <div class="text-[10px] ${periodScope === o.id ? 'text-amber-200/70' : 'text-stone-400'} mt-0.5">${o.sub}</div>
+                </div>
+                ${periodScope === o.id ? '<span class="text-[#FDE68A] font-black text-xs">✓</span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (activePopoverType === 'month') {
+        pop.style.width = '264px';
+        pop.innerHTML = `
+          <div class="space-y-2.5" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800/70">Chọn tháng</span>
+              <span class="text-[11px] font-extrabold text-[#9A6E08]">Năm ${selectedYear}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${Array.from({ length: 12 }, (_, i) => i + 1).map(m => {
+                const isSel = selectedMonth === m;
+                return `
+                  <button type="button" onclick="selectAdminMonth(${m})"
+                          class="h-9 rounded-xl text-xs font-extrabold transition ${
+                            isSel
+                              ? 'bg-[#1A150D] text-[#FDE68A] shadow-sm'
+                              : 'bg-amber-50/70 hover:bg-amber-100 text-stone-800 border border-amber-200/50'
+                          }">
+                    Tháng ${m}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (activePopoverType === 'year') {
+        const gridYears = Array.from({ length: 9 }, (_, i) => yearGridStart + i);
+        pop.style.width = '248px';
+        pop.innerHTML = `
+          <div class="space-y-2.5" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="yearGridStart-=9; renderActivePopoverContent();" class="w-7 h-7 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/70 text-stone-700 font-bold flex items-center justify-center text-xs">←</button>
+              <span class="text-xs font-extrabold text-stone-900">${gridYears[0]} – ${gridYears[gridYears.length - 1]}</span>
+              <button type="button" onclick="yearGridStart+=9; renderActivePopoverContent();" class="w-7 h-7 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/70 text-stone-700 font-bold flex items-center justify-center text-xs">→</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${gridYears.map(y => {
+                const isSel = selectedYear === y;
+                return `
+                  <button type="button" onclick="selectAdminYear(${y})"
+                          class="h-9 rounded-xl text-xs font-extrabold transition ${
+                            isSel
+                              ? 'bg-[#1A150D] text-[#FDE68A] shadow-sm'
+                              : 'bg-amber-50/70 hover:bg-amber-100 text-stone-800 border border-amber-200/50'
+                          }">
+                    ${y}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function shiftAdminCalMonth(delta) {
+      calViewMonth += delta;
+      if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+      else if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+      renderActivePopoverContent();
+    }
+
+    function selectPeriodScope(scope) {
+      periodScope = scope;
+      if (scope === 'day' || scope === 'week') chartGranularity = 'daily';
+      else if (scope === 'month') chartGranularity = 'monthly';
+      else if (scope === 'year' || scope === 'all') chartGranularity = 'yearly';
+      closeAdminPopover();
+      renderOverviewSection();
+    }
+
+    function selectAdminMonth(m) {
+      selectedMonth = m;
+      periodScope = 'month';
+      chartGranularity = 'monthly';
+      closeAdminPopover();
+      renderOverviewSection();
+    }
+
+    function selectAdminYear(y) {
+      selectedYear = y;
+      closeAdminPopover();
+      renderOverviewSection();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!activePopoverType) return;
+      if (!e.target.closest('#adminFloatingPopover') && !e.target.closest('.lux-pill-trigger')) {
+        closeAdminPopover();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activePopoverType) closeAdminPopover();
+    });
+
+    function handleGlobalSearch(val) {
+      orderSearchQuery = val || '';
+      if (activeSection === 'overview') {
+        showAllOrdersLedger = orderSearchQuery.trim().length > 0;
+        renderOverviewSection();
+      }
+    }
+
+    async function saveSectionToConvex(key, value, successMsg) {
+      if (!convexClient || !session?.token) return;
+      try {
+        await convexClient.mutation(convexApi.admin.saveConfigSection, {
+          token: session.token,
+          key,
+          value
+        });
+        if (successMsg) showToast(successMsg);
+      } catch (err) {
+        showToast('Lưu thất bại: ' + (err?.message || 'Lỗi kết nối'), true);
+      }
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    function toggleMobileNav(open) {
+      const wrap = document.getElementById('railWrapper');
+      const bd = document.getElementById('mobileNavBackdrop');
+      wrap.classList.toggle('-translate-x-full', !open);
+      bd.classList.toggle('hidden', !open);
+    }
+
+    function updateNavButtons() {
+      const names = {
+        overview: 'Tổng quan & Doanh thu',
+        map: 'Sơ đồ & Chỉnh sửa 123 bàn',
+        zones: 'Khu vực & Bảng giá',
+        menu: 'Thực đơn F&B & Vé',
+        events: 'Sự kiện & Mã ưu đãi',
+        security: 'Quy định & Bảo mật'
+      };
+      const crumb = document.getElementById('topBreadcrumbSection');
+      if (crumb) crumb.textContent = names[activeSection] || 'Dashboard';
+
+      document.querySelectorAll('.rail-btn[data-nav]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.nav === activeSection);
+      });
+    }
+
+    function switchSection(section) {
+      activeSection = section;
+      mountedSection = null;
+      updateNavButtons();
+      toggleMobileNav(false);
+
+      // Lock page scroll on Map Editor so Map + Right Inspector stay 100% full-height side by side!
+      const mainBody = document.getElementById('adminMainBody');
+      if (mainBody) {
+        if (section === 'map') {
+          mainBody.className = 'flex-1 min-h-0 overflow-hidden px-4 sm:px-5 pb-3 pt-1 flex flex-col';
+        } else {
+          mainBody.className = 'flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pb-5 pt-1.5';
+        }
+      }
+
+      renderCurrentSection();
+    }
+
+    function renderCurrentSection() {
+      if (!config) return;
+      if (activeSection === 'overview') { mountedSection = 'overview'; renderOverviewSection(); }
+      else if (activeSection === 'map') { mountMapSectionShell(); mountedSection = 'map'; }
+      else if (activeSection === 'zones') { mountedSection = 'zones'; renderZonesSection(); }
+      else if (activeSection === 'menu') { mountedSection = 'menu'; renderMenuSection(); }
+      else if (activeSection === 'events') { mountedSection = 'events'; renderEventsSection(); }
+      else if (activeSection === 'security') { mountedSection = 'security'; renderSecuritySection(); }
+    }
+
+    // =========================================================================
+    // ANALYTICS ENGINE (DAY / WEEK / MONTH / YEAR / ALL)
+    // =========================================================================
+    function getAvailableYears() {
+      const yrs = new Set([selectedYear, Number(getTodayIso().slice(0, 4))]);
+      liveOrders.forEach(o => { if (o.date && o.date.length >= 4) yrs.add(Number(o.date.slice(0, 4))); });
+      Object.keys(statusesByDate || {}).forEach(d => { if (d.length >= 4) yrs.add(Number(d.slice(0, 4))); });
+      return Array.from(yrs).sort((a, b) => b - a);
+    }
+
+    function addDaysIso(iso, delta) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function filterOrdersByPeriod(orders, scope) {
+      const ymPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+      const yPrefix = `${selectedYear}-`;
+      const weekStart = addDaysIso(selectedDate, -6);
+      return orders.filter(o => {
+        const d = o.date || '';
+        if (scope === 'day') return d === selectedDate;
+        if (scope === 'week') return d >= weekStart && d <= selectedDate;
+        if (scope === 'month') return d.startsWith(ymPrefix);
+        if (scope === 'year') return d.startsWith(yPrefix);
+        return true;
+      });
+    }
+
+    function computeAnalyticsSeries(granularity) {
+      const paidOrders = liveOrders.filter(o => o.status === 'PAID');
+      const allActiveOrders = liveOrders.filter(o => o.status !== 'EXPIRED');
+
+      if (granularity === 'daily') {
+        const buckets = [];
+        for (let i = 13; i >= 0; i--) {
+          const iso = addDaysIso(selectedDate, -i);
+          const dayPaid = paidOrders.filter(o => o.date === iso);
+          const dayAll = allActiveOrders.filter(o => o.date === iso);
+          const netRev = dayPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+          const depositRev = dayPaid.reduce((s, o) => s + (Number(o.payableAmount) || 0), 0);
+          const lockedCnt = Object.values(statusesByDate[iso] || {}).length;
+          buckets.push({
+            key: iso, label: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
+            netRev, depositRev, ordersCount: dayAll.length,
+            tablesCount: Math.max(lockedCnt, dayAll.reduce((s, o) => s + (o.tableCodes?.length || 0), 0))
+          });
+        }
+        return buckets;
+      }
+
+      if (granularity === 'monthly') {
+        const buckets = [];
+        for (let m = 1; m <= 12; m++) {
+          const prefix = `${selectedYear}-${String(m).padStart(2, '0')}`;
+          const mPaid = paidOrders.filter(o => (o.date || '').startsWith(prefix));
+          const mAll = allActiveOrders.filter(o => (o.date || '').startsWith(prefix));
+          const netRev = mPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+          const depositRev = mPaid.reduce((s, o) => s + (Number(o.payableAmount) || 0), 0);
+          let lockedTables = 0;
+          Object.entries(statusesByDate || {}).forEach(([d, map]) => { if (d.startsWith(prefix)) lockedTables += Object.keys(map || {}).length; });
+          buckets.push({
+            key: prefix, label: `T${m}`, netRev, depositRev, ordersCount: mAll.length,
+            tablesCount: Math.max(lockedTables, mAll.reduce((s, o) => s + (o.tableCodes?.length || 0), 0))
+          });
+        }
+        return buckets;
+      }
+
+      const buckets = [];
+      for (let y = selectedYear - 4; y <= selectedYear; y++) {
+        const prefix = `${y}-`;
+        const yPaid = paidOrders.filter(o => (o.date || '').startsWith(prefix));
+        const yAll = allActiveOrders.filter(o => (o.date || '').startsWith(prefix));
+        const netRev = yPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+        const depositRev = yPaid.reduce((s, o) => s + (Number(o.payableAmount) || 0), 0);
+        let lockedTables = 0;
+        Object.entries(statusesByDate || {}).forEach(([d, map]) => { if (d.startsWith(prefix)) lockedTables += Object.keys(map || {}).length; });
+        buckets.push({
+          key: String(y), label: String(y), netRev, depositRev, ordersCount: yAll.length,
+          tablesCount: Math.max(lockedTables, yAll.reduce((s, o) => s + (o.tableCodes?.length || 0), 0))
+        });
+      }
+      return buckets;
+    }
+
+    function buildOperationalChartSvg(series) {
+      const W = 540, H = 204, padL = 52, padR = 16, padT = 18, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxVal = Math.max(5000000, ...series.map(b => Math.max(b.netRev, b.depositRev))) * 1.15;
+
+      const xFor = (i) => padL + (series.length <= 1 ? plotW / 2 : (i / (series.length - 1)) * plotW);
+      const yFor = (v) => padT + plotH - (Math.max(0, v) / maxVal) * plotH;
+
+      const netPts = series.map((b, i) => [xFor(i), yFor(b.netRev)]);
+      const depPts = series.map((b, i) => [xFor(i), yFor(b.depositRev)]);
+
+      const toPath = (pts) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+      const netLine = toPath(netPts);
+      const depLine = toPath(depPts);
+      const netArea = `${netLine} L ${netPts[netPts.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${netPts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map(r => ({
+        y: padT + plotH * (1 - r),
+        label: formatCompactMoney(Math.round(maxVal * r))
+      }));
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-[204px] overflow-visible">
+          <defs>
+            <linearGradient id="revAreaGradGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#D9A621" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#D9A621" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${yTicks.map(t => `
+            <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="#EDE3CE" stroke-dasharray="3 4" stroke-width="1" />
+            <text x="${padL - 8}" y="${(t.y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="#A89A80">${t.label}</text>
+          `).join('')}
+          <path d="${netArea}" fill="url(#revAreaGradGold)" />
+          <path d="${netLine}" fill="none" stroke="#B8860B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="svg-draw-line" />
+          <path d="${depLine}" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" class="svg-draw-line" />
+          ${series.map((b, i) => {
+            const x = xFor(i);
+            const yNet = yFor(b.netRev);
+            const showLbl = series.length <= 12 || i % 2 === 0 || i === series.length - 1;
+            return `
+              ${showLbl ? `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#78716C">${b.label}</text>` : ''}
+              <circle cx="${x.toFixed(1)}" cy="${yNet.toFixed(1)}" r="${b.netRev > 0 ? 4.2 : 2.6}" fill="#FFFDF8" stroke="#B8860B" stroke-width="2.2" class="chart-dot">
+                <title>${b.label}: Tổng đơn ${formatMoney(b.netRev)} • Đã cọc ${formatMoney(b.depositRev)} • ${b.ordersCount} đơn • ${b.tablesCount} bàn</title>
+              </circle>
+            `;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function buildRadialFlowRingSvg(bookedCount, totalTables, occupancyPct) {
+      const segments = 32;
+      const cx = 92, cy = 92, rOuter = 78, rInner = 56;
+      const activeSegments = Math.max(bookedCount > 0 ? 2 : 0, Math.round((occupancyPct / 100) * segments));
+      let bars = '';
+      for (let i = 0; i < segments; i++) {
+        const angle = ((i / segments) * 360 - 90) * (Math.PI / 180);
+        const x1 = cx + Math.cos(angle) * rInner;
+        const y1 = cy + Math.sin(angle) * rInner;
+        const x2 = cx + Math.cos(angle) * rOuter;
+        const y2 = cy + Math.sin(angle) * rOuter;
+        const isOn = i < activeSegments;
+        const stroke = isOn ? (i < activeSegments * 0.5 ? '#B8860B' : '#F59E0B') : '#EFE5CE';
+        bars += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="5.2" stroke-linecap="round" opacity="${isOn ? '1' : '0.85'}" />`;
+      }
+      return `
+        <svg viewBox="0 0 184 184" class="w-[172px] h-[172px] mx-auto">
+          ${bars}
+          <text x="92" y="88" text-anchor="middle" font-size="26" font-weight="900" fill="#1C1917">${totalTables - bookedCount}</text>
+          <text x="92" y="106" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78716C">Bàn còn trống</text>
+          <text x="92" y="121" text-anchor="middle" font-size="9.5" font-weight="800" fill="#B8860B">${bookedCount}/${totalTables} đã giữ/đặt</text>
+        </svg>
+      `;
+    }
+
+    function exportPeriodCsvReport() {
+      const periodOrders = filterOrdersByPeriod(liveOrders, periodScope);
+      const rows = [
+        ['Ma Don', 'Ngay Den', 'Khach Hang', 'So Dien Thoai', 'Email', 'Ban Dat', 'Gia Tri Gop', 'Giam Gia', 'Tong Sau Giam', 'Tien Coc', 'Phan Tram Coc', 'Trang Thai']
+      ];
+      periodOrders.forEach(o => {
+        rows.push([
+          o.orderCode, o.date, o.guestName || '', o.guestPhone || '', o.guestEmail || '',
+          (o.tableCodes || []).join(' '), o.grossAmount || 0, o.discountAmount || 0,
+          o.netAmount || 0, o.payableAmount || 0, (o.depositPercent || 0) + '%', o.status
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `columbo-report-${periodScope}-${selectedDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Đã xuất báo cáo CSV (${periodOrders.length} đơn)!`);
+    }
+
+    // =========================================================================
+    // SECTION 1: LUXURY GOLD BENTO OVERVIEW + DAY/MONTH/YEAR + LIVE MONITOR
+    // =========================================================================
+    function renderOverviewSection() {
+      const body = document.getElementById('adminMainBody');
+      const totalTables = config.tables.length;
+      let reservedToday = 0, holdingToday = 0;
+      config.tables.forEach(tb => {
+        const st = dateStatuses[tb.id] || 'available';
+        if (st === 'reserved') reservedToday++;
+        else if (st === 'holding') holdingToday++;
+      });
+      const availableToday = Math.max(0, totalTables - reservedToday - holdingToday);
+      const bookedToday = reservedToday + holdingToday;
+      const occupancyPct = Math.round((bookedToday / Math.max(1, totalTables)) * 100);
+
+      const periodOrders = filterOrdersByPeriod(liveOrders, periodScope);
+      const periodPaid = periodOrders.filter(o => o.status === 'PAID');
+      const periodPending = periodOrders.filter(o => o.status === 'PENDING');
+      const periodDepositRev = periodPaid.reduce((s, o) => s + (Number(o.payableAmount) || 0), 0);
+      const periodNetRev = periodPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+      const periodGrossRev = periodPaid.reduce((s, o) => s + (Number(o.grossAmount) || 0), 0);
+      const periodDiscount = periodPaid.reduce((s, o) => s + (Number(o.discountAmount) || 0), 0);
+      const periodTablesBooked = periodPaid.reduce((s, o) => s + (o.tableCodes?.length || 0), 0);
+      const avgOrderVal = periodPaid.length ? Math.round(periodNetRev / periodPaid.length) : 0;
+
+      const dayPaid = filterOrdersByPeriod(liveOrders, 'day').filter(o => o.status === 'PAID');
+      const monthPaid = filterOrdersByPeriod(liveOrders, 'month').filter(o => o.status === 'PAID');
+      const yearPaid = filterOrdersByPeriod(liveOrders, 'year').filter(o => o.status === 'PAID');
+      const revDay = dayPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+      const revMonth = monthPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+      const revYear = yearPaid.reduce((s, o) => s + (Number(o.netAmount) || 0), 0);
+
+      const chartSeries = computeAnalyticsSeries(chartGranularity);
+
+      const zoneStats = Object.values(config.zones).map(z => {
+        const zTables = config.tables.filter(t => t.zone === z.id);
+        const zBooked = zTables.filter(t => (dateStatuses[t.id] || 'available') !== 'available').length;
+        return { id: z.id, name: z.nameVi, color: z.color, total: zTables.length, booked: zBooked, free: zTables.length - zBooked };
+      });
+
+      const q = orderSearchQuery.trim().toLowerCase();
+      const filteredOrders = periodOrders.filter(o => {
+        if (orderStatusFilter !== 'ALL' && o.status !== orderStatusFilter) return false;
+        if (!q) return true;
+        return (
+          o.orderCode.toLowerCase().includes(q) ||
+          (o.guestName || '').toLowerCase().includes(q) ||
+          (o.guestPhone || '').toLowerCase().includes(q) ||
+          (o.tableCodes || []).join(',').toLowerCase().includes(q)
+        );
+      });
+
+      const periodNames = {
+        day: `Ngày ${formatDisplayDate(selectedDate)}`,
+        week: '7 ngày gần nhất',
+        month: `Tháng ${selectedMonth}/${selectedYear}`,
+        year: `Năm ${selectedYear}`,
+        all: 'Toàn thời gian'
+      };
+      const years = getAvailableYears();
+      const hour = new Date().getHours();
+      const greetingSub = hour < 12 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+      const barHeights = [32, 54, 42, 72, 48, 86, 62, 92];
+      const waveHeights = [18, 30, 52, 34, 70, 88, 44, 96, 60, 78, 42, 66, 36, 54, 28];
+
+      body.innerHTML = `
+        <div class="max-w-[1440px] mx-auto space-y-5">
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+            <!-- LEFT 8 COLS -->
+            <div class="xl:col-span-8 space-y-4">
+              <div class="flex flex-wrap items-end justify-between gap-3 pt-0.5 anim-card">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFFDF8]/90 border border-amber-200/80 text-[11px] font-bold text-stone-600 shadow-xs mb-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#C59217]"></span>
+                    <span class="text-[#9A6E08] font-extrabold">${bookedToday} bàn đang hoạt động</span>
+                    <span class="text-amber-300">•</span>
+                    <span>${greetingSub}, tình hình Columbo Beach ngày ${formatDisplayDate(selectedDate)}</span>
+                  </div>
+                  <h1 class="text-3xl sm:text-[36px] font-extrabold tracking-tight text-stone-900 leading-[1.08]">
+                    Chào mừng trở lại,
+                    <span class="block font-editorial-italic font-semibold text-[#B8860B] text-[34px] sm:text-[40px] mt-0.5">Columbo Beach</span>
+                  </h1>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btnPeriodTrigger" type="button" onclick="toggleAdminPopover('period', this, event)" class="lux-pill-trigger">
+                    <svg class="w-3.5 h-3.5 text-[#B8860B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>${periodNames[periodScope]}</span>
+                    <svg class="chev w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                  </button>
+
+                  <button id="btnMonthTrigger" type="button" onclick="toggleAdminPopover('month', this, event)" class="lux-pill-trigger">
+                    <span>Tháng ${selectedMonth}</span>
+                    <svg class="chev w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                  </button>
+
+                  <button id="btnYearTrigger" type="button" onclick="toggleAdminPopover('year', this, event)" class="lux-pill-trigger">
+                    <span>Năm ${selectedYear}</span>
+                    <svg class="chev w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                  </button>
+
+                  <button type="button" onclick="exportPeriodCsvReport()"
+                          class="h-9 px-4 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] border border-amber-500/30 shadow-xs text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none transition">
+                    <span>Xuất báo cáo</span>
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3 GOLD SPARKLINE BENTO KPI CARDS -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bento-card bento-card-hover rounded-[24px] p-5 flex flex-col justify-between anim-card delay-1">
+                  <div class="flex items-center gap-2 text-xs font-bold text-stone-600">
+                    <span class="w-7 h-7 rounded-xl bg-amber-100/90 text-[#9A6E08] flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    </span>
+                    <span class="truncate">Doanh thu (${periodNames[periodScope]})</span>
+                  </div>
+                  <div class="mt-4 flex items-end justify-between gap-2">
+                    <div>
+                      <div class="text-2xl font-black tracking-tight text-stone-900">${formatCompactMoney(periodNetRev)}</div>
+                      <div class="text-[11px] font-semibold text-stone-500 mt-1">Đã cọc: <strong class="text-[#9A6E08]">${formatCompactMoney(periodDepositRev)}</strong></div>
+                    </div>
+                    <svg viewBox="0 0 92 42" class="w-24 h-11 shrink-0">
+                      <defs>
+                        <linearGradient id="kpiGoldArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#D9A621" stop-opacity="0.38" />
+                          <stop offset="100%" stop-color="#D9A621" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M2 34 L16 26 L30 29 L46 18 L60 22 L76 11 L90 7 L90 41 L2 41 Z" fill="url(#kpiGoldArea)" />
+                      <path d="M2 34 L16 26 L30 29 L46 18 L60 22 L76 11 L90 7" fill="none" stroke="#B8860B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="svg-draw-line" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="bento-card bento-card-hover rounded-[24px] p-5 flex flex-col justify-between anim-card delay-2">
+                  <div class="flex items-center gap-2 text-xs font-bold text-stone-600">
+                    <span class="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    </span>
+                    <span>Đơn đặt &amp; Bàn phục vụ</span>
+                  </div>
+                  <div class="mt-4 flex items-end justify-between gap-2">
+                    <div>
+                      <div class="text-2xl font-black tracking-tight text-stone-900">${periodPaid.length} <span class="text-sm font-bold text-stone-400">đơn</span></div>
+                      <div class="text-[11px] font-semibold text-emerald-700 mt-1">↗ ${periodTablesBooked} bàn PAID • ${periodPending.length} chờ</div>
+                    </div>
+                    <div class="flex items-end gap-1 h-11 shrink-0">
+                      ${barHeights.map((h, i) => `
+                        <span style="height:${Math.round(h * 0.44)}px" class="w-1.5 rounded-full ${i >= 5 ? 'bg-[#C59217]' : 'bg-amber-200'}"></span>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bento-card bento-card-hover rounded-[24px] p-5 flex flex-col justify-between anim-card delay-3">
+                  <div class="flex items-center gap-2 text-xs font-bold text-stone-600">
+                    <span class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                    </span>
+                    <span>Công suất ${formatDisplayDate(selectedDate)}</span>
+                  </div>
+                  <div class="mt-4 flex items-end justify-between gap-2">
+                    <div>
+                      <div class="text-2xl font-black tracking-tight text-stone-900">${occupancyPct}%</div>
+                      <div class="text-[11px] font-semibold text-stone-500 mt-1"><strong class="text-stone-800">${reservedToday}</strong> đặt • <strong class="text-amber-600">${holdingToday}</strong> giữ</div>
+                    </div>
+                    <div class="flex items-center gap-[3px] h-11 shrink-0">
+                      ${waveHeights.map((h, i) => `
+                        <span style="height:${Math.round(h * 0.42)}px" class="w-[3px] rounded-full ${i % 3 === 0 ? 'bg-[#C59217]' : 'bg-amber-300/80'}"></span>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DAY / MONTH / YEAR QUICK REVENUE STRIP -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 anim-card delay-3">
+                <button type="button" onclick="periodScope='day'; chartGranularity='daily'; renderOverviewSection();"
+                        class="text-left px-4 py-3 rounded-2xl border transition ${periodScope === 'day' ? 'bg-[#1A150D] text-white border-amber-500/40 shadow-md' : 'bg-[#FFFDF8]/90 hover:bg-white border-amber-200/70 text-stone-800'}">
+                  <div class="text-[10px] font-bold uppercase tracking-wider ${periodScope === 'day' ? 'text-amber-200/80' : 'text-stone-400'}">Doanh thu Ngày ${formatDisplayDate(selectedDate)}</div>
+                  <div class="mt-0.5 flex items-baseline justify-between">
+                    <span class="text-base font-extrabold ${periodScope === 'day' ? 'text-[#FDE68A]' : ''}">${formatMoney(revDay)}</span>
+                    <span class="text-[11px] font-bold ${periodScope === 'day' ? 'text-amber-300' : 'text-[#9A6E08]'}">${dayPaid.length} đơn</span>
+                  </div>
+                </button>
+
+                <button type="button" onclick="periodScope='month'; chartGranularity='monthly'; renderOverviewSection();"
+                        class="text-left px-4 py-3 rounded-2xl border transition ${periodScope === 'month' ? 'bg-[#1A150D] text-white border-amber-500/40 shadow-md' : 'bg-[#FFFDF8]/90 hover:bg-white border-amber-200/70 text-stone-800'}">
+                  <div class="text-[10px] font-bold uppercase tracking-wider ${periodScope === 'month' ? 'text-amber-200/80' : 'text-stone-400'}">Doanh thu Tháng ${selectedMonth}/${selectedYear}</div>
+                  <div class="mt-0.5 flex items-baseline justify-between">
+                    <span class="text-base font-extrabold ${periodScope === 'month' ? 'text-[#FDE68A]' : ''}">${formatMoney(revMonth)}</span>
+                    <span class="text-[11px] font-bold ${periodScope === 'month' ? 'text-amber-300' : 'text-[#9A6E08]'}">${monthPaid.length} đơn</span>
+                  </div>
+                </button>
+
+                <button type="button" onclick="periodScope='year'; chartGranularity='yearly'; renderOverviewSection();"
+                        class="text-left px-4 py-3 rounded-2xl border transition ${periodScope === 'year' ? 'bg-[#1A150D] text-white border-amber-500/40 shadow-md' : 'bg-[#FFFDF8]/90 hover:bg-white border-amber-200/70 text-stone-800'}">
+                  <div class="text-[10px] font-bold uppercase tracking-wider ${periodScope === 'year' ? 'text-amber-200/80' : 'text-stone-400'}">Doanh thu Năm ${selectedYear}</div>
+                  <div class="mt-0.5 flex items-baseline justify-between">
+                    <span class="text-base font-extrabold ${periodScope === 'year' ? 'text-[#FDE68A]' : ''}">${formatMoney(revYear)}</span>
+                    <span class="text-[11px] font-bold ${periodScope === 'year' ? 'text-amber-300' : 'text-[#9A6E08]'}">${yearPaid.length} đơn</span>
+                  </div>
+                </button>
+              </div>
+
+              <!-- 2 CHART BENTO CARDS -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-7 bento-card bento-card-hover rounded-[26px] p-5 flex flex-col justify-between anim-card delay-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h3 class="text-sm font-extrabold text-stone-900">Biểu đồ Doanh thu &amp; Đặt bàn</h3>
+                      <div class="flex items-center gap-3 text-[10.5px] font-semibold text-stone-500 mt-0.5">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-[#B8860B]"></span>Tổng đơn (Net)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-amber-500"></span>Tiền cọc thực thu</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center bg-amber-100/60 p-0.5 rounded-full border border-amber-200/80">
+                      <button type="button" onclick="chartGranularity='daily'; renderOverviewSection();" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${chartGranularity === 'daily' ? 'bg-white text-[#9A6E08] shadow-xs' : 'text-stone-500 hover:text-stone-800'}">Ngày</button>
+                      <button type="button" onclick="chartGranularity='monthly'; renderOverviewSection();" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${chartGranularity === 'monthly' ? 'bg-white text-[#9A6E08] shadow-xs' : 'text-stone-500 hover:text-stone-800'}">Tháng</button>
+                      <button type="button" onclick="chartGranularity='yearly'; renderOverviewSection();" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${chartGranularity === 'yearly' ? 'bg-white text-[#9A6E08] shadow-xs' : 'text-stone-500 hover:text-stone-800'}">Năm</button>
+                    </div>
+                  </div>
+                  <div class="pt-1">${buildOperationalChartSvg(chartSeries)}</div>
+                </div>
+
+                <div class="lg:col-span-5 bento-card bento-card-hover rounded-[26px] p-5 flex flex-col justify-between anim-card delay-5">
+                  <div class="flex items-center justify-between mb-1">
+                    <div>
+                      <h3 class="text-sm font-extrabold text-stone-900">Phân bổ Bàn trống</h3>
+                      <p class="text-[11px] font-semibold text-stone-400">Ngày ${formatDisplayDate(selectedDate)}</p>
+                    </div>
+                    <button type="button" onclick="switchSection('map')" class="text-[11px] font-bold text-[#9A6E08] hover:underline">Sơ đồ →</button>
+                  </div>
+                  <div class="my-1">${buildRadialFlowRingSvg(bookedToday, totalTables, occupancyPct)}</div>
+                  <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-amber-100">
+                    ${zoneStats.slice(0, 6).map(z => `
+                      <div class="flex items-center justify-between px-2 py-1 rounded-lg bg-amber-50/70 text-[10.5px]">
+                        <span class="flex items-center gap-1.5 font-bold text-stone-700 truncate">
+                          <span class="w-2 h-2 rounded-full shrink-0" style="background:${z.color}"></span>
+                          <span class="truncate">${escHtml(z.name)}</span>
+                        </span>
+                        <span class="font-extrabold text-stone-900 shrink-0">${z.free}/${z.total}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT 4 COLS: OBSIDIAN-GOLD LIVE MONITOR + RECENT ORDERS -->
+            <div class="xl:col-span-4 space-y-4">
+              <div class="live-monitor-card rounded-[28px] p-5 text-white space-y-4 anim-card delay-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 live-dot"></span>
+                    <span class="text-xs font-extrabold tracking-wide text-[#FEF3C7]">Live Club Monitor</span>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] font-extrabold text-[#FDE68A]">CONVEX LIVE</span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 bg-white/6 rounded-2xl px-3.5 py-2.5 border border-amber-300/15">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center font-extrabold text-xs text-[#FDE68A] shrink-0">CB</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-extrabold text-white truncate">Columbo Beach Club</div>
+                      <div class="text-[10.5px] text-amber-100/70 truncate">${formatDisplayDate(selectedDate)} • ${totalTables} bàn vận hành</div>
+                    </div>
+                  </div>
+                  <span class="text-xs font-extrabold text-emerald-400 shrink-0">${availableToday} trống</span>
+                </div>
+
+                <div class="rounded-2xl bg-[#0D0A06]/90 border border-amber-400/15 p-3 space-y-1">
+                  <div class="flex items-center justify-between text-[9.5px] font-bold text-amber-200/60 uppercase tracking-wider">
+                    <span>Tín hiệu đồng bộ trực tiếp</span>
+                    <span class="text-[#FDE68A]">WebSocket • &lt;1s</span>
+                  </div>
+                  <svg viewBox="0 0 300 72" class="w-full h-[66px]">
+                    <defs>
+                      <linearGradient id="liveWaveGold" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#FDE68A" />
+                        <stop offset="50%" stop-color="#F59E0B" />
+                        <stop offset="100%" stop-color="#FBBF24" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M0 38 L44 38 L54 14 L64 56 L74 32 L86 38 L142 38 L154 20 L166 52 L176 34 L190 38 L244 38 L256 16 L268 48 L278 36 L300 36"
+                          fill="none" stroke="url(#liveWaveGold)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="live-wave-glow svg-draw-line" />
+                    <path d="M0 58 Q 55 44, 110 56 T 220 52 T 300 56"
+                          fill="none" stroke="#D97706" stroke-width="1.5" opacity="0.55" />
+                  </svg>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-2xl bg-white/6 border border-amber-300/15 p-3">
+                    <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-100/60">Giá trị TB / Đơn</div>
+                    <div class="mt-1 text-lg font-black text-[#FDE68A]">${formatCompactMoney(avgOrderVal)}</div>
+                  </div>
+                  <div class="rounded-2xl bg-white/6 border border-amber-300/15 p-3">
+                    <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-100/60">Tổng tiền cọc</div>
+                    <div class="mt-1 text-lg font-black text-emerald-400">${formatCompactMoney(periodDepositRev)}</div>
+                  </div>
+                  <div class="rounded-2xl bg-white/6 border border-amber-300/15 p-3">
+                    <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-100/60">Chiết khấu ưu đãi</div>
+                    <div class="mt-1 text-lg font-black text-amber-300">${formatCompactMoney(periodDiscount)}</div>
+                  </div>
+                  <div class="rounded-2xl bg-white/6 border border-amber-300/15 p-3">
+                    <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-100/60">Đơn chờ duyệt</div>
+                    <div class="mt-1 text-lg font-black text-amber-400">${periodPending.length}</div>
+                  </div>
+                </div>
+
+                <button type="button" onclick="switchSection('map')"
+                        class="w-full py-2.5 rounded-2xl bg-gold-lux hover:brightness-105 text-stone-950 text-xs font-extrabold transition flex items-center justify-center gap-1.5 shadow-md">
+                  <span>Mở sơ đồ 123 bàn trực tiếp</span>
+                  <span>→</span>
+                </button>
+              </div>
+
+              <div class="bento-card rounded-[26px] p-5 space-y-3 anim-card delay-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-extrabold text-stone-900">Đơn đặt gần đây</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-[#9A6E08] text-[10px] font-extrabold">${periodOrders.length} đơn</span>
+                  </div>
+                  <button type="button" onclick="document.getElementById('ordersLedgerSection')?.scrollIntoView({behavior:'smooth'})" class="text-[11px] font-bold text-[#9A6E08] hover:underline">Xem bảng đầy đủ ▾</button>
+                </div>
+
+                <div class="space-y-2 max-h-[240px] overflow-y-auto no-scrollbar">
+                  ${liveOrders.slice(0, 5).map(o => {
+                    const isPaid = o.status === 'PAID';
+                    const isPending = o.status === 'PENDING';
+                    const initials = (o.guestName || 'KH').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
+                    return `
+                      <div class="p-2.5 rounded-2xl bg-amber-50/60 hover:bg-amber-100/60 border border-amber-200/50 flex items-center justify-between gap-2 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="w-9 h-9 rounded-full bg-[#1A150D] text-[#FDE68A] text-[11px] font-extrabold flex items-center justify-center shrink-0">${escHtml(initials)}</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-stone-900 truncate">${escHtml(o.guestName || 'Khách hàng')}</div>
+                            <div class="text-[10.5px] text-stone-500 truncate">${formatDisplayDate(o.date)} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          ${isPending ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'PAID')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Duyệt</button>` : ''}
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPaid ? 'bg-emerald-100 text-emerald-700' : isPending ? 'bg-amber-100 text-amber-800' : 'bg-stone-200 text-stone-500'}">${o.status}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('') || `<div class="py-6 text-center text-xs text-stone-400 font-semibold">Chưa có đơn đặt bàn nào.</div>`}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FULL ORDERS & REVENUE LEDGER -->
+          <div id="ordersLedgerSection" class="bento-card rounded-[26px] overflow-hidden anim-card delay-5">
+            <div class="p-4 sm:p-5 border-b border-amber-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-stone-900">Sổ Chi Tiết Đơn Đặt &amp; Doanh Thu — ${periodNames[periodScope]} (${filteredOrders.length} đơn)</h3>
+                <p class="text-[11px] text-stone-500">Gộp: <strong>${formatMoney(periodGrossRev)}</strong> • Giảm giá: <strong>${formatMoney(periodDiscount)}</strong> • Thực thu Net: <strong class="text-[#9A6E08]">${formatMoney(periodNetRev)}</strong> • Đã cọc: <strong class="text-emerald-700">${formatMoney(periodDepositRev)}</strong></p>
+              </div>
+              <div class="flex items-center bg-amber-100/60 p-0.5 rounded-full border border-amber-200/80">
+                ${['ALL', 'PAID', 'PENDING', 'EXPIRED'].map(st => `
+                  <button type="button" onclick="orderStatusFilter='${st}'; renderOverviewSection();"
+                          class="px-3 py-1 rounded-full text-[11px] font-bold transition ${orderStatusFilter === st ? 'bg-[#1A150D] text-[#FDE68A] shadow-xs' : 'text-stone-600 hover:text-stone-900'}">
+                    ${st === 'ALL' ? 'Tất cả' : st}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-amber-50/80 border-b border-amber-100 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                    <th class="px-4 py-3">Mã đơn &amp; Ngày đến</th>
+                    <th class="px-4 py-3">Khách hàng</th>
+                    <th class="px-4 py-3">Bàn &amp; F&amp;B</th>
+                    <th class="px-4 py-3">Giá trị / Tiền cọc</th>
+                    <th class="px-4 py-3">Trạng thái</th>
+                    <th class="px-4 py-3 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-amber-100/70">
+                  ${filteredOrders.length ? filteredOrders.map(o => {
+                    const badgeCls = o.status === 'PAID'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : o.status === 'PENDING'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-stone-100 text-stone-500 border-stone-200';
+                    return `
+                      <tr class="hover:bg-amber-50/50 transition">
+                        <td class="px-4 py-3">
+                          <div class="font-extrabold text-stone-900">${escHtml(o.orderCode)}</div>
+                          <div class="text-[11px] text-stone-500">Ngày: <strong>${formatDisplayDate(o.date)}</strong></div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="font-bold text-stone-900">${escHtml(o.guestName)}</div>
+                          <div class="text-[11px] text-stone-500">${escHtml(o.guestPhone)} • ${escHtml(o.guestEmail)}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="flex flex-wrap gap-1">
+                            ${(o.tableCodes || []).map(c => `<span class="px-2 py-0.5 rounded-md bg-[#1A150D] text-[#FDE68A] font-extrabold text-[10px]">${escHtml(c)}</span>`).join('') || '<span class="text-stone-400">Chỉ F&B</span>'}
+                          </div>
+                          ${(o.addons || []).length ? `<div class="text-[10px] text-stone-500 mt-1">+ ${o.addons.length} món F&B đặt trước</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="font-extrabold text-[#9A6E08]">${formatMoney(o.payableAmount)} <span class="text-[10px] font-semibold text-stone-400">(${o.depositPercent}%)</span></div>
+                          <div class="text-[10px] text-stone-500">Tổng Net: ${formatMoney(o.netAmount)}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${badgeCls}">${o.status}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                          ${o.status !== 'PAID' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'PAID')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">Duyệt PAID</button>` : ''}
+                          ${o.status !== 'EXPIRED' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'EXPIRED')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px] transition">Hủy &amp; Nhả bàn</button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `
+                    <tr><td colspan="6" class="px-4 py-10 text-center text-stone-400 font-semibold">Không có đơn đặt bàn nào trong khoảng thời gian đã chọn.</td></tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function changeOrderStatus(orderCode, status) {
+      try {
+        await convexClient.mutation(convexApi.admin.updateOrderStatus, { token: session.token, orderCode, status });
+        showToast(status === 'PAID' ? `Đã duyệt đơn ${orderCode} → PAID` : `Đã hủy đơn ${orderCode} & nhả bàn!`);
+      } catch (err) {
+        showToast('Không thể cập nhật đơn: ' + (err?.message || ''), true);
+      }
+    }
+
+    // =========================================================================
+    // SECTION 2: ZERO-FLICKER FULL-SCREEN SIDE-BY-SIDE MAP EDITOR
+    // =========================================================================
+    function getFloorplanSvgMarkup() {
+      return `
+        <svg viewBox="0 0 1200 850" width="1200" height="850" class="block w-full h-full pointer-events-none select-none">
+          <defs>
+            <linearGradient id="admOcean" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0B6384" /><stop offset="55%" stop-color="#19A7C7" /><stop offset="100%" stop-color="#B9F1F6" />
+            </linearGradient>
+            <linearGradient id="admSand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FAF0DC" /><stop offset="100%" stop-color="#EED6AD" />
+            </linearGradient>
+            <linearGradient id="admDeck" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FBF8F2" /><stop offset="100%" stop-color="#F2EBE0" />
+            </linearGradient>
+            <radialGradient id="admPool" cx="46%" cy="42%" r="68%">
+              <stop offset="0%" stop-color="#38D6E8" /><stop offset="50%" stop-color="#0BA5C7" /><stop offset="100%" stop-color="#036A96" />
+            </radialGradient>
+            <linearGradient id="admBar" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#3D2415" /><stop offset="50%" stop-color="#6A4026" /><stop offset="100%" stop-color="#3D2415" />
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="1200" height="850" fill="url(#admSand)" />
+          <path d="M 0 0 L 1200 0 L 1200 72 C 1020 96, 860 56, 680 78 C 510 98, 350 56, 180 76 C 95 86, 40 72, 0 64 Z" fill="url(#admOcean)" />
+          <text x="600" y="54" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="28" font-weight="800" fill="#FFFFFF" letter-spacing="7">COLUMBO BEACH</text>
+          <rect x="16" y="204" width="1168" height="638" rx="14" fill="url(#admDeck)" stroke="#D5C8B3" stroke-width="2" />
+          <rect x="130" y="300" width="174" height="368" rx="12" fill="#F5EDE0" stroke="#D1C1A7" stroke-width="1.8" />
+          <rect x="446" y="205" width="232" height="79" rx="11" fill="#FFFDF8" stroke="#C59B27" stroke-width="2" />
+          <text x="562" y="250" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="20" font-weight="900" fill="#78350F" letter-spacing="4.5">STAGE</text>
+          <path d="M 545 294 C 618 294, 678 308, 728 335 C 778 362, 824 408, 838 472 C 850 532, 846 592, 825 644 C 807 688, 782 712, 744 714 L 470 714 C 430 714, 402 678, 384 622 C 354 535, 350 436, 376 376 C 400 322, 468 294, 545 294 Z" fill="#F5EFE4" stroke="#C7B89D" stroke-width="2" />
+          <path d="M 545 307 C 614 307, 670 320, 718 345 C 766 371, 809 415, 822 475 C 834 531, 830 587, 811 636 C 794 677, 772 699, 738 701 L 476 701 C 440 701, 414 668, 397 616 C 369 533, 365 440, 390 383 C 412 332, 474 307, 545 307 Z" fill="url(#admPool)" stroke="#D8F3FC" stroke-width="3" />
+          <image href="./assets/columbo-logo-white.png" x="477" y="424" width="236" height="168" preserveAspectRatio="xMidYMid meet" opacity="0.4" />
+          <rect x="336" y="744" width="444" height="92" rx="11" fill="url(#admBar)" stroke="#C59B27" stroke-width="2" />
+          <text x="558" y="796" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="20" font-weight="900" fill="#FEF3C7" letter-spacing="5">BAR</text>
+          <rect x="1050" y="206" width="134" height="146" rx="10" fill="#F4EDE2" stroke="#C7B9A2" stroke-width="1.8" />
+          <text x="1117" y="285" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="18" font-weight="800" fill="#78350F">Khu D</text>
+          <rect x="1050" y="358" width="134" height="88" rx="10" fill="#FAF6EE" stroke="#C7B9A2" stroke-width="1.8" />
+          <text x="1117" y="408" text-anchor="middle" font-family="'Be Vietnam Pro', sans-serif" font-size="14" font-weight="800" fill="#78350F">Thang máy</text>
+          <rect x="1050" y="452" width="134" height="304" rx="10" fill="#F4EDE2" stroke="#C7B9A2" stroke-width="1.8" />
+        </svg>
+      `;
+    }
+
+    function mountMapSectionShell() {
+      const body = document.getElementById('adminMainBody');
+      const customBg = config.settings?.customMapBg || '';
+
+      body.innerHTML = `
+        <div class="flex-1 min-h-0 flex flex-col gap-2.5 h-full">
+          <!-- COMPACT SINGLE-ROW TOOLBAR: Mode + Zone Filters + Legend -->
+          <div class="bento-card rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center bg-amber-100/70 p-0.5 rounded-full border border-amber-200/80">
+                <button type="button" id="btnModeSelect" onclick="setMapEditorMode('select')" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition">Chọn &amp; Sửa</button>
+                <button type="button" id="btnModeDrag" onclick="setMapEditorMode('drag')" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition">Kéo thả vị trí</button>
+                <button type="button" id="btnModeAdd" onclick="setMapEditorMode('add')" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition">+ Thêm bàn</button>
+              </div>
+              <div id="addZonePickerWrap" class="hidden flex items-center gap-1.5 pl-1">
+                <span class="text-[11px] font-bold text-emerald-700">Thêm vào:</span>
+                <select id="selNewTableZone" onchange="newTableZone=this.value" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-[11px] font-extrabold text-emerald-900 focus:outline-none">
+                  ${Object.values(config.zones).map(z => `<option value="${z.id}" ${z.id === newTableZone ? 'selected' : ''}>${escHtml(z.nameVi)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div id="mapZoneFilterBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+          </div>
+
+          <!-- SIDE-BY-SIDE FULL-HEIGHT WORKSPACE (ALWAYS VISIBLE FROM LG 1024px+!) -->
+          <div class="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 overflow-hidden">
+
+            <!-- LEFT: FULL-HEIGHT INTERACTIVE FLOORPLAN -->
+            <div class="flex-1 min-w-0 min-h-[340px] bento-card rounded-[24px] overflow-hidden relative flex flex-col">
+              <div id="adminMapViewport" class="flex-1 w-full h-full">
+                <div id="adminMapStage">
+                  ${customBg ? `<img src="${escHtml(customBg)}" alt="" style="opacity:${config.settings?.customMapOpacity || 0.35}" class="absolute inset-0 w-full h-full object-contain pointer-events-none" />` : ''}
+                  ${getFloorplanSvgMarkup()}
+                  <div id="adminTablesLayer" class="absolute inset-0"></div>
+                </div>
+              </div>
+
+              <!-- Live Mode Hint + Legend (Bottom-Left — Never covers COLUMBO BEACH title!) -->
+              <div class="absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-full bg-[#FFFDF8]/95 border border-amber-200/80 shadow-sm text-[11px] font-bold text-stone-700 flex items-center gap-2.5 pointer-events-none">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-[3px] bg-emerald-600"></span>Trống</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-[3px] bg-amber-400"></span>Đang giữ</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-[3px] bg-stone-300 border border-stone-400"></span>Đã đặt</span>
+                <span id="mapModeLiveHint" class="text-[#9A6E08] font-extrabold hidden sm:inline"></span>
+              </div>
+
+              <!-- Floating Drag Coordinate HUD -->
+              <div id="dragCoordHud" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-[#1A150D] text-[#FDE68A] border border-amber-400/50 shadow-lg text-xs font-extrabold pointer-events-none"></div>
+
+              <!-- Bottom-Right Zoom Pill -->
+              <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-[#FFFDF8]/95 border border-amber-200/80 p-1 rounded-full shadow-md">
+                <button type="button" onclick="adminZoom(1.16)" class="w-7 h-7 rounded-full hover:bg-amber-100 font-extrabold text-stone-800">+</button>
+                <button type="button" onclick="adminZoom(0.85)" class="w-7 h-7 rounded-full hover:bg-amber-100 font-extrabold text-stone-800">−</button>
+                <button type="button" onclick="resetAdminMapView()" class="px-2.5 h-7 rounded-full hover:bg-amber-100 font-bold text-[11px] text-stone-700">Vừa khung</button>
+              </div>
+            </div>
+
+            <!-- RIGHT: ALWAYS-VISIBLE FULL-HEIGHT TABLE INSPECTOR PANEL -->
+            <div class="w-full lg:w-[322px] xl:w-[348px] shrink-0 bento-card rounded-[24px] flex flex-col overflow-hidden">
+              <div id="adminTableInspectorBody" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      updateMapModeButtonsInPlace();
+      patchMapToolbarCounts();
+      patchMapMarkersInPlace();
+      patchTableInspectorInPlace();
+      bindAdminMapEvents();
+      requestAnimationFrame(() => resetAdminMapView());
+    }
+
+    function setMapEditorMode(mode) {
+      mapMode = mode;
+      updateMapModeButtonsInPlace();
+    }
+
+    function updateMapModeButtonsInPlace() {
+      const bSel = document.getElementById('btnModeSelect');
+      const bDrg = document.getElementById('btnModeDrag');
+      const bAdd = document.getElementById('btnModeAdd');
+      const addWrap = document.getElementById('addZonePickerWrap');
+      const hint = document.getElementById('mapModeLiveHint');
+      const vp = document.getElementById('adminMapViewport');
+
+      if (bSel) bSel.className = mapMode === 'select'
+        ? 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-[#1A150D] text-[#FDE68A] shadow-xs transition'
+        : 'px-3 py-1.5 rounded-full text-[11px] font-bold text-stone-600 hover:text-stone-900 transition';
+      if (bDrg) bDrg.className = mapMode === 'drag'
+        ? 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-gold-lux text-white shadow-xs transition'
+        : 'px-3 py-1.5 rounded-full text-[11px] font-bold text-stone-600 hover:text-stone-900 transition';
+      if (bAdd) bAdd.className = mapMode === 'add'
+        ? 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white shadow-xs transition'
+        : 'px-3 py-1.5 rounded-full text-[11px] font-bold text-stone-600 hover:text-stone-900 transition';
+
+      if (addWrap) addWrap.classList.toggle('hidden', mapMode !== 'add');
+      if (hint) {
+        hint.textContent = mapMode === 'drag'
+          ? '• Kéo trực tiếp bàn để đổi vị trí (tự lưu)'
+          : mapMode === 'add'
+          ? '• Click vị trí trống trên sơ đồ để đặt bàn mới'
+          : '• Click chọn bàn để sửa nhanh bên phải';
+      }
+      if (vp) {
+        vp.classList.toggle('mode-drag', mapMode === 'drag');
+        vp.classList.toggle('mode-add', mapMode === 'add');
+      }
+    }
+
+    function patchMapToolbarCounts() {
+      const bar = document.getElementById('mapZoneFilterBar');
+      if (!bar || !config) return;
+      bar.innerHTML = `
+        <button type="button" onclick="setMapZoneFilter('all')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition ${mapZoneFilter === 'all' ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D]' : 'bg-white text-stone-600 border-amber-200/80 hover:border-amber-400'}">Tất cả (${config.tables.length})</button>
+        ${Object.values(config.zones).map(z => `
+          <button type="button" onclick="setMapZoneFilter('${z.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition ${mapZoneFilter === z.id ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D]' : 'bg-white text-stone-600 border-amber-200/80 hover:border-amber-400'}">${escHtml(z.nameVi)}</button>
+        `).join('')}
+      `;
+    }
+
+    function setMapZoneFilter(zId) {
+      mapZoneFilter = zId;
+      if (zId !== 'all') newTableZone = zId;
+      patchMapToolbarCounts();
+      patchMapMarkersInPlace();
+    }
+
+    // Zero-flicker marker update: updates only #adminTablesLayer without touching SVG or zoom!
+    function patchMapMarkersInPlace() {
+      const layer = document.getElementById('adminTablesLayer');
+      if (!layer || !config) return;
+      layer.innerHTML = config.tables.map(tb => {
+        const st = dateStatuses[tb.id] || 'available';
+        const isSel = tb.id === selectedTableId;
+        const isDimmed = mapZoneFilter !== 'all' && tb.zone !== mapZoneFilter;
+        return `
+          <div data-tb="${escHtml(tb.id)}"
+               onmousedown="onAdminTableMouseDown(event, '${escHtml(tb.id)}')"
+               onclick="onAdminTableClick(event, '${escHtml(tb.id)}')"
+               style="left:${tb.x}px; top:${tb.y}px;"
+               class="adm-table-marker status-${st} zone-${escHtml(tb.zone)} ${isSel ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}">
+            ${escHtml(tb.id)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Zero-flicker inspector update: updates ONLY the right sidebar card!
+    function patchTableInspectorInPlace() {
+      const wrap = document.getElementById('adminTableInspectorBody');
+      if (!wrap || !config) return;
+
+      const editTb = config.tables.find(t => t.id === selectedTableId) || config.tables[0];
+      if (!editTb) {
+        wrap.innerHTML = '<div class="text-xs text-stone-400 p-4 text-center">Chưa có bàn nào trên sơ đồ.</div>';
+        return;
+      }
+      const editZone = config.zones[editTb.zone] || config.zones.vip;
+      const editStatus = dateStatuses[editTb.id] || 'available';
+      const isConfirmDel = confirmDeleteTableId === editTb.id;
+
+      wrap.innerHTML = `
+        <!-- Header & Quick Jump Select -->
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-100">
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#B8860B]">Bàn đang chọn</div>
+            <div class="text-base font-extrabold text-stone-900 truncate">${escHtml(editTb.id)} • ${escHtml(editZone.nameVi)}</div>
+          </div>
+          <select onchange="selectMapTable(this.value)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-stone-800 max-w-[132px]">
+            ${config.tables.map(tb => `<option value="${escHtml(tb.id)}" ${tb.id === editTb.id ? 'selected' : ''}>${escHtml(tb.id)} • ${escHtml((config.zones[tb.zone]?.nameVi || tb.zone))}</option>`).join('')}
+          </select>
+        </div>
+
+        <!-- Instant Status Switcher -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+            <span>Trạng thái ngày ${formatDisplayDate(selectedDate)}</span>
+            <span class="text-emerald-700">Realtime</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'available')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'available' ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-emerald-50'}">Còn trống</button>
+            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'holding')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'holding' ? 'bg-amber-400 text-stone-950 border-amber-500 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-amber-50'}">Đang giữ</button>
+            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'reserved')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'reserved' ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D] shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-stone-100'}">Đã đặt</button>
+          </div>
+        </div>
+
+        <!-- Compact All-In-One Table Edit Form -->
+        <form onsubmit="saveSelectedTableForm(event)" class="space-y-2.5 pt-2 border-t border-amber-100">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Mã bàn</label>
+              <input id="inpTbId" type="text" required value="${escHtml(editTb.id)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Khu vực</label>
+              <select id="inpTbZone" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold">
+                ${Object.values(config.zones).map(z => `<option value="${z.id}" ${z.id === editTb.zone ? 'selected' : ''}>${escHtml(z.nameVi)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Sức chứa</label>
+              <input id="inpTbCap" type="number" min="1" max="50" required value="${editTb.capacity || 4}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Giá riêng (VNĐ)</label>
+              <input id="inpTbMinSpend" type="number" min="0" step="50000" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="${editZone.minSpend}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Tọa độ X</label>
+              <input id="inpTbX" type="number" min="20" max="1180" required value="${editTb.x}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Tọa độ Y</label>
+              <input id="inpTbY" type="number" min="20" max="830" required value="${editTb.y}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+            </div>
+          </div>
+
+          <!-- Fine Nudge Controls (5px step for exact alignment) -->
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200/60">
+            <span class="text-[10px] font-bold text-stone-600">Tinh chỉnh vị trí (5px)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="nudgeSelectedTable(-5, 0)" class="w-6 h-6 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 text-xs font-bold">←</button>
+              <button type="button" onclick="nudgeSelectedTable(0, -5)" class="w-6 h-6 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 text-xs font-bold">↑</button>
+              <button type="button" onclick="nudgeSelectedTable(0, 5)" class="w-6 h-6 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 text-xs font-bold">↓</button>
+              <button type="button" onclick="nudgeSelectedTable(5, 0)" class="w-6 h-6 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 text-xs font-bold">→</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Nhãn / Ghi chú giá riêng</label>
+            <input id="inpTbPriceLabel" type="text" value="${escHtml(editTb.priceLabel || '')}" placeholder="${escHtml(editZone.priceLabelVi)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-semibold mb-1.5" />
+            <input id="inpTbPriceNote" type="text" value="${escHtml(editTb.priceNote || '')}" placeholder="${escHtml(editZone.priceNoteVi)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs" />
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Link ảnh góc nhìn riêng</label>
+            <input id="inpTbPhotoUrl" type="url" value="${escHtml((editTb.gallery && editTb.gallery[0]?.url) || '')}" placeholder="https://... (để trống dùng ảnh khu)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs" />
+          </div>
+
+          <div class="pt-2 border-t border-amber-100 flex items-center justify-between gap-2">
+            <button type="button" onclick="deleteSelectedTable('${escHtml(editTb.id)}')" class="px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${isConfirmDel ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
+              ${isConfirmDel ? 'Bấm nữa để xóa' : 'Xóa bàn'}
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-[11px] uppercase tracking-wider shadow-sm transition">
+              Lưu &amp; Đồng bộ
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    function selectMapTable(tableId) {
+      selectedTableId = tableId;
+      confirmDeleteTableId = null;
+      patchMapMarkersInPlace();
+      patchTableInspectorInPlace();
+    }
+
+    function nudgeSelectedTable(dx, dy) {
+      const tb = config.tables.find(t => t.id === selectedTableId);
+      if (!tb) return;
+      tb.x = Math.round(Math.max(20, Math.min(1180, tb.x + dx)));
+      tb.y = Math.round(Math.max(20, Math.min(830, tb.y + dy)));
+      const marker = document.querySelector(`.adm-table-marker[data-tb="${tb.id}"]`);
+      if (marker) { marker.style.left = tb.x + 'px'; marker.style.top = tb.y + 'px'; }
+      const ix = document.getElementById('inpTbX');
+      const iy = document.getElementById('inpTbY');
+      if (ix) ix.value = tb.x;
+      if (iy) iy.value = tb.y;
+      saveSectionToConvex('tables', config.tables, `Đã dịch bàn ${tb.id} → (${tb.x}, ${tb.y})`);
+    }
+
+    function applyAdminMapTransform() {
+      const stage = document.getElementById('adminMapStage');
+      if (stage) stage.style.transform = `translate(${mapTx}px, ${mapTy}px) scale(${mapScale})`;
+    }
+
+    function resetAdminMapView() {
+      const vp = document.getElementById('adminMapViewport');
+      if (!vp) return;
+      const vw = vp.clientWidth || 720;
+      const vh = vp.clientHeight || 520;
+      mapScale = Math.min(vw / 1200, vh / 850) * 0.96;
+      mapTx = (vw - 1200 * mapScale) / 2;
+      mapTy = (vh - 850 * mapScale) / 2;
+      applyAdminMapTransform();
+    }
+
+    function adminZoom(factor) {
+      const vp = document.getElementById('adminMapViewport');
+      if (!vp) return;
+      const cx = vp.clientWidth / 2;
+      const cy = vp.clientHeight / 2;
+      const next = Math.max(0.38, Math.min(2.4, mapScale * factor));
+      const ratio = next / mapScale;
+      mapTx = cx - (cx - mapTx) * ratio;
+      mapTy = cy - (cy - mapTy) * ratio;
+      mapScale = next;
+      applyAdminMapTransform();
+    }
+
+    function bindAdminMapEvents() {
+      const vp = document.getElementById('adminMapViewport');
+      if (!vp || vp.dataset.bound) return;
+      vp.dataset.bound = '1';
+
+      vp.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.adm-table-marker')) return;
+        if (mapMode === 'add') {
+          const rect = document.getElementById('adminMapStage').getBoundingClientRect();
+          const x = Math.round(Math.max(25, Math.min(1175, (e.clientX - rect.left) / mapScale)));
+          const y = Math.round(Math.max(25, Math.min(825, (e.clientY - rect.top) / mapScale)));
+          const zoneToUse = newTableZone || (mapZoneFilter !== 'all' ? mapZoneFilter : 'vip');
+          const prefix = zoneToUse === 'vip' ? 'V' : zoneToUse.toUpperCase();
+          let num = config.tables.filter(t => t.zone === zoneToUse).length + 1;
+          let newId = prefix + String(num).padStart(2, '0');
+          while (config.tables.some(t => t.id === newId)) { num++; newId = prefix + String(num).padStart(2, '0'); }
+          const nextTables = [...config.tables, { id: newId, zone: zoneToUse, x, y, capacity: zoneToUse === 'vip' || zoneToUse === 'c' ? 6 : 4 }];
+          config.tables = nextTables;
+          selectedTableId = newId;
+          patchMapMarkersInPlace();
+          patchMapToolbarCounts();
+          patchTableInspectorInPlace();
+          saveSectionToConvex('tables', nextTables, `Đã thêm bàn ${newId} tại (${x}, ${y})!`);
+          return;
+        }
+        isPanning = true;
+        vp.classList.add('is-panning');
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        panOriginTx = mapTx;
+        panOriginTy = mapTy;
+      });
+
+      vp.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        adminZoom(e.deltaY < 0 ? 1.12 : 0.89);
+      }, { passive: false });
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (draggingTableId && config) {
+        const dx = e.clientX - dragOriginClientX;
+        const dy = e.clientY - dragOriginClientY;
+        if (!hasMovedDraggingTable && Math.hypot(dx, dy) < 4) return;
+        hasMovedDraggingTable = true;
+
+        const tb = config.tables.find(t => t.id === draggingTableId);
+        if (tb) {
+          tb.x = Math.round(Math.max(20, Math.min(1180, dragStartTableX + dx / mapScale)));
+          tb.y = Math.round(Math.max(20, Math.min(830, dragStartTableY + dy / mapScale)));
+          const marker = document.querySelector(`.adm-table-marker[data-tb="${draggingTableId}"]`);
+          if (marker) {
+            marker.classList.add('is-dragging');
+            marker.style.left = tb.x + 'px';
+            marker.style.top = tb.y + 'px';
+          }
+          const hud = document.getElementById('dragCoordHud');
+          if (hud) {
+            hud.textContent = `Đang kéo ${tb.id} → X: ${tb.x} • Y: ${tb.y}`;
+            hud.classList.remove('hidden');
+          }
+          const ix = document.getElementById('inpTbX');
+          const iy = document.getElementById('inpTbY');
+          if (ix && selectedTableId === tb.id) ix.value = tb.x;
+          if (iy && selectedTableId === tb.id) iy.value = tb.y;
+        }
+        return;
+      }
+      if (!isPanning) return;
+      mapTx = panOriginTx + (e.clientX - panStartX);
+      mapTy = panOriginTy + (e.clientY - panStartY);
+      applyAdminMapTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      const vp = document.getElementById('adminMapViewport');
+      if (vp) vp.classList.remove('is-panning');
+
+      if (draggingTableId) {
+        const movedId = draggingTableId;
+        const didMove = hasMovedDraggingTable;
+        const marker = document.querySelector(`.adm-table-marker[data-tb="${movedId}"]`);
+        if (marker) marker.classList.remove('is-dragging');
+        const hud = document.getElementById('dragCoordHud');
+        if (hud) hud.classList.add('hidden');
+
+        draggingTableId = null;
+        if (didMove && config) {
+          saveSectionToConvex('tables', config.tables, `Đã lưu vị trí mới của bàn ${movedId} (đồng bộ realtime)!`);
+          // Brief guard so mouseup doesn't double-fire click handler
+          setTimeout(() => { hasMovedDraggingTable = false; }, 30);
+        } else {
+          hasMovedDraggingTable = false;
+        }
+      }
+      isPanning = false;
+    });
+
+    function onAdminTableMouseDown(ev, tableId) {
+      if (mapMode !== 'drag') return;
+      ev.stopPropagation();
+      const tb = config.tables.find(t => t.id === tableId);
+      if (!tb) return;
+      draggingTableId = tableId;
+      dragOriginClientX = ev.clientX;
+      dragOriginClientY = ev.clientY;
+      dragStartTableX = tb.x;
+      dragStartTableY = tb.y;
+      hasMovedDraggingTable = false;
+      if (selectedTableId !== tableId) {
+        selectedTableId = tableId;
+        confirmDeleteTableId = null;
+        document.querySelectorAll('.adm-table-marker.is-selected').forEach(el => el.classList.remove('is-selected'));
+        const marker = document.querySelector(`.adm-table-marker[data-tb="${tableId}"]`);
+        if (marker) marker.classList.add('is-selected');
+        patchTableInspectorInPlace();
+      }
+    }
+
+    function onAdminTableClick(ev, tableId) {
+      ev.stopPropagation();
+      if (hasMovedDraggingTable) return;
+      selectMapTable(tableId);
+    }
+
+    async function quickSetTableStatus(tableCode, status) {
+      // Optimistic local patch for zero-delay feedback
+      if (status === 'available') delete dateStatuses[tableCode];
+      else dateStatuses[tableCode] = status;
+      patchMapMarkersInPlace();
+      patchTableInspectorInPlace();
+
+      try {
+        await convexClient.mutation(convexApi.admin.setTableStatusAdmin, {
+          token: session.token, date: selectedDate, tableCode, status
+        });
+        const label = status === 'available' ? 'Còn trống' : status === 'holding' ? 'Đang giữ' : 'Đã đặt';
+        showToast(`Bàn ${tableCode} (${formatDisplayDate(selectedDate)}) → ${label} • Đã đồng bộ!`);
+      } catch (err) {
+        showToast('Lỗi đổi trạng thái bàn: ' + (err?.message || ''), true);
+      }
+    }
+
+    async function saveSelectedTableForm(e) {
+      e.preventDefault();
+      const idx = config.tables.findIndex(t => t.id === selectedTableId);
+      if (idx === -1) return;
+
+      const oldId = config.tables[idx].id;
+      const newId = document.getElementById('inpTbId').value.trim().toUpperCase();
+      if (!newId) return;
+      if (newId !== oldId && config.tables.some(t => t.id === newId)) {
+        showToast(`Mã bàn ${newId} đã tồn tại!`, true);
+        return;
+      }
+
+      const updated = { ...config.tables[idx] };
+      updated.id = newId;
+      updated.zone = document.getElementById('inpTbZone').value;
+      updated.capacity = Math.max(1, Number(document.getElementById('inpTbCap').value) || 4);
+      updated.x = Math.round(Math.max(20, Math.min(1180, Number(document.getElementById('inpTbX').value) || updated.x)));
+      updated.y = Math.round(Math.max(20, Math.min(830, Number(document.getElementById('inpTbY').value) || updated.y)));
+
+      const rawPrice = document.getElementById('inpTbMinSpend').value.trim();
+      if (rawPrice === '') delete updated.minSpend; else updated.minSpend = Math.max(0, Number(rawPrice) || 0);
+
+      const rawLbl = document.getElementById('inpTbPriceLabel').value.trim();
+      if (!rawLbl) delete updated.priceLabel; else updated.priceLabel = rawLbl;
+
+      const rawNote = document.getElementById('inpTbPriceNote').value.trim();
+      if (!rawNote) delete updated.priceNote; else updated.priceNote = rawNote;
+
+      const photoUrl = document.getElementById('inpTbPhotoUrl').value.trim();
+      if (photoUrl) updated.gallery = [{ type: 'image', url: photoUrl }]; else delete updated.gallery;
+
+      const nextTables = [...config.tables];
+      nextTables[idx] = updated;
+      config.tables = nextTables;
+      selectedTableId = newId;
+
+      patchMapMarkersInPlace();
+      patchTableInspectorInPlace();
+      await saveSectionToConvex('tables', nextTables, `Đã lưu bàn ${newId} & đồng bộ realtime!`);
+    }
+
+    async function deleteSelectedTable(tableId) {
+      if (config.tables.length <= 1) { showToast('Cần giữ lại ít nhất 1 bàn!', true); return; }
+      if (confirmDeleteTableId !== tableId) {
+        confirmDeleteTableId = tableId;
+        patchTableInspectorInPlace();
+        return;
+      }
+      const nextTables = config.tables.filter(t => t.id !== tableId);
+      config.tables = nextTables;
+      confirmDeleteTableId = null;
+      selectedTableId = nextTables[0]?.id || '';
+      patchMapMarkersInPlace();
+      patchMapToolbarCounts();
+      patchTableInspectorInPlace();
+      await saveSectionToConvex('tables', nextTables, `Đã xóa bàn ${tableId} & đồng bộ!`);
+    }
+
+    // =========================================================================
+    // SECTION 3: ZONES & PRICING (GOLD THEME)
+    // =========================================================================
+    function renderZonesSection() {
+      const body = document.getElementById('adminMainBody');
+      const zonesList = Object.values(config.zones);
+
+      body.innerHTML = `
+        <div class="max-w-5xl mx-auto space-y-4 anim-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-stone-900">Khu vực &amp; <span class="font-editorial-italic text-[#B8860B]">Bảng giá</span></h2>
+              <p class="text-xs text-stone-500">Thay đổi Minimum Spend hoặc ưu đãi sẽ đồng bộ tức thì lên trang khách &amp; Convex</p>
+            </div>
+            <button type="button" onclick="saveAllZones()" class="px-5 py-2.5 rounded-full bg-gold-lux hover:brightness-105 text-white font-extrabold text-xs shadow-md transition">
+              Lưu &amp; Đồng bộ 8 khu vực
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${zonesList.map(z => {
+              const count = config.tables.filter(t => t.zone === z.id).length;
+              const imgUrl = (z.gallery && z.gallery[0]?.url) || '';
+              return `
+                <div class="bento-card rounded-[24px] p-5 space-y-3" data-zone-card="${z.id}">
+                  <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-100">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${escHtml(z.color)}"></span>
+                      <span class="font-extrabold text-sm text-stone-900">${escHtml(z.nameVi)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-bold text-[#9A6E08]">${count} bàn</span>
+                    </div>
+                    <span class="font-extrabold text-xs text-[#9A6E08]">${formatMoney(z.minSpend)}</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Tên tiếng Việt</label>
+                      <input type="text" data-zfield="nameVi" value="${escHtml(z.nameVi)}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Tên tiếng Anh</label>
+                      <input type="text" data-zfield="nameEn" value="${escHtml(z.nameEn)}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Minimum Spend (VNĐ)</label>
+                      <input type="number" step="100000" min="0" data-zfield="minSpend" value="${z.minSpend}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Ghi chú quy đổi</label>
+                      <input type="text" data-zfield="priceNoteVi" value="${escHtml(z.priceNoteVi || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Ưu đãi đi kèm (VI)</label>
+                    <input type="text" data-zfield="perkVi" value="${escHtml(z.perkVi || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Link ảnh đại diện khu vực</label>
+                    <input type="url" data-zfield="photoUrl" value="${escHtml(imgUrl)}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-medium" />
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveAllZones() {
+      const nextZones = JSON.parse(JSON.stringify(config.zones));
+      document.querySelectorAll('[data-zone-card]').forEach(card => {
+        const zId = card.dataset.zoneCard;
+        if (!nextZones[zId]) return;
+        nextZones[zId].nameVi = card.querySelector('[data-zfield="nameVi"]').value.trim() || nextZones[zId].nameVi;
+        nextZones[zId].nameEn = card.querySelector('[data-zfield="nameEn"]').value.trim() || nextZones[zId].nameEn;
+        nextZones[zId].minSpend = Math.max(0, Number(card.querySelector('[data-zfield="minSpend"]').value) || 0);
+        nextZones[zId].priceNoteVi = card.querySelector('[data-zfield="priceNoteVi"]').value.trim();
+        nextZones[zId].perkVi = card.querySelector('[data-zfield="perkVi"]').value.trim();
+        const url = card.querySelector('[data-zfield="photoUrl"]').value.trim();
+        if (url) {
+          const rest = Array.isArray(nextZones[zId].gallery) ? nextZones[zId].gallery.slice(1) : [];
+          nextZones[zId].gallery = [{ type: 'image', url }, ...rest];
+        }
+      });
+      await saveSectionToConvex('zones', nextZones, 'Đã đồng bộ bảng giá 8 khu vực lên trang khách!');
+    }
+
+    // =========================================================================
+    // SECTION 4: F&B MENU & ENTRY TICKETS (GOLD THEME)
+    // =========================================================================
+    function renderMenuSection() {
+      const body = document.getElementById('adminMainBody');
+      const items = config.fbAddons || [];
+      const tickets = config.tickets || [];
+      const extMenuUrl = config.settings?.menuUrls?.external || '';
+
+      body.innerHTML = `
+        <div class="max-w-5xl mx-auto space-y-5 anim-card">
+          <div class="bento-card rounded-[26px] p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Thực đơn F&amp;B Đặt trước (${items.length} món)</h3>
+                <p class="text-[11px] text-stone-500">Chỉnh sửa tên, giá, trạng thái hiển thị — đồng bộ ngay lập tức</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="addFbItem()" class="px-3.5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 text-[#9A6E08] font-extrabold text-xs">+ Thêm món</button>
+                <button type="button" onclick="saveFbItems()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs shadow-sm">Lưu Thực đơn</button>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              ${items.map((it, idx) => `
+                <div class="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center" data-fb-row="${idx}">
+                  <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Tên món (VI)</label>
+                    <input type="text" data-f="nameVi" value="${escHtml(it.nameVi)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Nhóm</label>
+                    <select data-f="category" class="w-full px-2 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold">
+                      ${['cocktails', 'bottles', 'food', 'mocktails', 'vip'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Giá (VNĐ)</label>
+                    <input type="number" step="10000" min="0" data-f="price" value="${it.price}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Mô tả ngắn</label>
+                    <input type="text" data-f="desc" value="${escHtml(it.desc || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs" />
+                  </div>
+                  <div class="sm:col-span-2 flex items-center justify-end gap-2">
+                    <label class="flex items-center gap-1 text-[11px] font-bold cursor-pointer">
+                      <input type="checkbox" data-f="active" ${it.active !== false ? 'checked' : ''} class="accent-[#B8860B]" />
+                      <span>Hiện</span>
+                    </label>
+                    <button type="button" onclick="deleteFbItem(${idx})" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">Xóa</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="pt-3 border-t border-amber-100 flex flex-wrap items-end gap-2.5">
+              <div class="flex-1 min-w-[240px]">
+                <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Link Menu PDF / Google Drive</label>
+                <input id="inpExternalMenuUrl" type="url" value="${escHtml(extMenuUrl)}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-medium" />
+              </div>
+              <button type="button" onclick="saveExternalMenuUrl()" class="px-4 py-2 rounded-full bg-[#1A150D] text-[#FDE68A] font-extrabold text-xs">Lưu Link Menu</button>
+            </div>
+          </div>
+
+          <div class="bento-card rounded-[26px] p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Vé vào cửa (${tickets.length} loại vé)</h3>
+                <p class="text-[11px] text-stone-500">Hiển thị trực tiếp khi khách mở mục Vé vào cửa</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="addTicketItem()" class="px-3.5 py-2 rounded-full bg-amber-100 text-[#9A6E08] font-extrabold text-xs">+ Thêm vé</button>
+                <button type="button" onclick="saveTicketItems()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Vé</button>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              ${tickets.map((tk, idx) => `
+                <div class="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center" data-tk-row="${idx}">
+                  <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Tên vé</label>
+                    <input type="text" data-t="name" value="${escHtml(tk.name)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Giá vé</label>
+                    <input type="number" step="50000" min="0" data-t="price" value="${tk.price}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                  </div>
+                  <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Quyền lợi</label>
+                    <input type="text" data-t="desc" value="${escHtml(tk.desc || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs" />
+                  </div>
+                  <div class="sm:col-span-2 flex items-center justify-end gap-2">
+                    <select data-t="status" class="px-2 py-1.5 rounded-xl bg-white border border-amber-200/80 text-[11px] font-bold">
+                      <option value="open" ${tk.status === 'open' ? 'selected' : ''}>Mở bán</option>
+                      <option value="closed" ${tk.status !== 'open' ? 'selected' : ''}>Tạm đóng</option>
+                    </select>
+                    <button type="button" onclick="deleteTicketItem(${idx})" class="px-2 py-1.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">Xóa</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function readFbItemsFromDom() {
+      const base = config.fbAddons || [];
+      return Array.from(document.querySelectorAll('[data-fb-row]')).map((row, idx) => {
+        const prev = base[idx] || { id: 'fb_' + Date.now() + '_' + idx };
+        const nameVi = row.querySelector('[data-f="nameVi"]').value.trim();
+        return {
+          ...prev, nameVi: nameVi || 'Món mới', nameEn: prev.nameEn || nameVi || 'New Item',
+          category: row.querySelector('[data-f="category"]').value,
+          price: Math.max(0, Number(row.querySelector('[data-f="price"]').value) || 0),
+          desc: row.querySelector('[data-f="desc"]').value.trim(),
+          active: row.querySelector('[data-f="active"]').checked
+        };
+      });
+    }
+    async function saveFbItems() { await saveSectionToConvex('fbAddons', readFbItemsFromDom(), 'Đã lưu Thực đơn F&B & đồng bộ realtime!'); }
+    async function addFbItem() { await saveSectionToConvex('fbAddons', [...readFbItemsFromDom(), { id: 'fb_' + Date.now(), category: 'cocktails', nameVi: 'Món đặc biệt mới', nameEn: 'New Special Item', price: 250000, active: true, desc: 'Mô tả món ăn/đồ uống...', descEn: '' }], 'Đã thêm món mới!'); }
+    async function deleteFbItem(idx) { await saveSectionToConvex('fbAddons', readFbItemsFromDom().filter((_, i) => i !== idx), 'Đã xóa món khỏi thực đơn!'); }
+    async function saveExternalMenuUrl() { await saveSectionToConvex('settings', { ...config.settings, menuUrls: { ...(config.settings?.menuUrls || {}), external: document.getElementById('inpExternalMenuUrl').value.trim() } }, 'Đã lưu đường dẫn Menu PDF!'); }
+
+    function readTicketsFromDom() {
+      const base = config.tickets || [];
+      return Array.from(document.querySelectorAll('[data-tk-row]')).map((row, idx) => ({
+        ...(base[idx] || { id: 'tk_' + Date.now() + '_' + idx }),
+        name: row.querySelector('[data-t="name"]').value.trim() || 'Vé mới',
+        price: Math.max(0, Number(row.querySelector('[data-t="price"]').value) || 0),
+        desc: row.querySelector('[data-t="desc"]').value.trim(),
+        status: row.querySelector('[data-t="status"]').value
+      }));
+    }
+    async function saveTicketItems() { await saveSectionToConvex('tickets', readTicketsFromDom(), 'Đã đồng bộ danh sách Vé vào cửa!'); }
+    async function addTicketItem() { await saveSectionToConvex('tickets', [...readTicketsFromDom(), { id: 'tk_' + Date.now(), name: 'Sunset VIP Pass', price: 350000, status: 'open', desc: 'Bao gồm 1 đồ uống & lối vào ưu tiên.' }], 'Đã thêm loại vé mới!'); }
+    async function deleteTicketItem(idx) { await saveSectionToConvex('tickets', readTicketsFromDom().filter((_, i) => i !== idx), 'Đã xóa loại vé!'); }
+
+    // =========================================================================
+    // SECTION 5: EVENTS, STAGE/BAR PINS & PROMO CODES (GOLD THEME)
+    // =========================================================================
+    function renderEventsSection() {
+      const body = document.getElementById('adminMainBody');
+      const pins = config.promoPins || [];
+      const promos = config.promos || [];
+      const banner = config.settings?.sidebarPromo || {};
+
+      body.innerHTML = `
+        <div class="max-w-5xl mx-auto space-y-5 anim-card">
+          <div class="bento-card rounded-[26px] p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Ghim sự kiện nổi trên bản đồ (STAGE &amp; BAR)</h3>
+                <p class="text-[11px] text-stone-500">Cập nhật thông báo DJ sân khấu và ưu đãi đồ uống tại quầy Bar</p>
+              </div>
+              <button type="button" onclick="savePromoPins()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Ghim bản đồ</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${pins.map((pin, idx) => `
+                <div class="p-4 rounded-2xl bg-amber-50/55 border border-amber-200/60 space-y-2.5" data-pin-row="${idx}">
+                  <div class="flex items-center justify-between">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${pin.type === 'drink' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-[#9A6E08]'}">${pin.type === 'drink' ? 'BAR • Đồ uống' : 'STAGE • DJ / Sự kiện'}</span>
+                    <span class="text-[10px] font-mono text-stone-400">(${pin.x}, ${pin.y})</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div class="col-span-2">
+                      <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Tiêu đề (VI)</label>
+                      <input type="text" data-p="label" value="${escHtml(pin.label)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Tag nổi</label>
+                      <input type="text" data-p="tag" value="${escHtml(pin.tag || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Mô tả chi tiết</label>
+                    <input type="text" data-p="desc" value="${escHtml(pin.desc || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs" />
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bento-card rounded-[26px] p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Banner Sự kiện ở trang khách</h3>
+                <p class="text-[11px] text-stone-500">Hiển thị nổi bật ngay dưới thẻ chi tiết bàn</p>
+              </div>
+              <button type="button" onclick="saveSidebarBanner()" class="px-4 py-2 rounded-full bg-[#1A150D] text-[#FDE68A] font-extrabold text-xs">Lưu Banner</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Nhãn góc trên</label>
+                <input id="inpBannerBadge" type="text" value="${escHtml(banner.badge || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Tiêu đề sự kiện</label>
+                <input id="inpBannerTitle" type="text" value="${escHtml(banner.title || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mô tả giờ &amp; ưu đãi</label>
+                <input id="inpBannerSub" type="text" value="${escHtml(banner.sub || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Link ảnh nền</label>
+                <input id="inpBannerImg" type="url" value="${escHtml(banner.img || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs" />
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-card rounded-[26px] p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Mã giảm giá thanh toán</h3>
+                <p class="text-[11px] text-stone-500">Server Convex áp dụng tức thì khi khách nhập mã ở bước thanh toán</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="addPromoCode()" class="px-3.5 py-2 rounded-full bg-amber-100 text-[#9A6E08] font-extrabold text-xs">+ Thêm mã</button>
+                <button type="button" onclick="savePromoCodes()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Mã ưu đãi</button>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              ${promos.map((pr, idx) => `
+                <div class="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center" data-promo-row="${idx}">
+                  <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Mã Code</label>
+                    <input type="text" data-pr="code" value="${escHtml(pr.code)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 font-mono text-xs font-extrabold uppercase" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Giảm (%)</label>
+                    <input type="number" min="0" max="100" data-pr="discountPercent" value="${pr.discountPercent}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Tiêu đề</label>
+                    <input type="text" data-pr="title" value="${escHtml(pr.title || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold" />
+                  </div>
+                  <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Điều kiện áp dụng</label>
+                    <input type="text" data-pr="desc" value="${escHtml(pr.desc || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs" />
+                  </div>
+                  <div class="sm:col-span-1 text-right">
+                    <button type="button" onclick="deletePromoCode(${idx})" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">Xóa</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function savePromoPins() {
+      const base = config.promoPins || [];
+      const next = Array.from(document.querySelectorAll('[data-pin-row]')).map((row, idx) => ({
+        ...base[idx],
+        label: row.querySelector('[data-p="label"]').value.trim(),
+        tag: row.querySelector('[data-p="tag"]').value.trim(),
+        desc: row.querySelector('[data-p="desc"]').value.trim()
+      }));
+      await saveSectionToConvex('promoPins', next, 'Đã đồng bộ ghim sự kiện STAGE & BAR!');
+    }
+    async function saveSidebarBanner() {
+      await saveSectionToConvex('settings', {
+        ...config.settings,
+        sidebarPromo: {
+          badge: document.getElementById('inpBannerBadge').value.trim(),
+          title: document.getElementById('inpBannerTitle').value.trim(),
+          sub: document.getElementById('inpBannerSub').value.trim(),
+          img: document.getElementById('inpBannerImg').value.trim()
+        }
+      }, 'Đã đồng bộ Banner sự kiện lên trang khách!');
+    }
+    function readPromosFromDom() {
+      const base = config.promos || [];
+      return Array.from(document.querySelectorAll('[data-promo-row]')).map((row, idx) => ({
+        ...(base[idx] || { id: 'pr_' + Date.now() + '_' + idx }),
+        code: row.querySelector('[data-pr="code"]').value.trim().toUpperCase() || 'PROMO',
+        discountPercent: Math.max(0, Math.min(100, Number(row.querySelector('[data-pr="discountPercent"]').value) || 0)),
+        title: row.querySelector('[data-pr="title"]').value.trim(),
+        desc: row.querySelector('[data-pr="desc"]').value.trim()
+      }));
+    }
+    async function savePromoCodes() { await saveSectionToConvex('promos', readPromosFromDom(), 'Đã đồng bộ Mã ưu đãi!'); }
+    async function addPromoCode() { await saveSectionToConvex('promos', [...readPromosFromDom(), { id: 'pr_' + Date.now(), code: 'VIP20', discountPercent: 20, title: 'Ưu đãi khách VIP (-20%)', desc: 'Áp dụng cho bàn VIP đặt trước.' }], 'Đã thêm mã ưu đãi mới!'); }
+    async function deletePromoCode(idx) { await saveSectionToConvex('promos', readPromosFromDom().filter((_, i) => i !== idx), 'Đã xóa mã ưu đãi!'); }
+
+    // =========================================================================
+    // SECTION 6: RULES & ACCOUNT SECURITY (GOLD THEME)
+    // =========================================================================
+    function renderSecuritySection() {
+      const body = document.getElementById('adminMainBody');
+      const rules = config.settings?.rules || [];
+
+      body.innerHTML = `
+        <div class="max-w-3xl mx-auto space-y-5 anim-card">
+          <div class="bento-card rounded-[26px] p-6 space-y-4">
+            <div>
+              <h3 class="text-base font-extrabold text-stone-900">Đổi mật khẩu tài khoản quản trị</h3>
+              <p class="text-[11px] text-stone-500">Mật khẩu được mã hóa SHA-256 + salt trên server Convex Cloud</p>
+            </div>
+            <form onsubmit="handleChangePassword(event)" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mật khẩu hiện tại</label>
+                  <input id="inpCurPwd" type="password" required class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mật khẩu mới (≥ 6 ký tự)</label>
+                  <input id="inpNewPwd" type="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Nhập lại mật khẩu mới</label>
+                  <input id="inpConfirmPwd" type="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                </div>
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] font-extrabold text-xs transition">
+                Cập nhật mật khẩu
+              </button>
+            </form>
+          </div>
+
+          <div class="bento-card rounded-[26px] p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Quy định đặt bàn chung</h3>
+                <p class="text-[11px] text-stone-500">Mỗi dòng là một điều khoản hiển thị cho khách</p>
+              </div>
+              <button type="button" onclick="saveBookingRules()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Quy định</button>
+            </div>
+            <textarea id="inpRulesTextarea" rows="5" class="w-full p-3.5 rounded-2xl bg-white border border-amber-200/80 text-xs font-medium leading-relaxed focus:outline-none focus:border-[#C59217]">${escHtml(rules.join('\n'))}</textarea>
+          </div>
+
+          <div class="live-monitor-card rounded-[24px] p-5 text-white flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-extrabold text-[#FDE68A]">Convex Realtime Backend đang hoạt động</div>
+              <div class="text-[11px] font-mono text-amber-100/75 mt-0.5">${escHtml(CONVEX_DEPLOYMENT_URL)}</div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-extrabold">LIVE SYNC ON</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      const cur = document.getElementById('inpCurPwd').value;
+      const next = document.getElementById('inpNewPwd').value;
+      const conf = document.getElementById('inpConfirmPwd').value;
+      if (next !== conf) { showToast('Mật khẩu nhập lại chưa khớp!', true); return; }
+      try {
+        await convexClient.mutation(convexApi.admin.changePassword, { token: session.token, currentPassword: cur, newPassword: next });
+        document.getElementById('inpCurPwd').value = '';
+        document.getElementById('inpNewPwd').value = '';
+        document.getElementById('inpConfirmPwd').value = '';
+        showToast('Đã đổi mật khẩu quản trị thành công!');
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (msg.includes('WRONG_CURRENT_PASSWORD')) showToast('Mật khẩu hiện tại không đúng!', true);
+        else if (msg.includes('PASSWORD_TOO_SHORT')) showToast('Mật khẩu mới cần ít nhất 6 ký tự!', true);
+        else showToast('Đổi mật khẩu thất bại.', true);
+      }
+    }
+
+    async function saveBookingRules() {
+      const lines = document.getElementById('inpRulesTextarea').value.split('\n').map(s => s.trim()).filter(Boolean);
+      await saveSectionToConvex('settings', { ...config.settings, rules: lines }, 'Đã đồng bộ Quy định đặt bàn!');
+    }
+
+    // =========================================================================
+    // BOOTSTRAP ON LOAD
+    // =========================================================================
+    window.onload = async function () {
+      if (!initConvexClient()) return;
+
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) {
+        try {
+          const saved = JSON.parse(raw);
+          if (saved?.token) {
+            const check = await convexClient.query(convexApi.admin.verifySession, { token: saved.token });
+            if (check?.valid) {
+              session = { ...saved, ...check };
+              await enterDashboard();
+              return;
+            }
+          }
+        } catch (_) {}
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    };
+  </script>
+</body>
+</html>
