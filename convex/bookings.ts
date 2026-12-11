@@ -178,6 +178,7 @@ export const holdTablesAndCreateOrder = mutation({
     guestName: v.string(),
     guestPhone: v.string(),
     guestEmail: v.string(),
+    privacyConsentAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -274,6 +275,7 @@ export const holdTablesAndCreateOrder = mutation({
       payableAmount,
       status: "PENDING",
       holdUntil,
+      privacyConsentAt: args.privacyConsentAt ?? now,
     });
 
     // 4. Schedule Exact 10-Minute TTL Auto-Release

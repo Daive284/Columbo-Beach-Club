@@ -912,15 +912,15 @@
 
       <!-- Floating Zoom Controls (Compact Horizontal Pill with Authored SVG Icons, Clear of D01) -->
       <div class="absolute bottom-2.5 right-3 z-20 flex items-center gap-0.5 bg-white/94 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-md">
-        <button type="button" onclick="zoomMapBy(1.22)" title="Phóng to" aria-label="Phóng to sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+        <button id="btnMapZoomIn" type="button" onclick="zoomMapBy(1.22)" title="Phóng to" aria-label="Phóng to sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
         <div class="w-px h-4 bg-slate-200"></div>
-        <button type="button" onclick="zoomMapBy(0.82)" title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+        <button id="btnMapZoomOut" type="button" onclick="zoomMapBy(0.82)" title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
         <div class="w-px h-4 bg-slate-200"></div>
-        <button type="button" onclick="resetMapView()" title="Vừa khung" aria-label="Đặt lại góc nhìn vừa khung" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
+        <button id="btnMapReset" type="button" onclick="resetMapView()" title="Vừa khung" aria-label="Đặt lại góc nhìn vừa khung" class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-950 flex items-center justify-center transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>
         </button>
       </div>
@@ -952,6 +952,13 @@
           </span>
           <svg class="w-4 h-4 text-[#9E720C] group-hover:translate-x-0.5 transition shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
+
+        <!-- Discreet Public Privacy Policy Link -->
+        <div class="text-center pt-0.5">
+          <button type="button" onclick="openPrivacyModal()" id="btnSidebarPrivacy" class="text-[11px] font-semibold text-slate-500 hover:text-[#9E720C] underline underline-offset-2 transition lang-fade">
+            Chính sách bảo vệ dữ liệu cá nhân
+          </button>
+        </div>
       </div>
     </aside>
   </main>
@@ -1115,10 +1122,10 @@
                 <div>
                   <label id="lblCkOccasion" class="block text-[11px] font-bold text-slate-600 mb-1">Dịp đặc biệt</label>
                   <select id="ckOccasion" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:border-[#C59B27]">
-                    <option value="Relax">Beach Chill / Thư giãn</option>
-                    <option value="Birthday">Birthday / Sinh nhật</option>
-                    <option value="Anniversary">Anniversary / Kỷ niệm</option>
-                    <option value="VIP Party">VIP Party / Tiệc nhóm</option>
+                    <option id="optOccRelax" value="Relax">Thư giãn bãi biển</option>
+                    <option id="optOccBirthday" value="Birthday">Sinh nhật</option>
+                    <option id="optOccAnniversary" value="Anniversary">Kỷ niệm</option>
+                    <option id="optOccParty" value="VIP Party">Tiệc nhóm VIP</option>
                   </select>
                 </div>
               </div>
@@ -1170,10 +1177,19 @@
                 <p id="lblWalletGuide" class="text-[11px] font-semibold text-slate-600">Xác thực 1 chạm bằng FaceID / TouchID khi bấm hoàn tất thanh toán.</p>
               </div>
 
-              <label class="flex items-start gap-2 text-[11px] text-slate-600 pt-1 cursor-pointer">
-                <input type="checkbox" id="ckAgreeTerms" required checked class="mt-0.5 accent-[#C59B27]" />
-                <span id="lblAgreeTerms">Tôi đồng ý với Chính sách hoàn hủy &amp; Quy định Minimum Spend của Columbo Beach Club.</span>
-              </label>
+              <div class="space-y-2 pt-1.5 border-t border-slate-100">
+                <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="ckAgreeTerms" required class="mt-0.5 accent-[#C59B27] shrink-0" />
+                  <span id="lblAgreeTerms">Tôi đồng ý với Chính sách hoàn hủy &amp; Quy định Minimum Spend của Columbo Beach Club.</span>
+                </label>
+                <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="ckAgreePrivacy" required class="mt-0.5 accent-[#C59B27] shrink-0" />
+                  <span>
+                    <span id="lblAgreePrivacyPrefix">Tôi đã đọc và đồng ý cho Columbo Beach Club thu thập, xử lý và lưu trữ dữ liệu đặt bàn (bao gồm lưu trữ đám mây quốc tế) theo </span>
+                    <button type="button" onclick="openPrivacyModal()" id="lblAgreePrivacyLink" class="font-bold text-[#9E720C] underline underline-offset-2 hover:text-[#78350F]">Chính sách bảo vệ dữ liệu cá nhân</button><span id="lblAgreePrivacySuffix">.</span>
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
 
@@ -1260,7 +1276,18 @@
           </div>
           <input type="email" id="authEmailInput" required placeholder="Email (VD: guest@gmail.com)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
           <input type="password" id="authPassInput" required minlength="4" placeholder="Mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
+          <label id="authPrivacyWrap" class="hidden flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer pt-0.5">
+            <input type="checkbox" id="authAgreePrivacy" class="mt-0.5 accent-[#C59B27] shrink-0" />
+            <span>
+              <span id="lblAuthPrivacyPrefix">Tôi đồng ý với </span>
+              <button type="button" onclick="openPrivacyModal()" id="lblAuthPrivacyLink" class="font-bold text-[#9E720C] underline underline-offset-2 hover:text-[#78350F]">Chính sách bảo vệ dữ liệu cá nhân</button>
+              <span id="lblAuthPrivacySuffix"> của Columbo Beach Club.</span>
+            </span>
+          </label>
           <button id="btnEmailAuthSubmit" type="submit" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs uppercase tracking-wider transition">Đăng nhập</button>
+          <div class="text-center pt-1">
+            <button type="button" onclick="openPrivacyModal()" id="btnAuthFooterPrivacy" class="text-[11px] font-semibold text-slate-500 hover:text-[#9E720C] underline underline-offset-2 transition">Chính sách bảo vệ dữ liệu cá nhân</button>
+          </div>
         </form>
       </div>
 
@@ -1298,47 +1325,47 @@
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             </div>
             <div class="min-w-0">
-              <div class="font-outfit font-extrabold text-xs text-slate-900">Hoàn tất hồ sơ thành viên VIP</div>
-              <div class="text-[11px] text-slate-600 truncate">Tự động điền nhanh khi đặt bàn &amp; nhận ưu đãi sinh nhật</div>
+              <div id="lblProfHeroTitle" class="font-outfit font-extrabold text-xs text-slate-900">Hoàn tất hồ sơ thành viên VIP</div>
+              <div id="lblProfHeroSub" class="text-[11px] text-slate-600 truncate">Tự động điền nhanh khi đặt bàn &amp; nhận ưu đãi sinh nhật</div>
             </div>
           </div>
 
           <div class="prof-stagger grid grid-cols-2 gap-3">
             <div>
-              <label id="lblProfFirstName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">First Name</label>
-              <input type="text" id="profFirstName" required placeholder="First Name" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
+              <label id="lblProfFirstName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Họ &amp; Tên đệm</label>
+              <input type="text" id="profFirstName" required placeholder="Nhập họ &amp; tên đệm" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
             </div>
             <div>
-              <label id="lblProfLastName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Last Name</label>
-              <input type="text" id="profLastName" required placeholder="Last Name" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
+              <label id="lblProfLastName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Tên</label>
+              <input type="text" id="profLastName" required placeholder="Nhập tên" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
             </div>
           </div>
 
           <div class="prof-stagger">
-            <label id="lblProfGender" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Gender</label>
+            <label id="lblProfGender" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Giới tính</label>
             <input type="hidden" id="profGender" value="Male" />
             <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-gender="Male" onclick="selectProfileGender('Male')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Male</button>
-              <button type="button" data-gender="Female" onclick="selectProfileGender('Female')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Female</button>
-              <button type="button" data-gender="Other" onclick="selectProfileGender('Other')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Other</button>
+              <button id="btnGenderMale" type="button" data-gender="Male" onclick="selectProfileGender('Male')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Nam</button>
+              <button id="btnGenderFemale" type="button" data-gender="Female" onclick="selectProfileGender('Female')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Nữ</button>
+              <button id="btnGenderOther" type="button" data-gender="Other" onclick="selectProfileGender('Other')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Khác</button>
             </div>
           </div>
 
           <div class="prof-stagger">
-            <label id="lblProfDob" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Date Of Birth</label>
+            <label id="lblProfDob" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Ngày sinh</label>
             <input type="date" id="profDob" required class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
           </div>
 
           <div class="prof-stagger">
             <div class="flex items-center justify-between mb-1.5">
               <label id="lblProfEmail" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Email</label>
-              <span class="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">✓ Verified</span>
+              <span id="lblProfVerified" class="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">✓ Đã xác thực</span>
             </div>
             <input type="email" id="profEmail" readonly class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-500 cursor-not-allowed" />
           </div>
 
           <div class="prof-stagger">
-            <label id="lblProfPhone" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Phone Number</label>
+            <label id="lblProfPhone" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Số điện thoại</label>
             <div class="grid grid-cols-12 gap-2">
               <div class="relative col-span-5" id="phoneCodeDropdownWrap">
                 <input type="hidden" id="profPhoneCode" value="+84" />
@@ -1350,16 +1377,16 @@
                   <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
                 </button>
               </div>
-              <input type="tel" id="profPhoneNumber" required placeholder="Enter Phone Number" class="prof-input col-span-7 px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
+              <input type="tel" id="profPhoneNumber" required placeholder="Nhập số điện thoại" class="prof-input col-span-7 px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
             </div>
           </div>
 
           <div class="prof-stagger">
-            <label id="lblProfNationality" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Nationality</label>
+            <label id="lblProfNationality" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Quốc tịch</label>
             <div class="relative" id="nationalityDropdownWrap">
               <input type="hidden" id="profNationality" value="" />
               <button type="button" id="nationalityTrigger" onclick="toggleCountryDropdown('nationality', event)" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900 flex items-center justify-between gap-2 cursor-pointer">
-                <span id="nationalityDisplay" class="truncate text-slate-400">Select Nationality</span>
+                <span id="nationalityDisplay" class="truncate text-slate-400">Chọn quốc tịch</span>
                 <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
               </button>
             </div>
@@ -1383,6 +1410,23 @@
         <button type="button" onclick="closeModal('infoModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
       </div>
       <div id="infoModalBody" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 10B. PERSONAL DATA PROTECTION / PRIVACY POLICY MODAL ==================== -->
+  <div id="privacyModal" class="hidden fixed inset-0 z-[75] bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeModal('privacyModal')">
+    <div class="glass-modal-light w-full max-w-2xl max-h-[88dvh] rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-2xl border border-[#C59B27]/40 flex flex-col sheet-animate">
+      <div class="px-5 py-4 bg-[#FFFDF7] border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="privacyModalTitle" class="font-outfit font-extrabold text-base sm:text-lg text-slate-900">Chính Sách Bảo Vệ Dữ Liệu Cá Nhân</h3>
+          <p id="privacyModalSub" class="text-[11px] text-[#9E720C] font-semibold">Tuân thủ Luật Bảo vệ dữ liệu cá nhân Việt Nam</p>
+        </div>
+        <button type="button" onclick="closeModal('privacyModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <div id="privacyModalBody" class="p-5 overflow-y-auto space-y-3.5 text-xs text-slate-700 leading-relaxed"></div>
+      <div class="px-5 py-3 bg-[#FFFDF7] border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnPrivacyClose" type="button" onclick="closeModal('privacyModal')" class="px-5 py-2 rounded-xl bg-slate-900 text-[#FDE68A] font-extrabold text-xs">Đã hiểu &amp; Đóng</button>
+      </div>
     </div>
   </div>
 
@@ -1457,11 +1501,11 @@
         soldOutBtn: 'Bàn đã có khách đặt ngày này',
         avail5Days: 'Tình trạng bàn 5 ngày tới',
         calTitle: (id) => `Lịch Trống Bàn ${id}`,
-        calSub: 'Chọn ngày xanh (Available) để đặt bàn ngay',
-        calAvail: 'Available (Trống)',
-        calRes: 'Reserved (Đã đặt)',
+        calSub: 'Chọn ngày màu xanh (Còn trống) để đặt bàn ngay',
+        calAvail: 'Còn trống',
+        calRes: 'Đã đặt',
         calSelectBtn: (dateStr) => `Chọn bàn cho ngày ${dateStr} →`,
-        calSoldOutBtn: 'Ngày này đã được đặt (Reserved)',
+        calSoldOutBtn: 'Ngày này đã có khách đặt',
         weekdays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
         menuTitle: 'Thực Đơn Columbo Beach Club',
         menuSub: 'Chọn trước đồ ăn & thức uống đồng bộ với giỏ hàng của bạn',
@@ -1498,6 +1542,14 @@
         qrGuide: 'Quét mã VietQR bằng ứng dụng ngân hàng để thanh toán tức thì.',
         walletGuide: 'Xác thực 1 chạm bằng FaceID / TouchID khi bấm hoàn tất thanh toán.',
         agreeTerms: 'Tôi đồng ý với Chính sách hoàn hủy & Quy định Minimum Spend của Columbo Beach Club.',
+        privacyLink: 'Chính sách bảo vệ dữ liệu cá nhân',
+        agreePrivacyPrefix: 'Tôi đã đọc và đồng ý cho Columbo Beach Club thu thập, xử lý và lưu trữ dữ liệu đặt bàn (bao gồm lưu trữ đám mây quốc tế) theo ',
+        agreePrivacyLink: 'Chính sách bảo vệ dữ liệu cá nhân',
+        agreePrivacySuffix: '.',
+        authPrivacyPrefix: 'Tôi đồng ý với ',
+        authPrivacySuffix: ' của Columbo Beach Club.',
+        privacyRequiredErr: 'Vui lòng tick đồng ý Chính sách bảo vệ dữ liệu cá nhân để tiếp tục.',
+        privacyCloseBtn: 'Đã hiểu & Đóng',
         orderSumHead: 'Tóm tắt đơn đặt chỗ',
         applyPromo: 'Áp dụng',
         step2Back: '← Quay lại',
@@ -1519,20 +1571,64 @@
         authErrWrongCreds: 'Mật khẩu không chính xác.',
         authLoginSuccess: (n) => `Chào mừng ${n} đến với Columbo Beach!`,
         authLoggedOut: 'Đã đăng xuất tài khoản.',
-        profFirstName: 'Họ & Tên đệm (First Name)',
-        profLastName: 'Tên (Last Name)',
-        profGender: 'Giới tính (Gender)',
-        profDob: 'Ngày sinh (Date Of Birth)',
+        profFirstName: 'Họ & Tên đệm',
+        profFirstNamePh: 'Nhập họ & tên đệm',
+        profLastName: 'Tên',
+        profLastNamePh: 'Nhập tên',
+        profGender: 'Giới tính',
+        genderMale: 'Nam',
+        genderFemale: 'Nữ',
+        genderOther: 'Khác',
+        profHeroTitle: 'Hoàn tất hồ sơ thành viên VIP',
+        profHeroSub: 'Tự động điền nhanh khi đặt bàn & nhận ưu đãi sinh nhật',
+        profVerified: '✓ Đã xác thực',
+        profDob: 'Ngày sinh',
         profEmail: 'Email',
-        profPhone: 'Số điện thoại (Phone Number)',
+        profPhone: 'Số điện thoại',
         profPhonePh: 'Nhập số điện thoại',
-        profNationality: 'Quốc tịch (Nationality)',
+        profNationality: 'Quốc tịch',
+        profNationalityPh: 'Chọn quốc tịch',
         profSaveBtn: 'Lưu thông tin',
         profSavedToast: 'Đã lưu thông tin cá nhân của bạn!',
         profEditBtn: 'Sửa',
-        ticketsModalTitle: 'Vé Vào Cửa (Skip The Queue)',
+        ticketsModalTitle: 'Vé Vào Cửa — Vào Nhanh',
         eventsModalTitle: 'Sự Kiện & Ưu Đãi Nổi Bật',
         pricingModalTitle: 'Bảng Giá Minimum Spend & Quy Định',
+        bookTicketBtn: 'Đặt vé',
+        usePromoBtn: 'Dùng mã',
+        generalRulesHead: 'Quy định chung',
+        menuPdfBtn: 'Menu PDF ↗',
+        zoomInLbl: 'Phóng to',
+        zoomOutLbl: 'Thu nhỏ',
+        resetViewLbl: 'Vừa khung',
+        ckNamePh: 'Nguyễn Văn A',
+        promoPh: 'Mã giảm giá (VD: COLUMBO10)',
+        occRelax: 'Thư giãn bãi biển',
+        occBirthday: 'Sinh nhật',
+        occAnniversary: 'Kỷ niệm',
+        occParty: 'Tiệc nhóm VIP',
+        authNamePh: 'Họ và tên',
+        authPhonePh: 'Số điện thoại',
+        authEmailPh: 'Email (VD: guest@gmail.com)',
+        authPassPh: 'Mật khẩu',
+        phoneSearchPh: 'Tìm mã vùng (+84, VN, Japan...)',
+        natSearchPh: 'Tìm tên quốc gia (Vietnam, Korea, USA...)',
+        noMatch: 'Không tìm thấy',
+        sumTablePrefix: 'Bàn',
+        sumEmpty: 'Chưa có mục nào',
+        sumSubtotal: 'Tạm tính',
+        sumDiscount: 'Ưu đãi',
+        sumTotal: 'Tổng giá trị đơn',
+        sumDueNow: 'Thanh toán ngay',
+        qrCodeLbl: 'Mã đặt bàn (QR Pass)',
+        qrStatusConfirmed: 'ĐÃ XÁC NHẬN',
+        qrGuestLbl: 'Khách hàng:',
+        qrDateLbl: 'Ngày:',
+        qrTableLbl: 'Bàn:',
+        qrPaidLbl: 'Đã thanh toán:',
+        fbOrderFallback: 'Đặt món F&B',
+        paidBadge: 'ĐÃ THANH TOÁN',
+        tableConflictToast: (code) => `Bàn ${code} vừa có khách khác giữ/đặt!`,
         emptyCartToast: 'Vui lòng chọn ít nhất 1 bàn hoặc món ăn!',
         promoOk: (code, pct) => `Đã áp dụng mã ${code} (-${pct}%)!`,
         promoBad: 'Mã giảm giá không hợp lệ (thử COLUMBO10).',
@@ -1609,6 +1705,14 @@
         qrGuide: 'Scan VietQR with your banking app for instant confirmation.',
         walletGuide: '1-tap FaceID / TouchID authentication upon confirmation.',
         agreeTerms: 'I agree to Columbo Beach Club Cancellation Policy & Minimum Spend terms.',
+        privacyLink: 'Personal Data Protection Policy',
+        agreePrivacyPrefix: 'I have read and consent to Columbo Beach Club collecting, processing, and storing my booking data (including international cloud storage) under the ',
+        agreePrivacyLink: 'Personal Data Protection Policy',
+        agreePrivacySuffix: '.',
+        authPrivacyPrefix: 'I agree to Columbo Beach Club ',
+        authPrivacySuffix: '.',
+        privacyRequiredErr: 'Please check the Personal Data Protection Policy consent box to continue.',
+        privacyCloseBtn: 'Understood & Close',
         orderSumHead: 'Booking Summary',
         applyPromo: 'Apply',
         step2Back: '← Back',
@@ -1631,19 +1735,63 @@
         authLoginSuccess: (n) => `Welcome ${n} to Columbo Beach!`,
         authLoggedOut: 'Signed out successfully.',
         profFirstName: 'First Name',
+        profFirstNamePh: 'First Name',
         profLastName: 'Last Name',
+        profLastNamePh: 'Last Name',
         profGender: 'Gender',
+        genderMale: 'Male',
+        genderFemale: 'Female',
+        genderOther: 'Other',
+        profHeroTitle: 'Complete Your VIP Profile',
+        profHeroSub: 'Auto-fill bookings & unlock birthday perks',
+        profVerified: '✓ Verified',
         profDob: 'Date Of Birth',
         profEmail: 'Email',
         profPhone: 'Phone Number',
         profPhonePh: 'Enter Phone Number',
         profNationality: 'Nationality',
+        profNationalityPh: 'Select Nationality',
         profSaveBtn: 'Save',
         profSavedToast: 'Your personal profile has been saved!',
         profEditBtn: 'Edit',
         ticketsModalTitle: 'Entry Tickets (Skip The Queue)',
         eventsModalTitle: 'Featured Events & Offers',
         pricingModalTitle: 'Minimum Spend Pricing & Club Rules',
+        bookTicketBtn: 'Book Ticket',
+        usePromoBtn: 'Use Code',
+        generalRulesHead: 'General Club Rules',
+        menuPdfBtn: 'PDF Menu ↗',
+        zoomInLbl: 'Zoom In',
+        zoomOutLbl: 'Zoom Out',
+        resetViewLbl: 'Fit to View',
+        ckNamePh: 'John Smith',
+        promoPh: 'Promo code (e.g. COLUMBO10)',
+        occRelax: 'Beach Chill',
+        occBirthday: 'Birthday',
+        occAnniversary: 'Anniversary',
+        occParty: 'VIP Party',
+        authNamePh: 'Full Name',
+        authPhonePh: 'Phone Number',
+        authEmailPh: 'Email (e.g. guest@gmail.com)',
+        authPassPh: 'Password',
+        phoneSearchPh: 'Search dial code (+84, VN, Japan...)',
+        natSearchPh: 'Search country (Vietnam, Korea, USA...)',
+        noMatch: 'No match',
+        sumTablePrefix: 'Table',
+        sumEmpty: 'No items yet',
+        sumSubtotal: 'Subtotal',
+        sumDiscount: 'Discount',
+        sumTotal: 'Order Total',
+        sumDueNow: 'Due Now',
+        qrCodeLbl: 'Reservation Code (QR Pass)',
+        qrStatusConfirmed: 'CONFIRMED',
+        qrGuestLbl: 'Guest:',
+        qrDateLbl: 'Date:',
+        qrTableLbl: 'Table(s):',
+        qrPaidLbl: 'Paid:',
+        fbOrderFallback: 'F&B Order',
+        paidBadge: 'PAID',
+        tableConflictToast: (code) => `Table ${code} was just held/reserved by another guest!`,
         emptyCartToast: 'Please select at least 1 table or menu item!',
         promoOk: (code, pct) => `Applied promo ${code} (-${pct}%)!`,
         promoBad: 'Invalid promo code (try COLUMBO10).',
@@ -2156,7 +2304,7 @@
           <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-1.5">${c.code}</span>${c.name}</span>
           <span class="font-mono font-extrabold text-[#9E720C] shrink-0">${c.dial}</span>
         </button>
-      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">No match</div>`;
+      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${I18N[state.lang].noMatch}</div>`;
     }
 
     function renderNationalityOptions(query) {
@@ -2172,7 +2320,7 @@
           <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-2">${c.code}</span>${c.name}</span>
           ${c.name === cur ? '<span class="text-[#9E720C] font-black">✓</span>' : ''}
         </button>
-      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">No match</div>`;
+      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${I18N[state.lang].noMatch}</div>`;
     }
 
     function selectPhoneCode(code, dial) {
@@ -2348,16 +2496,62 @@
     // =========================================================================
     // 6. LANGUAGE TOGGLE & UI TRANSLATION SYNC
     // =========================================================================
+    function localizeDynamicText(raw, lang) {
+      if (!raw || typeof raw !== 'string') return raw || '';
+      const viToEn = {
+        '17:00 – 23:00 • Giảm 10% với mã COLUMBO10': '17:00 – 23:00 • 10% off with code COLUMBO10',
+        '17:00 – 23:00 • Giảm 10% mã COLUMBO10': '17:00 – 23:00 • 10% off with code COLUMBO10',
+        'Bao gồm 1 đồ uống tiêu chuẩn & lối vào nhanh Skip The Queue.': 'Includes 1 standard drink & Skip-The-Queue fast entry.',
+        'Tặng khăn tắm, tủ khóa cá nhân & 2 Signature Cocktails.': 'Includes beach towel, personal locker & 2 Signature Cocktails.',
+        'Giảm 10% đặt bàn & đồ ăn trước trên web': '10% off online table & F&B pre-orders',
+        'Áp dụng cho tất cả các khu vực khi thanh toán trước.': 'Valid across all zones for prepaid online bookings.',
+        'Happy Hour Hoàng Hôn (-15%)': 'Sunset Happy Hour (-15%)',
+        'Áp dụng cho nhóm từ 4 khách đặt bàn VIP Pool.': 'Valid for groups of 4+ guests reserving VIP Pool tables.',
+        'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.': 'Minimum Spend is 100% redeemable on food and beverages on the same day.',
+        'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.': 'Reserved tables are held for up to 30 minutes past your expected check-in time.',
+        'Hủy bàn miễn phí trước 24 giờ; sau thời gian này tiền cọc được bảo lưu đổi ngày 1 lần.': 'Free cancellation up to 24 hours prior; after that, deposits may be rescheduled once.',
+        'Không mang đồ ăn & thức uống từ bên ngoài vào khuôn viên Columbo Beach Club.': 'Outside food and beverages are not permitted inside Columbo Beach Club.'
+      };
+      const enToVi = {
+        'TONIGHT LIVE': 'SỰ KIỆN TỐI NAY',
+        'Sunset General Entry (16:00 - 23:00)': 'Vé Phổ Thông Hoàng Hôn (16:00 - 23:00)',
+        'VIP Fast-Track & Pool Access': 'Vé VIP Vào Nhanh & Hồ Bơi',
+        'Male': 'Nam',
+        'Female': 'Nữ',
+        'Other': 'Khác'
+      };
+      if (lang === 'en') return viToEn[raw] || raw;
+      return enToVi[raw] || raw;
+    }
+
     function setLang(lang) {
       if (state.lang === lang) return;
       document.body.classList.add('is-lang-switching');
       state.lang = lang;
       saveState();
       applyLanguageUI();
+      syncSidebarPromoUI();
       renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
       updateAuthHeaderUI();
+      renderGlobalDpGrid();
+      if (!document.getElementById('menuModal')?.classList.contains('hidden')) renderMenuModalContent();
+      if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
+        if (checkoutStep === 1) renderCheckoutStep1();
+        if (checkoutStep === 2) renderCheckoutStep2();
+      }
+      if (!document.getElementById('calendarModal')?.classList.contains('hidden')) renderCalendarModal();
+      if (!document.getElementById('privacyModal')?.classList.contains('hidden')) openPrivacyModal();
+      if (!document.getElementById('infoModal')?.classList.contains('hidden') && activeInfoModalType) {
+        if (activeInfoModalType === 'tickets') openTicketsModal();
+        else if (activeInfoModalType === 'events') openEventsModal();
+        else if (activeInfoModalType === 'pricing') openPricingModal();
+      }
+      if (!document.getElementById('authModal')?.classList.contains('hidden')) {
+        if (!document.getElementById('authGuestView')?.classList.contains('hidden')) switchAuthMode(authMode);
+        if (!document.getElementById('authProfileView')?.classList.contains('hidden')) openProfileSummaryView();
+      }
       setTimeout(() => document.body.classList.remove('is-lang-switching'), 160);
     }
 
@@ -2411,6 +2605,15 @@
         lblQrGuide: t.qrGuide,
         lblWalletGuide: t.walletGuide,
         lblAgreeTerms: t.agreeTerms,
+        btnSidebarPrivacy: t.privacyLink,
+        lblAgreePrivacyPrefix: t.agreePrivacyPrefix,
+        lblAgreePrivacyLink: t.agreePrivacyLink,
+        lblAgreePrivacySuffix: t.agreePrivacySuffix,
+        lblAuthPrivacyPrefix: t.authPrivacyPrefix,
+        lblAuthPrivacyLink: t.agreePrivacyLink,
+        lblAuthPrivacySuffix: t.authPrivacySuffix,
+        btnAuthFooterPrivacy: t.privacyLink,
+        btnPrivacyClose: t.privacyCloseBtn,
         lblOrderSumHead: t.orderSumHead,
         btnApplyPromo: t.applyPromo,
         btnStep2Back: t.step2Back,
@@ -2430,19 +2633,56 @@
         lblProfFirstName: t.profFirstName,
         lblProfLastName: t.profLastName,
         lblProfGender: t.profGender,
+        btnGenderMale: t.genderMale,
+        btnGenderFemale: t.genderFemale,
+        btnGenderOther: t.genderOther,
+        lblProfHeroTitle: t.profHeroTitle,
+        lblProfHeroSub: t.profHeroSub,
+        lblProfVerified: t.profVerified,
         lblProfDob: t.profDob,
         lblProfEmail: t.profEmail,
         lblProfPhone: t.profPhone,
         lblProfNationality: t.profNationality,
         btnProfSave: t.profSaveBtn,
-        btnEditProfile: t.profEditBtn
+        btnEditProfile: t.profEditBtn,
+        menuExternalLink: t.menuPdfBtn,
+        optOccRelax: t.occRelax,
+        optOccBirthday: t.occBirthday,
+        optOccAnniversary: t.occAnniversary,
+        optOccParty: t.occParty
       };
       Object.entries(mapIds).forEach(([id, txt]) => {
         const el = document.getElementById(id);
         if (el) el.textContent = txt;
       });
-      const phInp = document.getElementById('profPhoneNumber');
-      if (phInp) phInp.placeholder = t.profPhonePh;
+      const placeholders = {
+        profFirstName: t.profFirstNamePh,
+        profLastName: t.profLastNamePh,
+        profPhoneNumber: t.profPhonePh,
+        ckName: t.ckNamePh,
+        promoCodeInput: t.promoPh,
+        authNameInput: t.authNamePh,
+        authPhoneInput: t.authPhonePh,
+        authEmailInput: t.authEmailPh,
+        authPassInput: t.authPassPh,
+        phoneCodeSearch: t.phoneSearchPh,
+        nationalitySearch: t.natSearchPh
+      };
+      Object.entries(placeholders).forEach(([id, ph]) => {
+        const el = document.getElementById(id);
+        if (el) el.placeholder = ph;
+      });
+      const zIn = document.getElementById('btnMapZoomIn');
+      const zOut = document.getElementById('btnMapZoomOut');
+      const zRes = document.getElementById('btnMapReset');
+      if (zIn) { zIn.title = t.zoomInLbl; zIn.setAttribute('aria-label', t.zoomInLbl); }
+      if (zOut) { zOut.title = t.zoomOutLbl; zOut.setAttribute('aria-label', t.zoomOutLbl); }
+      if (zRes) { zRes.title = t.resetViewLbl; zRes.setAttribute('aria-label', t.resetViewLbl); }
+      const natVal = document.getElementById('profNationality')?.value;
+      const natDisp = document.getElementById('nationalityDisplay');
+      if (natDisp && !natVal) natDisp.textContent = t.profNationalityPh;
+      const authSubmitBtn = document.getElementById('btnEmailAuthSubmit');
+      if (authSubmitBtn) authSubmitBtn.textContent = authMode === 'register' ? t.tabReg : t.tabLogin;
     }
 
     // =========================================================================
@@ -3285,10 +3525,11 @@
       const totBox = document.getElementById('checkoutTotalsBox');
       if (!itemsBox || !totBox) return;
 
+      const t = I18N[state.lang];
       let rows = cartTables.map(tid => {
         const tb = state.tables.find(x => x.id === tid);
         const ms = tb ? getEffectiveTablePricing(tb).minSpend : 0;
-        return `<div class="flex justify-between font-bold text-slate-800"><span>Bàn ${tid} (${formatDisplayDate(state.selectedDate)})</span><span>${formatMoney(ms)}</span></div>`;
+        return `<div class="flex justify-between font-bold text-slate-800"><span>${t.sumTablePrefix} ${tid} (${formatDisplayDate(state.selectedDate)})</span><span>${formatMoney(ms)}</span></div>`;
       });
       Object.entries(cartAddons).forEach(([id, q]) => {
         const it = state.fbAddons.find(x => x.id === id);
@@ -3296,14 +3537,14 @@
         const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
         rows.push(`<div class="flex justify-between text-slate-600"><span>${name} ×${q}</span><span class="font-bold">${formatMoney(it.price * q)}</span></div>`);
       });
-      itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">Chưa có mục nào</div>`;
+      itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${t.sumEmpty}</div>`;
 
       const { gross, discount, net, payable } = computeOrderTotals();
       totBox.innerHTML = `
-        <div class="flex justify-between text-slate-500"><span>Tạm tính</span><span class="font-bold">${formatMoney(gross)}</span></div>
-        ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>Ưu đãi (${appliedPromo.code})</span><span>-${formatMoney(discount)}</span></div>` : ''}
-        <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>Tổng giá trị đơn</span><span>${formatMoney(net)}</span></div>
-        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>Thanh toán ngay (${depositPercent}%)</span><span>${formatMoney(payable)}</span></div>
+        <div class="flex justify-between text-slate-500"><span>${t.sumSubtotal}</span><span class="font-bold">${formatMoney(gross)}</span></div>
+        ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>${t.sumDiscount} (${appliedPromo.code})</span><span>-${formatMoney(discount)}</span></div>` : ''}
+        <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>${t.sumTotal}</span><span>${formatMoney(net)}</span></div>
+        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${t.sumDueNow} (${depositPercent}%)</span><span>${formatMoney(payable)}</span></div>
       `;
     }
 
@@ -3314,11 +3555,16 @@
         showToast(t.emptyCartToast);
         return;
       }
+      if (!document.getElementById('ckAgreePrivacy')?.checked) {
+        showToast(t.privacyRequiredErr);
+        return;
+      }
 
       const name = document.getElementById('ckName').value.trim();
       const phone = document.getElementById('ckPhone').value.trim();
       const email = document.getElementById('ckEmail').value.trim();
       const occasion = document.getElementById('ckOccasion').value;
+      const privacyConsentAt = Date.now();
       const { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
 
@@ -3336,7 +3582,8 @@
             promoCode: appliedPromo ? appliedPromo.code : undefined,
             guestName: name,
             guestPhone: phone,
-            guestEmail: email
+            guestEmail: email,
+            privacyConsentAt
           });
           orderId = res.orderCode;
           await convexClient.mutation(convexApi.bookings.confirmOrderPayment, {
@@ -3347,7 +3594,7 @@
           const msg = String(err && (err.data || err.message || err));
           if (msg.includes('TABLE_UNAVAILABLE')) {
             const code = msg.split('TABLE_UNAVAILABLE:')[1] || '';
-            showToast(`Bàn ${code.trim()} vừa có khách khác giữ/đặt!`);
+            showToast(t.tableConflictToast(code.trim()));
             return;
           }
           console.warn('[Convex] Booking mutation fallback:', err);
@@ -3377,16 +3624,16 @@
         qrCard.innerHTML = `
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <div>
-              <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">Mã đặt bàn (QR Pass)</div>
+              <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${t.qrCodeLbl}</div>
               <div class="font-outfit font-black text-lg text-slate-900">${orderId}</div>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">CONFIRMED</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">${t.qrStatusConfirmed}</span>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs">
-            <div><span class="text-slate-400">Khách hàng:</span> <strong class="text-slate-900">${name}</strong></div>
-            <div><span class="text-slate-400">Ngày:</span> <strong class="text-slate-900">${formatDisplayDate(state.selectedDate)}</strong></div>
-            <div><span class="text-slate-400">Bàn:</span> <strong class="text-[#9E720C]">${booking.tables.join(', ') || 'F&B Order'}</strong></div>
-            <div><span class="text-slate-400">Đã thanh toán:</span> <strong class="text-emerald-600">${formatMoney(payable)}</strong></div>
+            <div><span class="text-slate-400">${t.qrGuestLbl}</span> <strong class="text-slate-900">${name}</strong></div>
+            <div><span class="text-slate-400">${t.qrDateLbl}</span> <strong class="text-slate-900">${formatDisplayDate(state.selectedDate)}</strong></div>
+            <div><span class="text-slate-400">${t.qrTableLbl}</span> <strong class="text-[#9E720C]">${booking.tables.join(', ') || t.fbOrderFallback}</strong></div>
+            <div><span class="text-slate-400">${t.qrPaidLbl}</span> <strong class="text-emerald-600">${formatMoney(payable)}</strong></div>
           </div>
         `;
       }
@@ -3432,6 +3679,8 @@
       document.getElementById('authErrorBox')?.classList.add('hidden');
 
       if (regFields) regFields.classList.toggle('hidden', mode !== 'register');
+      const authPrivWrap = document.getElementById('authPrivacyWrap');
+      if (authPrivWrap) authPrivWrap.classList.toggle('hidden', mode !== 'register');
       if (tabL) tabL.className = `py-1.5 rounded-lg text-xs font-extrabold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`;
       if (tabR) tabR.className = `py-1.5 rounded-lg text-xs font-extrabold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`;
       if (subBtn) subBtn.textContent = mode === 'login' ? t.tabLogin : t.tabReg;
@@ -3478,6 +3727,11 @@
         const phone = document.getElementById('authPhoneInput').value.trim();
         if (!fullName) {
           errBox.textContent = t.authErrNeedName;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (!document.getElementById('authAgreePrivacy')?.checked) {
+          errBox.textContent = t.privacyRequiredErr;
           errBox.classList.remove('hidden');
           return;
         }
@@ -3567,7 +3821,7 @@
       } else {
         document.getElementById('profNationality').value = '';
         const disp = document.getElementById('nationalityDisplay');
-        disp.textContent = 'Select Nationality';
+        disp.textContent = I18N[state.lang].profNationalityPh;
         disp.classList.add('text-slate-400');
       }
     }
@@ -3620,7 +3874,7 @@
       document.getElementById('profileProviderBadge').textContent = u.provider || 'VIP';
       document.getElementById('profileEmailText').textContent = u.email || '';
       document.getElementById('profilePhoneText').textContent = u.phone || '';
-      document.getElementById('profileMetaText').textContent = [u.gender, u.dob, u.nationality].filter(Boolean).join(' • ');
+      document.getElementById('profileMetaText').textContent = [localizeDynamicText(u.gender, state.lang), u.dob, u.nationality].filter(Boolean).join(' • ');
 
       const myList = document.getElementById('profileBookingsList');
       const mine = (state.bookings || []).filter(b => b.email?.toLowerCase() === u.email?.toLowerCase());
@@ -3628,10 +3882,10 @@
         myList.innerHTML = mine.length ? mine.map(b => `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
             <div>
-              <div class="font-outfit font-extrabold text-slate-900">${b.id} • ${b.tables.join(', ') || 'F&B'}</div>
+              <div class="font-outfit font-extrabold text-slate-900">${b.id} • ${b.tables.join(', ') || t.fbOrderFallback}</div>
               <div class="text-[11px] text-slate-500">${formatDisplayDate(b.date)} • ${formatMoney(b.paid)}</div>
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">PAID</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">${t.paidBadge}</span>
           </div>
         `).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${t.noBookingsYet}</div>`;
       }
@@ -3660,43 +3914,56 @@
     }
 
     // =========================================================================
-    // 12. TICKETS, EVENTS & PRICING INFO MODALS
+    // 12. TICKETS, EVENTS, PRICING & PRIVACY INFO MODALS
     // =========================================================================
+    let activeInfoModalType = null;
+
     function openTicketsModal() {
+      activeInfoModalType = 'tickets';
       const t = I18N[state.lang];
       document.getElementById('infoModalTitle').textContent = t.ticketsModalTitle;
-      document.getElementById('infoModalBody').innerHTML = (state.tickets || []).map(tk => `
-        <div class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">
-          <div>
-            <div class="font-outfit font-extrabold text-sm text-slate-900">${tk.name}</div>
-            <p class="text-[11px] text-slate-500 mt-1">${tk.desc}</p>
+      document.getElementById('infoModalBody').innerHTML = (state.tickets || []).map(tk => {
+        const tkName = state.lang === 'en' ? (tk.nameEn || tk.name) : localizeDynamicText(tk.name, 'vi');
+        const tkDesc = state.lang === 'en' ? (tk.descEn || localizeDynamicText(tk.desc, 'en')) : tk.desc;
+        return `
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <div class="font-outfit font-extrabold text-sm text-slate-900">${tkName}</div>
+              <p class="text-[11px] text-slate-500 mt-1">${tkDesc}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-outfit font-black text-sm text-[#9E720C]">${formatMoney(tk.price)}</div>
+              <button type="button" onclick="closeModal('infoModal'); openCartModal(2);" class="mt-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-[11px]">${t.bookTicketBtn}</button>
+            </div>
           </div>
-          <div class="text-right shrink-0">
-            <div class="font-outfit font-black text-sm text-[#9E720C]">${formatMoney(tk.price)}</div>
-            <button type="button" onclick="closeModal('infoModal'); openCartModal(2);" class="mt-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-[11px]">Đặt vé</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
       document.getElementById('infoModal')?.classList.remove('hidden');
     }
 
     function openEventsModal() {
+      activeInfoModalType = 'events';
       const t = I18N[state.lang];
       document.getElementById('infoModalTitle').textContent = t.eventsModalTitle;
-      document.getElementById('infoModalBody').innerHTML = (state.promos || []).map(pr => `
-        <div class="p-4 rounded-2xl bg-[#FEF9EC] border border-[#C59B27]/40 flex items-center justify-between gap-3">
-          <div>
-            <span class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-extrabold text-[10px]">${pr.code} (-${pr.discountPercent}%)</span>
-            <div class="font-outfit font-extrabold text-sm text-slate-900 mt-1.5">${pr.title}</div>
-            <p class="text-[11px] text-slate-600 mt-0.5">${pr.desc}</p>
+      document.getElementById('infoModalBody').innerHTML = (state.promos || []).map(pr => {
+        const prTitle = state.lang === 'en' ? (pr.titleEn || localizeDynamicText(pr.title, 'en')) : pr.title;
+        const prDesc = state.lang === 'en' ? (pr.descEn || localizeDynamicText(pr.desc, 'en')) : pr.desc;
+        return `
+          <div class="p-4 rounded-2xl bg-[#FEF9EC] border border-[#C59B27]/40 flex items-center justify-between gap-3">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-extrabold text-[10px]">${pr.code} (-${pr.discountPercent}%)</span>
+              <div class="font-outfit font-extrabold text-sm text-slate-900 mt-1.5">${prTitle}</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">${prDesc}</p>
+            </div>
+            <button type="button" onclick="document.getElementById('promoCodeInput').value='${pr.code}'; closeModal('infoModal'); openCartModal(2); applyPromoCode();" class="px-3.5 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs shrink-0">${t.usePromoBtn}</button>
           </div>
-          <button type="button" onclick="document.getElementById('promoCodeInput').value='${pr.code}'; closeModal('infoModal'); openCartModal(2); applyPromoCode();" class="px-3.5 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs shrink-0">Dùng mã</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
       document.getElementById('infoModal')?.classList.remove('hidden');
     }
 
     function openPricingModal() {
+      activeInfoModalType = 'pricing';
       const t = I18N[state.lang];
       document.getElementById('infoModalTitle').textContent = t.pricingModalTitle;
       const zonesHtml = Object.values(state.zones).map(z => `
@@ -3708,15 +3975,85 @@
           <span class="font-outfit font-black text-[#9E720C]">${formatMoney(z.minSpend)}</span>
         </div>
       `).join('');
-      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${r}</span></li>`).join('');
+      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${state.lang === 'en' ? localizeDynamicText(r, 'en') : r}</span></li>`).join('');
       document.getElementById('infoModalBody').innerHTML = `
         <div class="space-y-2">${zonesHtml}</div>
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mt-3">
-          <div class="font-outfit font-extrabold text-xs uppercase text-slate-800">Quy định chung</div>
+          <div class="font-outfit font-extrabold text-xs uppercase text-slate-800">${t.generalRulesHead}</div>
           <ul class="space-y-1.5 text-slate-600">${rulesHtml}</ul>
         </div>
       `;
       document.getElementById('infoModal')?.classList.remove('hidden');
+    }
+
+    function openPrivacyModal() {
+      const isEn = state.lang === 'en';
+      const titleEl = document.getElementById('privacyModalTitle');
+      const subEl = document.getElementById('privacyModalSub');
+      const bodyEl = document.getElementById('privacyModalBody');
+      if (titleEl) titleEl.textContent = isEn ? 'Personal Data Protection Policy' : 'Chính Sách Bảo Vệ Dữ Liệu Cá Nhân';
+      if (subEl) subEl.textContent = isEn
+        ? 'In compliance with Vietnam Personal Data Protection Law'
+        : 'Tuân thủ Luật Bảo vệ dữ liệu cá nhân Việt Nam';
+
+      if (bodyEl) {
+        bodyEl.innerHTML = isEn ? `
+          <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E4D5B8] text-slate-800">
+            <strong>Data Controller:</strong> Columbo Beach Club Da Nang. By booking a table or registering an account, you voluntarily consent to the processing of your personal data as described below.
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">1. Personal Data Collected</div>
+            <p>Full name, phone number, email address, booking date, selected table(s), pre-ordered F&amp;B items, special occasion note, and optional member profile details (date of birth, nationality) voluntarily provided by you.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">2. Purpose of Processing</div>
+            <p>To lock your table in real time, issue QR check-in passes, coordinate F&amp;B service, process payment reconciliation, and provide customer support regarding your reservation.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">3. Storage Location &amp; Cross-Border Data Transfer</div>
+            <p>Booking records and consent timestamps are stored and synchronized via encrypted HTTPS/TLS on international cloud infrastructure (<strong>Convex Cloud</strong> and <strong>Cloudflare</strong>) with strict server-side access controls. Local convenience preferences may be stored in your browser.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">4. Retention Period</div>
+            <p>Data is retained for the duration required to fulfill your booking, provide after-service support, and comply with applicable Vietnamese accounting and legal obligations, or until you request deletion where permitted by law.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">5. Your Rights as a Data Subject</div>
+            <p>Under Vietnamese law, you have the right to be informed, give or withdraw consent, access, rectify, restrict processing, or request deletion of your personal data, and to file complaints with competent authorities.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <strong>Privacy &amp; Data Deletion Requests:</strong> Please contact Columbo Beach Club Reception / Management directly via our official booking hotline or email to exercise any of your data rights.
+          </div>
+        ` : `
+          <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E4D5B8] text-slate-800">
+            <strong>Đơn vị kiểm soát &amp; xử lý dữ liệu:</strong> Columbo Beach Club Đà Nẵng. Chính sách này giải thích minh bạch cách chúng tôi thu thập, lưu trữ, bảo vệ và xử lý dữ liệu cá nhân của Quý khách theo quy định pháp luật Việt Nam.
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">1. Loại dữ liệu cá nhân được thu thập</div>
+            <p>Họ và tên, số điện thoại, địa chỉ email, ngày đến, mã bàn đặt, món F&amp;B đặt trước, ghi chú dịp đặc biệt và thông tin hồ sơ thành viên tự nguyện cung cấp (ngày sinh, quốc tịch).</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">2. Mục đích xử lý dữ liệu</div>
+            <p>Xác nhận giữ bàn theo thời gian thực, phát hành mã QR check-in, chuẩn bị thực đơn đặt trước, đối soát thanh toán và liên hệ hỗ trợ Quý khách trong quá trình sử dụng dịch vụ.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">3. Địa điểm lưu trữ &amp; Chuyển dữ liệu xuyên biên giới</div>
+            <p>Dữ liệu đơn đặt bàn và thời điểm đồng ý của Quý khách được mã hóa đường truyền (HTTPS/TLS) và lưu trữ đồng bộ trên hạ tầng đám mây quốc tế (<strong>Convex Cloud</strong> và <strong>Cloudflare</strong>) với cơ chế xác thực quản trị chặt chẽ. Một số tùy chọn hiển thị được lưu cục bộ trên trình duyệt của Quý khách.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">4. Thời gian lưu trữ</div>
+            <p>Dữ liệu được lưu trữ trong thời gian cần thiết để phục vụ đặt bàn, chăm sóc khách hàng và thực hiện nghĩa vụ kế toán/pháp luật hiện hành, hoặc cho đến khi Quý khách yêu cầu xóa dữ liệu theo quy định.</p>
+          </div>
+          <div class="space-y-1">
+            <div class="font-outfit font-extrabold text-slate-900">5. Quyền của chủ thể dữ liệu (Quý khách hàng)</div>
+            <p>Quý khách có đầy đủ quyền được biết, đồng ý hoặc rút lại sự đồng ý, quyền xem, chỉnh sửa, yêu cầu hạn chế xử lý, yêu cầu xóa dữ liệu cá nhân và quyền khiếu nại theo quy định của Luật Bảo vệ dữ liệu cá nhân Việt Nam.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <strong>Kênh tiếp nhận yêu cầu quyền dữ liệu:</strong> Quý khách có thể liên hệ trực tiếp bộ phận Lễ tân / Quản lý Columbo Beach Club Đà Nẵng qua hotline hoặc email đặt bàn chính thức để yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu cá nhân.
+          </div>
+        `;
+      }
+      document.getElementById('privacyModal')?.classList.remove('hidden');
     }
 
     // =========================================================================
@@ -3737,9 +4074,9 @@
       const promoTitle = document.getElementById('sidebarPromoTitle');
       const promoSub = document.getElementById('sidebarPromoSub');
       if (promoImg && promo.img) promoImg.src = promo.img;
-      if (promoBadge && promo.badge != null) promoBadge.textContent = promo.badge;
-      if (promoTitle && promo.title != null) promoTitle.textContent = promo.title;
-      if (promoSub && promo.sub != null) promoSub.textContent = promo.sub;
+      if (promoBadge && promo.badge != null) promoBadge.textContent = state.lang === 'en' ? (promo.badgeEn || promo.badge) : localizeDynamicText(promo.badge, 'vi');
+      if (promoTitle && promo.title != null) promoTitle.textContent = state.lang === 'en' ? (promo.titleEn || promo.title) : promo.title;
+      if (promoSub && promo.sub != null) promoSub.textContent = state.lang === 'en' ? (promo.subEn || localizeDynamicText(promo.sub, 'en')) : promo.sub;
     }
 
     function applyConvexSiteConfig(payload) {

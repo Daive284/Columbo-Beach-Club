@@ -46,6 +46,7 @@ export default defineSchema({
     ),
     gatewayTxnRef: v.optional(v.string()),
     holdUntil: v.number(),
+    privacyConsentAt: v.optional(v.number()),
   }).index("by_orderCode", ["orderCode"]),
 
   siteConfig: defineTable({
