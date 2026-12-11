@@ -1,0 +1,108 @@
+import { httpRouter } from "convex/server";
+import { httpAction } from "./_generated/server";
+import { internal } from "./_generated/api";
+
+const http = httpRouter();
+
+async function verifyHmacSha256(
+  secret: string,
+  payload: string,
+  signatureHex: string
+): Promise<boolean> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+  const expectedHex = Array.from(new Uint8Array(sigBuf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  if (expectedHex.length !== signatureHex.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expectedHex.length; i++) {
+    diff |= expectedHex.charCodeAt(i) ^ signatureHex.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+http.route({
+  path: "/health",
+  method: "GET",
+  handler: httpAction(async () => {
+    return new Response(
+      JSON.stringify({ ok: true, service: "columbo-beach-club-convex" }),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        },
+      }
+    );
+  }),
+});
+
+http.route({
+  path: "/webhooks/payment-ipn",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const rawBody = await request.text();
+    const secret = process.env.PAYMENT_WEBHOOK_SECRET;
+
+    if (secret) {
+      const signature = (
+        request.headers.get("x-columbo-signature") || ""
+      ).toLowerCase();
+      const valid = await verifyHmacSha256(secret, rawBody, signature);
+      if (!valid) {
+        return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    let payload: {
+      orderCode?: string;
+      gatewayTxnRef?: string;
+      status?: string;
+    };
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return new Response(JSON.stringify({ error: "INVALID_JSON" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (!payload.orderCode) {
+      return new Response(JSON.stringify({ error: "MISSING_ORDER_CODE" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (payload.status === "PAID" || payload.status === "SUCCESS") {
+      await ctx.runMutation(internal.bookings.markOrderPaid, {
+        orderCode: payload.orderCode,
+        gatewayTxnRef: payload.gatewayTxnRef,
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ received: true, orderCode: payload.orderCode }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }),
+});
+
+export default http;
