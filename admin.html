@@ -11,6 +11,7 @@
 
   <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
+  <script src="./vendor/qrcode.js"></script>
 
   <style>
     :root {
@@ -338,6 +339,27 @@
         </button>
       </form>
 
+      <!-- Step 2: 2FA TOTP / Recovery Code Challenge -->
+      <form id="adminMfaForm" onsubmit="handleAdminMfaVerify(event)" class="hidden space-y-4">
+        <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-xs text-stone-700 space-y-1">
+          <div class="font-extrabold text-[#9A6E08]">Xác thực 2 lớp (2FA)</div>
+          <p class="text-[11px] text-stone-600">Nhập mã 6 số từ ứng dụng Authenticator (Google / Microsoft / Apple) hoặc 1 mã dự phòng dạng <span class="font-mono font-bold">XXXX-XXXX</span>.</p>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">Mã xác thực 2FA</label>
+          <input id="loginMfaCode" type="text" required autocomplete="one-time-code" inputmode="text"
+                 placeholder="Nhập 6 số OTP hoặc mã dự phòng..."
+                 class="w-full px-4 py-3 rounded-2xl bg-white/95 border border-amber-200/80 focus:border-[#C59217] focus:ring-2 focus:ring-amber-400/25 focus:outline-none text-center font-mono text-base font-extrabold tracking-widest text-stone-900 transition" />
+        </div>
+        <div id="mfaErrorBox" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+        <div class="flex gap-2">
+          <button type="button" onclick="cancelAdminMfaStep()" class="px-4 py-3.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">← Quay lại</button>
+          <button id="btnMfaSubmit" type="submit" class="flex-1 py-3.5 rounded-2xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-sm tracking-wide shadow-[0_14px_28px_-10px_rgba(184,134,11,0.55)] transition">
+            Xác minh &amp; Vào Quản Trị
+          </button>
+        </div>
+      </form>
+
       <div class="pt-4 border-t border-amber-200/60 flex items-center justify-between text-xs text-stone-500">
         <a href="./index.html" class="font-bold text-[#9A6E08] hover:underline">← Về trang đặt bàn</a>
         <span class="flex items-center gap-1.5 font-semibold text-emerald-700">
@@ -551,7 +573,61 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url, fallback = '') {
+      const s = String(url ?? '').trim();
+      if (!s) return fallback;
+      if (/^https:\/\//i.test(s)) return s;
+      if (/^(\.\/)?assets\/[a-zA-Z0-9._/-]+$/i.test(s)) return s;
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+      return fallback;
+    }
+
+    // Security / 2FA / RBAC / Audit / Idle Timeout Runtime State
+    let pendingMfaChallenge = null;
+    let liveAuditLogs = [];
+    let liveStaffUsers = [];
+    let liveSecurityStatus = { role: 'owner', totpEnabled: false, recoveryCodesLeft: 0, turnstileSecretConfigured: false };
+    let pendingTotpEnrollment = null; // { secret, otpauthUri }
+    let newlyGeneratedRecoveryCodes = null;
+    let lastUserActivityAt = Date.now();
+    let lastTouchSentAt = 0;
+    let idleCheckTimer = null;
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
+    function markAdminActivity() {
+      lastUserActivityAt = Date.now();
+      if (session?.token && convexClient && Date.now() - lastTouchSentAt > 5 * 60 * 1000) {
+        lastTouchSentAt = Date.now();
+        convexClient.mutation(convexApi.admin.touchSession, { token: session.token }).catch(() => {});
+      }
+    }
+    ['click', 'keydown', 'mousemove', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, markAdminActivity, { passive: true });
+    });
+
+    function startIdleMonitor() {
+      if (idleCheckTimer) clearInterval(idleCheckTimer);
+      lastUserActivityAt = Date.now();
+      lastTouchSentAt = Date.now();
+      idleCheckTimer = setInterval(() => {
+        if (!session?.token) return;
+        if (Date.now() - lastUserActivityAt > IDLE_TIMEOUT_MS) {
+          showToast('Phiên quản trị tự động khóa sau 30 phút không hoạt động.', true);
+          handleAdminLogout();
+        }
+      }, 30000);
+    }
+
+    function renderLocalQrSvg(text) {
+      if (typeof window.qrcode !== 'function') return '';
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
     }
 
     function updateLiveClock() {
@@ -735,6 +811,16 @@
 
       try {
         const res = await convexClient.mutation(convexApi.admin.login, { username, password });
+        if (res && res.mfaRequired && res.challengeToken) {
+          pendingMfaChallenge = res;
+          document.getElementById('adminLoginForm').classList.add('hidden');
+          document.getElementById('adminMfaForm').classList.remove('hidden');
+          document.getElementById('mfaErrorBox').classList.add('hidden');
+          const mfaInput = document.getElementById('loginMfaCode');
+          mfaInput.value = '';
+          mfaInput.focus();
+          return;
+        }
         session = res;
         localStorage.removeItem(SESSION_STORAGE_KEY);
         sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res));
@@ -755,35 +841,107 @@
       }
     }
 
+    function cancelAdminMfaStep() {
+      pendingMfaChallenge = null;
+      document.getElementById('adminMfaForm').classList.add('hidden');
+      document.getElementById('adminLoginForm').classList.remove('hidden');
+      document.getElementById('loginMfaCode').value = '';
+      document.getElementById('mfaErrorBox').classList.add('hidden');
+    }
+
+    async function handleAdminMfaVerify(e) {
+      e.preventDefault();
+      if (!pendingMfaChallenge?.challengeToken) { cancelAdminMfaStep(); return; }
+      const errBox = document.getElementById('mfaErrorBox');
+      const btn = document.getElementById('btnMfaSubmit');
+      const code = document.getElementById('loginMfaCode').value.trim();
+      if (!code) return;
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Đang xác minh 2FA...';
+      try {
+        const res = await convexClient.mutation(convexApi.admin.verifyMfaLogin, {
+          challengeToken: pendingMfaChallenge.challengeToken,
+          code
+        });
+        pendingMfaChallenge = null;
+        document.getElementById('adminMfaForm').classList.add('hidden');
+        document.getElementById('adminLoginForm').classList.remove('hidden');
+        session = res;
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res));
+        if (res.usedRecoveryCode) {
+          showToast('Đăng nhập bằng mã dự phòng thành công (mã này đã bị hủy sau khi dùng).');
+        }
+        await enterDashboard();
+      } catch (err) {
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TOO_MANY_ATTEMPTS')) {
+          errBox.textContent = 'Nhập sai 2FA quá 5 lần. Tài khoản đã tạm khóa 15 phút.';
+          setTimeout(cancelAdminMfaStep, 2200);
+        } else if (msg.includes('MFA_CHALLENGE_EXPIRED')) {
+          errBox.textContent = 'Phiên xác thực 2FA đã hết hạn (5 phút). Vui lòng đăng nhập lại.';
+          setTimeout(cancelAdminMfaStep, 1800);
+        } else {
+          errBox.textContent = 'Mã 2FA không đúng hoặc đã được sử dụng. Vui lòng thử mã mới nhất.';
+        }
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Xác minh & Vào Quản Trị';
+      }
+    }
+
     async function handleAdminLogout() {
+      if (idleCheckTimer) { clearInterval(idleCheckTimer); idleCheckTimer = null; }
       if (typeof unsubDashboard === 'function') { unsubDashboard(); unsubDashboard = null; }
       if (session?.token && convexClient) {
         try { await convexClient.mutation(convexApi.admin.logout, { token: session.token }); } catch (_) {}
       }
       session = null;
       mountedSection = null;
+      pendingMfaChallenge = null;
+      pendingTotpEnrollment = null;
+      newlyGeneratedRecoveryCodes = null;
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(SESSION_STORAGE_KEY);
       document.getElementById('dashboardView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
+      document.getElementById('adminMfaForm').classList.add('hidden');
+      document.getElementById('adminLoginForm').classList.remove('hidden');
       document.getElementById('loginPassword').value = '';
+    }
+
+    function applyRbacNavVisibility() {
+      const isOwner = (session?.role || 'owner') === 'owner';
+      ['zones', 'menu', 'events'].forEach(nav => {
+        const btn = document.querySelector(`[data-nav="${nav}"]`);
+        if (btn) btn.classList.toggle('hidden', !isOwner);
+      });
+      if (!isOwner && ['zones', 'menu', 'events'].includes(activeSection)) {
+        activeSection = 'overview';
+      }
     }
 
     async function enterDashboard() {
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('dashboardView').classList.remove('hidden');
       document.getElementById('topAdminName').textContent = session.displayName || 'Columbo Admin';
-      document.getElementById('topAdminRole').textContent = (session.role || 'owner').toUpperCase() === 'OWNER' ? 'Chủ quản trị • Live' : 'Nhân viên';
+      document.getElementById('topAdminRole').textContent = (session.role || 'owner').toUpperCase() === 'OWNER' ? 'Chủ quản trị • Live' : 'Lễ tân (Staff) • Live';
+      applyRbacNavVisibility();
       syncAdminDateTriggerUI();
       updateLiveClock();
+      startIdleMonitor();
 
-      try {
-        await convexClient.mutation(convexApi.admin.seedSiteConfigIfEmpty, {
-          token: session.token,
-          sections: createDefaultSections()
-        });
-      } catch (err) {
-        console.warn('[Admin] seedSiteConfigIfEmpty:', err);
+      if ((session.role || 'owner') === 'owner') {
+        try {
+          await convexClient.mutation(convexApi.admin.seedSiteConfigIfEmpty, {
+            token: session.token,
+            sections: createDefaultSections()
+          });
+        } catch (err) {
+          console.warn('[Admin] seedSiteConfigIfEmpty:', err);
+        }
       }
 
       subscribeDashboardRealtime();
@@ -800,6 +958,9 @@
         (snap) => {
           if (!snap) return;
           liveOrders = snap.orders || [];
+          liveAuditLogs = snap.auditLogs || [];
+          liveStaffUsers = snap.staffUsers || [];
+          if (snap.securityStatus) liveSecurityStatus = snap.securityStatus;
           dateStatuses = snap.dateStatuses || {};
           statusesByDate = snap.statusesByDate || {};
 
@@ -834,14 +995,29 @@
                 patchTableInspectorInPlace();
               }
             }
+          } else if (
+            activeSection === 'security' &&
+            mountedSection === 'security' &&
+            (pendingTotpEnrollment ||
+              newlyGeneratedRecoveryCodes ||
+              (document.activeElement &&
+                document.getElementById('adminMainBody')?.contains(document.activeElement) &&
+                ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)))
+          ) {
+            // Preserve active 2FA enrollment / form inputs during background realtime updates
           } else {
             renderCurrentSection();
           }
         },
         (err) => {
-          const msg = String(err?.message || '');
-          if (msg.includes('UNAUTHORIZED') || msg.includes('SESSION_EXPIRED')) {
-            showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', true);
+          const msg = String(err?.data || err?.message || '');
+          if (
+            msg.includes('UNAUTHORIZED') ||
+            msg.includes('SESSION_EXPIRED') ||
+            msg.includes('SESSION_IDLE_EXPIRED') ||
+            msg.includes('ACCOUNT_DISABLED')
+          ) {
+            showToast('Phiên đăng nhập đã hết hạn hoặc bị khóa, vui lòng đăng nhập lại.', true);
             handleAdminLogout();
           }
         }
@@ -1745,7 +1921,7 @@
                           </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                          ${isPending ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'PAID')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Duyệt</button>` : ''}
+                          ${isPending ? `<button type="button" data-order-code="${escHtml(o.orderCode)}" onclick="changeOrderStatus(this.dataset.orderCode, 'PAID')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Duyệt</button>` : ''}
                           <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPaid ? 'bg-emerald-100 text-emerald-700' : isPending ? 'bg-amber-100 text-amber-800' : 'bg-stone-200 text-stone-500'}">${o.status}</span>
                         </div>
                       </div>
@@ -1822,8 +1998,8 @@
                           ${issueBadge}
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                          ${o.status !== 'PAID' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'PAID')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">Duyệt PAID</button>` : ''}
-                          ${o.status !== 'EXPIRED' && o.status !== 'CANCELLED' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'CANCELLED')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px] transition">Hủy &amp; Nhả bàn</button>` : ''}
+                          ${o.status !== 'PAID' ? `<button type="button" data-order-code="${escHtml(o.orderCode)}" onclick="changeOrderStatus(this.dataset.orderCode, 'PAID')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">Duyệt PAID</button>` : ''}
+                          ${o.status !== 'EXPIRED' && o.status !== 'CANCELLED' ? `<button type="button" data-order-code="${escHtml(o.orderCode)}" onclick="changeOrderStatus(this.dataset.orderCode, 'CANCELLED')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px] transition">Hủy &amp; Nhả bàn</button>` : ''}
                         </td>
                       </tr>
                     `;
@@ -1929,7 +2105,7 @@
             <div class="flex-1 min-w-0 min-h-[340px] bento-card rounded-[24px] overflow-hidden relative flex flex-col">
               <div id="adminMapViewport" class="flex-1 w-full h-full">
                 <div id="adminMapStage">
-                  ${customBg ? `<img src="${escHtml(customBg)}" alt="" style="opacity:${config.settings?.customMapOpacity || 0.35}" class="absolute inset-0 w-full h-full object-contain pointer-events-none" />` : ''}
+                  ${safeUrl(customBg, '') ? `<img src="${escHtml(safeUrl(customBg, ''))}" alt="" style="opacity:${Number(config.settings?.customMapOpacity) || 0.35}" class="absolute inset-0 w-full h-full object-contain pointer-events-none" />` : ''}
                   ${getFloorplanSvgMarkup()}
                   <div id="adminTablesLayer" class="absolute inset-0"></div>
                 </div>
@@ -2036,7 +2212,7 @@
         return `
           <div data-tb="${escHtml(tb.id)}"
                onmousedown="onAdminTableMouseDown(event, '${escHtml(tb.id)}')"
-               onclick="onAdminTableClick(event, '${escHtml(tb.id)}')"
+               onclick="onAdminTableClick(event, this.dataset.tableId)"
                style="left:${tb.x}px; top:${tb.y}px;"
                class="adm-table-marker status-${st} zone-${escHtml(tb.zone)} ${isSel ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}">
             ${escHtml(tb.id)}
@@ -2078,9 +2254,9 @@
             <span class="text-emerald-700">Realtime</span>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'available')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'available' ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-emerald-50'}">Còn trống</button>
-            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'holding')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'holding' ? 'bg-amber-400 text-stone-950 border-amber-500 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-amber-50'}">Đang giữ</button>
-            <button type="button" onclick="quickSetTableStatus('${escHtml(editTb.id)}', 'reserved')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'reserved' ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D] shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-stone-100'}">Đã đặt</button>
+            <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'available')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'available' ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-emerald-50'}">Còn trống</button>
+            <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'holding')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'holding' ? 'bg-amber-400 text-stone-950 border-amber-500 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-amber-50'}">Đang giữ</button>
+            <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'reserved')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'reserved' ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D] shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-stone-100'}">Đã đặt</button>
           </div>
         </div>
 
@@ -2138,7 +2314,7 @@
           </div>
 
           <div class="pt-2 border-t border-amber-100 flex items-center justify-between gap-2">
-            <button type="button" onclick="deleteSelectedTable('${escHtml(editTb.id)}')" class="px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${isConfirmDel ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
+            <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="deleteSelectedTable(this.dataset.tableId)" class="px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${isConfirmDel ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
               ${isConfirmDel ? 'Bấm nữa để xóa' : 'Xóa bàn'}
             </button>
             <button type="submit" class="px-4 py-2 rounded-xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-[11px] uppercase tracking-wider shadow-sm transition">
@@ -2777,21 +2953,95 @@
     async function deletePromoCode(idx) { await saveSectionToConvex('promos', readPromosFromDom().filter((_, i) => i !== idx), 'Đã xóa mã ưu đãi!'); }
 
     // =========================================================================
-    // SECTION 6: RULES & ACCOUNT SECURITY (GOLD THEME)
+    // SECTION 6: 2FA, RBAC STAFF, TURNSTILE, AUDIT LOG & SECURITY (GOLD THEME)
     // =========================================================================
     function renderSecuritySection() {
       const body = document.getElementById('adminMainBody');
       const rules = config.settings?.rules || [];
+      const isOwner = (session?.role || liveSecurityStatus.role || 'owner') === 'owner';
+      const totpOn = Boolean(liveSecurityStatus.totpEnabled);
+      const recLeft = Number(liveSecurityStatus.recoveryCodesLeft || 0);
+      const tsSecretOn = Boolean(liveSecurityStatus.turnstileSecretConfigured);
+      const tsSiteKey = config.settings?.turnstileSiteKey || '';
+
+      const qrSvg = pendingTotpEnrollment?.otpauthUri ? renderLocalQrSvg(pendingTotpEnrollment.otpauthUri) : '';
 
       body.innerHTML = `
-        <div class="max-w-3xl mx-auto space-y-5 anim-card">
+        <div class="max-w-4xl mx-auto space-y-5 anim-card">
+
+          <!-- 1. TWO-FACTOR AUTHENTICATION (2FA TOTP) -->
+          <div class="bento-card rounded-[26px] p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Bảo mật đăng nhập 2 lớp (2FA Authenticator)</h3>
+                <p class="text-[11px] text-stone-500">Chuẩn TOTP (Google Authenticator / Microsoft Authenticator / Apple Passwords) + 8 mã dự phòng dùng 1 lần</p>
+              </div>
+              <span class="px-3 py-1 rounded-full text-[11px] font-extrabold border ${totpOn ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">
+                ${totpOn ? `✓ 2FA ĐANG BẬT (${recLeft} mã dự phòng)` : '⚠ CHƯA BẬT 2FA'}
+              </span>
+            </div>
+
+            ${newlyGeneratedRecoveryCodes ? `
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold text-emerald-900">🔑 Lưu ngay 8 mã dự phòng (chỉ hiển thị 1 lần duy nhất!)</div>
+                  <button type="button" onclick="copyRecoveryCodes()" class="px-3 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-bold">Copy tất cả</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  ${newlyGeneratedRecoveryCodes.map(c => `<div class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 font-mono text-xs font-extrabold text-center text-stone-900">${escHtml(c)}</div>`).join('')}
+                </div>
+                <button type="button" onclick="newlyGeneratedRecoveryCodes=null; renderSecuritySection();" class="text-[11px] font-bold text-emerald-800 underline">Tôi đã lưu an toàn, đóng khung này</button>
+              </div>
+            ` : ''}
+
+            ${!totpOn ? (pendingTotpEnrollment ? `
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+                <div class="md:col-span-4 flex flex-col items-center gap-2">
+                  <div class="w-40 h-40 p-2 rounded-2xl bg-white border border-amber-200 shadow-xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">${qrSvg}</div>
+                  <span class="text-[10px] font-bold text-stone-500">QR tạo cục bộ 100% offline</span>
+                </div>
+                <div class="md:col-span-8 space-y-3">
+                  <div class="text-xs font-bold text-stone-800">Bước 1: Quét mã QR trên bằng ứng dụng Authenticator (hoặc nhập khóa thủ công):</div>
+                  <div class="flex items-center gap-2">
+                    <code class="flex-1 px-3 py-2 rounded-xl bg-white border border-amber-200 font-mono text-xs font-extrabold text-stone-900 select-all">${escHtml(pendingTotpEnrollment.secret)}</code>
+                    <button type="button" data-secret="${escHtml(pendingTotpEnrollment.secret)}" onclick="navigator.clipboard?.writeText(this.dataset.secret); showToast('Đã copy khóa 2FA!');" class="px-3 py-2 rounded-xl bg-[#1A150D] text-[#FDE68A] text-[11px] font-bold shrink-0">Copy</button>
+                  </div>
+                  <form onsubmit="handleConfirmTotpSetup(event)" class="space-y-2.5 pt-1">
+                    <div class="text-xs font-bold text-stone-800">Bước 2: Nhập mã 6 số hiện trên ứng dụng để kích hoạt:</div>
+                    <div class="flex flex-wrap gap-2">
+                      <input id="inpConfirmTotpCode" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="VD: 123456"
+                             class="w-40 px-3 py-2 rounded-xl bg-white border border-amber-300 font-mono text-sm font-extrabold tracking-widest text-center" />
+                      <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">Xác nhận &amp; Bật 2FA</button>
+                      <button type="button" onclick="pendingTotpEnrollment=null; renderSecuritySection();" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-stone-600 font-bold text-xs">Hủy</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            ` : `
+              <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50/50 border border-amber-200/70">
+                <div class="text-xs text-stone-600 max-w-xl">Khuyến nghị bật 2FA cho tài khoản quản trị để ngay cả khi bị lộ mật khẩu, kẻ xấu vẫn không thể đăng nhập.</div>
+                <button type="button" onclick="handleBeginTotpSetup()" class="px-5 py-2.5 rounded-full bg-gold-lux text-white font-extrabold text-xs shadow-sm">Bật xác thực 2 lớp (2FA)</button>
+              </div>
+            `) : `
+              <form onsubmit="handleDisableTotp(event)" class="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-3">
+                <div class="text-xs font-extrabold text-stone-800">Tắt 2FA (yêu cầu xác thực lại mật khẩu &amp; mã OTP hiện tại)</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input id="inpDisableTotpPwd" type="password" required placeholder="Mật khẩu hiện tại" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-semibold" />
+                  <input id="inpDisableTotpCode" type="text" required placeholder="Mã 6 số OTP hoặc mã dự phòng" class="px-3 py-2 rounded-xl bg-white border border-stone-200 font-mono text-xs font-bold" />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs">Tắt 2FA</button>
+                </div>
+              </form>
+            `}
+          </div>
+
+          <!-- 2. CHANGE PASSWORD (STEP-UP 2FA WHEN ENABLED) -->
           <div class="bento-card rounded-[26px] p-6 space-y-4">
             <div>
               <h3 class="text-base font-extrabold text-stone-900">Đổi mật khẩu tài khoản quản trị</h3>
-              <p class="text-[11px] text-stone-500">Mật khẩu được mã hóa PBKDF2-SHA256 (100.000 vòng) + salt và tự thu hồi mọi phiên cũ</p>
+              <p class="text-[11px] text-stone-500">PBKDF2-SHA256 (100.000 vòng) + tự thu hồi mọi phiên đăng nhập cũ + tự khóa sau 30 phút không thao tác</p>
             </div>
             <form onsubmit="handleChangePassword(event)" class="space-y-3">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-${totpOn ? '4' : '3'} gap-3">
                 <div>
                   <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mật khẩu hiện tại</label>
                   <input id="inpCurPwd" type="password" required class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
@@ -2804,6 +3054,12 @@
                   <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Nhập lại mật khẩu mới</label>
                   <input id="inpConfirmPwd" type="password" required minlength="8" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
                 </div>
+                ${totpOn ? `
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mã 6 số 2FA (bắt buộc)</label>
+                    <input id="inpPwdTotpCode" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="123456" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 font-mono text-xs font-extrabold" />
+                  </div>
+                ` : ''}
               </div>
               <button type="submit" class="px-5 py-2.5 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] font-extrabold text-xs transition">
                 Cập nhật mật khẩu
@@ -2811,16 +3067,104 @@
             </form>
           </div>
 
-          <div class="bento-card rounded-[26px] p-6 space-y-4">
-            <div class="flex items-center justify-between">
+          ${isOwner ? `
+            <!-- 3. OWNER-ONLY RBAC STAFF MANAGEMENT -->
+            <div class="bento-card rounded-[26px] p-6 space-y-4">
               <div>
-                <h3 class="text-base font-extrabold text-stone-900">Quy định đặt bàn chung</h3>
-                <p class="text-[11px] text-stone-500">Mỗi dòng là một điều khoản hiển thị cho khách</p>
+                <h3 class="text-base font-extrabold text-stone-900">Phân quyền Tài khoản Lễ tân (Staff RBAC)</h3>
+                <p class="text-[11px] text-stone-500">Tài khoản Lễ tân chỉ được xem lịch, duyệt/hủy đơn &amp; đổi trạng thái bàn — không được sửa bảng giá, xóa bàn hay chỉnh cấu hình hệ thống</p>
               </div>
-              <button type="button" onclick="saveBookingRules()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Quy định</button>
+              <form onsubmit="handleCreateStaff(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                <input id="inpStaffUser" type="text" required pattern="[a-zA-Z0-9._-]{3,32}" placeholder="Username (VD: letan1)" class="px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                <input id="inpStaffName" type="text" required placeholder="Tên hiển thị (VD: Lễ tân Ca Tối)" class="px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                <input id="inpStaffPwd" type="password" required minlength="8" placeholder="Mật khẩu (≥ 8 ký tự)" class="px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs">+ Tạo tài khoản Lễ tân</button>
+              </form>
+              <div class="space-y-2">
+                ${liveStaffUsers.length ? liveStaffUsers.map(u => `
+                  <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white/90 border border-amber-200/60">
+                    <div>
+                      <div class="text-xs font-extrabold text-stone-900">${escHtml(u.displayName)} <span class="font-mono text-[11px] text-stone-500">(@${escHtml(u.username)})</span></div>
+                      <div class="text-[10px] text-stone-500">Quyền: <strong>Staff</strong> • 2FA: <strong>${u.totpEnabled ? 'Đang bật' : 'Chưa bật'}</strong> • Trạng thái: <strong class="${u.disabled ? 'text-rose-600' : 'text-emerald-700'}">${u.disabled ? 'Đã khóa' : 'Hoạt động'}</strong></div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-staff-user="${escHtml(u.username)}" data-next-disabled="${u.disabled ? '0' : '1'}" onclick="handleToggleStaff(this.dataset.staffUser, this.dataset.nextDisabled==='1')" class="px-3 py-1.5 rounded-xl border text-[11px] font-bold ${u.disabled ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-800'}">${u.disabled ? 'Mở khóa' : 'Khóa tạm'}</button>
+                      <button type="button" data-staff-user="${escHtml(u.username)}" onclick="handleDeleteStaff(this.dataset.staffUser)" class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">Xóa</button>
+                    </div>
+                  </div>
+                `).join('') : '<div class="text-xs text-stone-400 italic">Chưa có tài khoản lễ tân nào.</div>'}
+              </div>
             </div>
-            <textarea id="inpRulesTextarea" rows="5" class="w-full p-3.5 rounded-2xl bg-white border border-amber-200/80 text-xs font-medium leading-relaxed focus:outline-none focus:border-[#C59217]">${escHtml(rules.join('\n'))}</textarea>
-          </div>
+
+            <!-- 4. OWNER-ONLY CLOUDFLARE TURNSTILE BOT PROTECTION -->
+            <div class="bento-card rounded-[26px] p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-extrabold text-stone-900">Chống Bot giữ chỗ (Cloudflare Turnstile)</h3>
+                  <p class="text-[11px] text-stone-500">Xác minh người thật vô hình tại bước xác nhận đặt bàn, kiểm tra chữ ký phía server Convex (fail-closed)</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-[11px] font-extrabold border ${tsSecretOn && tsSiteKey ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-100 text-stone-600 border-stone-200'}">
+                  ${tsSecretOn && tsSiteKey ? '✓ ĐANG BẢO VỆ' : tsSecretOn ? '⚠ Thiếu Site Key' : 'Chưa gắn Secret trên Convex'}
+                </span>
+              </div>
+              <form onsubmit="handleSaveTurnstileSiteKey(event)" class="flex flex-wrap gap-2.5 items-end">
+                <div class="flex-1 min-w-[220px]">
+                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Turnstile Site Key (khóa công khai)</label>
+                  <input id="inpTurnstileSiteKey" type="text" value="${escHtml(tsSiteKey)}" placeholder="VD: 0x4AAAAAAA..." class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 font-mono text-xs font-semibold" />
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#1A150D] text-[#FDE68A] font-extrabold text-xs">Lưu Site Key</button>
+              </form>
+              <div class="text-[11px] text-stone-500 leading-relaxed">
+                <strong>Hướng dẫn kích hoạt (1 phút):</strong> Tạo widget Turnstile miễn phí trên Cloudflare Dashboard (domain <code>columbo-beach-club.pages.dev</code> &amp; <code>columbo-beach-club.vkthusk313.workers.dev</code>) → dán <strong>Site Key</strong> vào ô trên, và dán <strong>Secret Key</strong> vào biến môi trường <code>TURNSTILE_SECRET</code> trên Convex Dashboard (không bao giờ lưu Secret trong mã nguồn).
+              </div>
+            </div>
+
+            <!-- 5. OWNER-ONLY SECURITY & BOOKING AUDIT LOGS -->
+            <div class="bento-card rounded-[26px] p-6 space-y-4">
+              <div>
+                <h3 class="text-base font-extrabold text-stone-900">Nhật ký Kiểm toán Bảo mật &amp; Đặt bàn (40 sự kiện gần nhất)</h3>
+                <p class="text-[11px] text-stone-500">Ghi nhận tự động mọi thao tác đăng nhập, 2FA, duyệt/hủy đơn, đổi trạng thái bàn và sự cố thanh toán</p>
+              </div>
+              <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-2xl border border-amber-200/70 bg-white">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead class="sticky top-0 bg-amber-50 border-b border-amber-100 text-[10px] uppercase text-stone-500">
+                    <tr>
+                      <th class="px-3 py-2">Thời gian</th>
+                      <th class="px-3 py-2">Người thực hiện</th>
+                      <th class="px-3 py-2">Hành động</th>
+                      <th class="px-3 py-2">Chi tiết</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-amber-100/60">
+                    ${liveAuditLogs.length ? liveAuditLogs.map(lg => {
+                      const dt = new Date(lg.createdAt).toLocaleString('vi-VN');
+                      const ref = [lg.orderCode, lg.tableCode, lg.date].filter(Boolean).join(' • ');
+                      return `
+                        <tr class="hover:bg-amber-50/40">
+                          <td class="px-3 py-2 whitespace-nowrap font-mono text-[10px] text-stone-500">${escHtml(dt)}</td>
+                          <td class="px-3 py-2 font-bold text-stone-800">${escHtml(lg.actor)}</td>
+                          <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-md bg-stone-100 font-mono text-[10px] font-bold text-stone-800">${escHtml(lg.action)}</span></td>
+                          <td class="px-3 py-2 text-stone-600">${escHtml([ref, lg.details].filter(Boolean).join(' — '))}</td>
+                        </tr>
+                      `;
+                    }).join('') : '<tr><td colspan="4" class="px-3 py-6 text-center text-stone-400">Chưa có nhật ký nào.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 6. BOOKING RULES -->
+            <div class="bento-card rounded-[26px] p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-extrabold text-stone-900">Quy định đặt bàn chung</h3>
+                  <p class="text-[11px] text-stone-500">Mỗi dòng là một điều khoản hiển thị cho khách</p>
+                </div>
+                <button type="button" onclick="saveBookingRules()" class="px-4 py-2 rounded-full bg-gold-lux text-white font-extrabold text-xs">Lưu Quy định</button>
+              </div>
+              <textarea id="inpRulesTextarea" rows="5" class="w-full p-3.5 rounded-2xl bg-white border border-amber-200/80 text-xs font-medium leading-relaxed focus:outline-none focus:border-[#C59217]">${escHtml(rules.join('\n'))}</textarea>
+            </div>
+          ` : ''}
 
           <div class="live-monitor-card rounded-[24px] p-5 text-white flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -2833,14 +3177,108 @@
       `;
     }
 
+    async function handleBeginTotpSetup() {
+      try {
+        const res = await convexClient.mutation(convexApi.admin.beginTotpSetup, { token: session.token });
+        pendingTotpEnrollment = res;
+        renderSecuritySection();
+      } catch (err) {
+        showToast('Không thể khởi tạo 2FA: ' + (err?.data || err?.message || ''), true);
+      }
+    }
+
+    async function handleConfirmTotpSetup(e) {
+      e.preventDefault();
+      const code = document.getElementById('inpConfirmTotpCode')?.value.trim() || '';
+      try {
+        const res = await convexClient.mutation(convexApi.admin.confirmTotpSetup, { token: session.token, code });
+        pendingTotpEnrollment = null;
+        newlyGeneratedRecoveryCodes = res.recoveryCodes || [];
+        liveSecurityStatus.totpEnabled = true;
+        liveSecurityStatus.recoveryCodesLeft = newlyGeneratedRecoveryCodes.length;
+        showToast('Đã bật bảo mật 2 lớp (2FA) thành công! Hãy lưu lại 8 mã dự phòng.');
+        renderSecuritySection();
+      } catch (err) {
+        showToast('Mã 6 số chưa chính xác. Vui lòng kiểm tra giờ điện thoại & nhập mã mới nhất.', true);
+      }
+    }
+
+    function copyRecoveryCodes() {
+      if (!newlyGeneratedRecoveryCodes) return;
+      navigator.clipboard?.writeText(newlyGeneratedRecoveryCodes.join('\n'));
+      showToast('Đã copy 8 mã dự phòng vào bộ nhớ tạm!');
+    }
+
+    async function handleDisableTotp(e) {
+      e.preventDefault();
+      const currentPassword = document.getElementById('inpDisableTotpPwd')?.value || '';
+      const code = document.getElementById('inpDisableTotpCode')?.value.trim() || '';
+      try {
+        await convexClient.mutation(convexApi.admin.disableTotp, { token: session.token, currentPassword, code });
+        liveSecurityStatus.totpEnabled = false;
+        liveSecurityStatus.recoveryCodesLeft = 0;
+        showToast('Đã tắt xác thực 2 lớp (2FA).');
+        renderSecuritySection();
+      } catch (err) {
+        const msg = String(err?.data || err?.message || '');
+        if (msg.includes('WRONG_CURRENT_PASSWORD')) showToast('Mật khẩu hiện tại không đúng!', true);
+        else showToast('Mã 2FA không hợp lệ!', true);
+      }
+    }
+
+    async function handleCreateStaff(e) {
+      e.preventDefault();
+      const username = document.getElementById('inpStaffUser')?.value.trim() || '';
+      const displayName = document.getElementById('inpStaffName')?.value.trim() || '';
+      const password = document.getElementById('inpStaffPwd')?.value || '';
+      try {
+        await convexClient.mutation(convexApi.admin.createStaffUser, { token: session.token, username, displayName, password });
+        showToast(`Đã tạo tài khoản lễ tân @${username}!`);
+        document.getElementById('inpStaffUser').value = '';
+        document.getElementById('inpStaffName').value = '';
+        document.getElementById('inpStaffPwd').value = '';
+      } catch (err) {
+        const msg = String(err?.data || err?.message || '');
+        if (msg.includes('USERNAME_EXISTS')) showToast('Tên tài khoản đã tồn tại!', true);
+        else if (msg.includes('INVALID_USERNAME')) showToast('Username chỉ gồm chữ thường, số, dấu . _ - (3-32 ký tự)!', true);
+        else showToast('Không thể tạo tài khoản lễ tân: ' + msg, true);
+      }
+    }
+
+    async function handleToggleStaff(username, disabled) {
+      try {
+        await convexClient.mutation(convexApi.admin.toggleStaffDisabled, { token: session.token, username, disabled });
+        showToast(disabled ? `Đã khóa tài khoản @${username}` : `Đã mở khóa tài khoản @${username}`);
+      } catch (err) {
+        showToast('Không thể cập nhật trạng thái lễ tân.', true);
+      }
+    }
+
+    async function handleDeleteStaff(username) {
+      if (!confirm(`Xóa vĩnh viễn tài khoản lễ tân @${username}?`)) return;
+      try {
+        await convexClient.mutation(convexApi.admin.deleteStaffUser, { token: session.token, username });
+        showToast(`Đã xóa tài khoản @${username}`);
+      } catch (err) {
+        showToast('Không thể xóa tài khoản lễ tân.', true);
+      }
+    }
+
+    async function handleSaveTurnstileSiteKey(e) {
+      e.preventDefault();
+      const key = document.getElementById('inpTurnstileSiteKey')?.value.trim() || '';
+      await saveSectionToConvex('settings', { ...config.settings, turnstileSiteKey: key }, key ? 'Đã lưu Cloudflare Turnstile Site Key!' : 'Đã gỡ Turnstile Site Key!');
+    }
+
     async function handleChangePassword(e) {
       e.preventDefault();
       const cur = document.getElementById('inpCurPwd').value;
       const next = document.getElementById('inpNewPwd').value;
       const conf = document.getElementById('inpConfirmPwd').value;
+      const totpCode = document.getElementById('inpPwdTotpCode')?.value.trim() || undefined;
       if (next !== conf) { showToast('Mật khẩu nhập lại chưa khớp!', true); return; }
       try {
-        const res = await convexClient.mutation(convexApi.admin.changePassword, { token: session.token, currentPassword: cur, newPassword: next });
+        const res = await convexClient.mutation(convexApi.admin.changePassword, { token: session.token, currentPassword: cur, newPassword: next, totpCode });
         if (res?.token) {
           session = { ...session, token: res.token, expiresAt: res.expiresAt || session.expiresAt };
           sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -2849,10 +3287,12 @@
         document.getElementById('inpCurPwd').value = '';
         document.getElementById('inpNewPwd').value = '';
         document.getElementById('inpConfirmPwd').value = '';
+        if (document.getElementById('inpPwdTotpCode')) document.getElementById('inpPwdTotpCode').value = '';
         showToast('Đã đổi mật khẩu & đăng xuất tất cả phiên cũ thành công!');
       } catch (err) {
         const msg = String(err?.data || err?.message || '');
         if (msg.includes('WRONG_CURRENT_PASSWORD')) showToast('Mật khẩu hiện tại không đúng!', true);
+        else if (msg.includes('INVALID_MFA_CODE')) showToast('Mã 6 số 2FA không đúng!', true);
         else if (msg.includes('PASSWORD_TOO_SHORT')) showToast('Mật khẩu mới cần ít nhất 8 ký tự!', true);
         else showToast('Đổi mật khẩu thất bại.', true);
       }

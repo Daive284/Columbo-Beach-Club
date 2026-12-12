@@ -58,6 +58,7 @@ export default defineSchema({
     .index("by_orderCode", ["orderCode"])
     .index("by_date", ["date"])
     .index("by_idempotencyKey", ["idempotencyKey"])
+    .index("by_gatewayTxnRef", ["gatewayTxnRef"])
     .index("by_status_phone", ["status", "guestPhone"])
     .index("by_status_email", ["status", "guestEmail"]),
 
@@ -87,6 +88,12 @@ export default defineSchema({
     salt: v.string(),
     passwordHash: v.string(),
     createdAt: v.number(),
+    totpEnabled: v.optional(v.boolean()),
+    totpSecret: v.optional(v.string()),
+    totpPendingSecret: v.optional(v.string()),
+    lastUsedTotpStep: v.optional(v.number()),
+    recoveryCodeHashes: v.optional(v.array(v.string())),
+    disabled: v.optional(v.boolean()),
   }).index("by_username", ["username"]),
 
   adminSessions: defineTable({
@@ -95,9 +102,20 @@ export default defineSchema({
     role: v.union(v.literal("owner"), v.literal("staff")),
     expiresAt: v.number(),
     createdAt: v.number(),
+    lastActiveAt: v.optional(v.number()),
   })
     .index("by_token", ["token"])
     .index("by_username", ["username"])
+    .index("by_expiresAt", ["expiresAt"]),
+
+  adminMfaChallenges: defineTable({
+    challengeTokenHash: v.string(),
+    username: v.string(),
+    attempts: v.number(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_challengeHash", ["challengeTokenHash"])
     .index("by_expiresAt", ["expiresAt"]),
 
   adminLoginAttempts: defineTable({

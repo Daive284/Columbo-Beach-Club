@@ -1,6 +1,7 @@
 import {
   query,
   mutation,
+  action,
   internalMutation,
   MutationCtx,
 } from "./_generated/server";
@@ -228,7 +229,7 @@ export const seedTables = internalMutation({
 // ATOMIC BOOKING, IDEMPOTENCY, ANTI-SPAM & GUEST CANCEL MUTATIONS
 // ============================================================================
 
-export const holdTablesAndCreateOrder = mutation({
+export const holdTablesAndCreateOrderInternal = internalMutation({
   args: {
     date: v.string(),
     tableCodes: v.array(v.string()),
@@ -520,6 +521,99 @@ export const holdTablesAndCreateOrder = mutation({
 });
 
 /**
+ * Public booking entrypoint gated by Cloudflare Turnstile server-side Siteverify.
+ * When TURNSTILE_SECRET is configured in Convex Environment Variables, every booking
+ * request must pass canonical Turnstile verification (fail-closed) before holding tables.
+ */
+export const createVerifiedOrder = action({
+  args: {
+    date: v.string(),
+    tableCodes: v.array(v.string()),
+    addons: v.array(
+      v.object({
+        id: v.string(),
+        qty: v.number(),
+      })
+    ),
+    depositPercent: v.union(v.literal(30), v.literal(50), v.literal(100)),
+    promoCode: v.optional(v.string()),
+    guestName: v.string(),
+    guestPhone: v.string(),
+    guestEmail: v.string(),
+    privacyConsentAt: v.optional(v.number()),
+    idempotencyKey: v.optional(v.string()),
+    turnstileToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{
+    orderCode: string;
+    payableAmount: number;
+    netAmount: number;
+    holdUntil: number;
+    status: string;
+    orderSecret?: string;
+    idempotentReplay?: boolean;
+  }> => {
+    const turnstileSecret = (process.env.TURNSTILE_SECRET || "").trim();
+    if (turnstileSecret) {
+      const token = (args.turnstileToken || "").trim();
+      if (!token || token.length > 2048) {
+        throw new ConvexError("TURNSTILE_VERIFICATION_FAILED");
+      }
+
+      const expectedHostnames = new Set(
+        (process.env.TURNSTILE_HOSTNAMES || "")
+          .split(",")
+          .map((h) => h.trim().toLowerCase())
+          .filter(Boolean)
+      );
+
+      let result: {
+        success?: boolean;
+        action?: string;
+        hostname?: string;
+      };
+      try {
+        const res = await fetch(
+          "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            signal: AbortSignal.timeout(10000),
+            body: new URLSearchParams({
+              secret: turnstileSecret,
+              response: token,
+            }),
+          }
+        );
+        if (!res.ok) throw new Error(`siteverify HTTP ${res.status}`);
+        result = await res.json();
+      } catch {
+        // Fail-closed on network/upstream error
+        throw new ConvexError("TURNSTILE_VERIFICATION_FAILED");
+      }
+
+      const hostnameOk =
+        expectedHostnames.size === 0 ||
+        (typeof result.hostname === "string" &&
+          expectedHostnames.has(result.hostname.toLowerCase()));
+      if (
+        result.success !== true ||
+        result.action !== "booking_checkout" ||
+        !hostnameOk
+      ) {
+        throw new ConvexError("TURNSTILE_VERIFICATION_FAILED");
+      }
+    }
+
+    const { turnstileToken: _ignored, ...bookingArgs } = args;
+    return await ctx.runMutation(
+      internal.bookings.holdTablesAndCreateOrderInternal,
+      bookingArgs
+    );
+  },
+});
+
+/**
  * Cho phép khách tự hủy giữ chỗ PENDING của chính mình ngay lập tức (nhả bàn real-time).
  */
 export const cancelPendingOrder = mutation({
@@ -597,6 +691,25 @@ export const markOrderPaid = internalMutation({
     if (order.status === "PAID") return { ok: true, skipped: true };
 
     const txnRef = gatewayTxnRef ?? `IPN-${now}`;
+
+    // 0. Prevent replaying the same bank/gateway transaction ref onto a different order
+    if (gatewayTxnRef && gatewayTxnRef.trim()) {
+      const cleanTxn = gatewayTxnRef.trim();
+      const dupTxnOrder = await ctx.db
+        .query("orders")
+        .withIndex("by_gatewayTxnRef", (q) => q.eq("gatewayTxnRef", cleanTxn))
+        .first();
+      if (dupTxnOrder && dupTxnOrder.orderCode !== orderCode) {
+        await writeBookingAudit(ctx, {
+          action: "IPN_DUPLICATE_TXN_REF",
+          orderCode,
+          date: order.date,
+          actor: "webhook:payment-ipn",
+          details: `txn=${cleanTxn} already used by ${dupTxnOrder.orderCode}`,
+        });
+        return { ok: false, reason: "DUPLICATE_TXN_REF" };
+      }
+    }
 
     // 1. Verify paidAmount if gateway provided it
     if (

@@ -7,7 +7,10 @@ import {
 } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours absolute TTL
+const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout
+const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes for 2FA step
+const MAX_MFA_ATTEMPTS = 5;
 const HOLD_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_FAILED_LOGINS = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
@@ -15,6 +18,18 @@ const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const PBKDF2_ITERATIONS = 100000;
 const DEFAULT_ADMIN_USERNAME = "admin";
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // excludes confusing 0/O/1/I
+
+const ALLOWED_CONFIG_KEYS = new Set([
+  "tables",
+  "zones",
+  "promos",
+  "promoPins",
+  "tickets",
+  "fbAddons",
+  "settings",
+]);
 
 function getVietnamTodayIso(nowMs: number): string {
   return new Date(nowMs + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
@@ -54,16 +69,6 @@ async function writeAdminAudit(
   });
 }
 
-const ALLOWED_CONFIG_KEYS = new Set([
-  "tables",
-  "zones",
-  "promos",
-  "promoPins",
-  "tickets",
-  "fbAddons",
-  "settings",
-]);
-
 function randomHex(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
@@ -72,15 +77,146 @@ function randomHex(byteLength: number): string {
     .join("");
 }
 
-async function hashPasswordLegacyV1(
-  salt: string,
-  password: string
-): Promise<string> {
-  const data = new TextEncoder().encode(`${salt}:${password}:columbo-admin-v1`);
+async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function hashSessionToken(rawToken: string): Promise<string> {
+  const hex = await sha256Hex(`${rawToken}:columbo-session-v2`);
+  return `sha256:${hex}`;
+}
+
+async function hashRecoveryCode(salt: string, code: string): Promise<string> {
+  const normalized = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return await sha256Hex(`${salt}:${normalized}:columbo-recovery-v1`);
+}
+
+function generateRecoveryCodes(count = 8): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    let raw = "";
+    for (let j = 0; j < 8; j++) {
+      raw += RECOVERY_ALPHABET[bytes[j] % RECOVERY_ALPHABET.length];
+    }
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}`);
+  }
+  return codes;
+}
+
+// ============================================================================
+// RFC 6238 TOTP (PURE WEB CRYPTO HMAC-SHA1)
+// ============================================================================
+
+function base32Encode(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+function base32Decode(str: string): Uint8Array {
+  const clean = str.toUpperCase().replace(/[^A-Z2-7]/g, "");
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (let i = 0; i < clean.length; i++) {
+    const idx = BASE32_ALPHABET.indexOf(clean[i]);
+    if (idx < 0) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+function generateBase32Secret(): string {
+  const bytes = new Uint8Array(20); // 160-bit RFC 4226/6238 secret
+  crypto.getRandomValues(bytes);
+  return base32Encode(bytes);
+}
+
+async function computeTotpAtStep(
+  secretBase32: string,
+  step: number
+): Promise<string> {
+  const keyBytes = base32Decode(secretBase32);
+  const counterBuf = new ArrayBuffer(8);
+  const view = new DataView(counterBuf);
+  const high = Math.floor(step / 0x100000000);
+  const low = step >>> 0;
+  view.setUint32(0, high, false);
+  view.setUint32(4, low, false);
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    keyBytes.buffer as ArrayBuffer,
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"]
+  );
+  const sig = new Uint8Array(
+    await crypto.subtle.sign("HMAC", cryptoKey, counterBuf)
+  );
+  const offset = sig[sig.length - 1] & 0x0f;
+  const binary =
+    ((sig[offset] & 0x7f) << 24) |
+    ((sig[offset + 1] & 0xff) << 16) |
+    ((sig[offset + 2] & 0xff) << 8) |
+    (sig[offset + 3] & 0xff);
+  return String(binary % 1000000).padStart(6, "0");
+}
+
+async function verifyTotpCode(
+  secretBase32: string,
+  rawCode: string,
+  lastUsedStep: number | undefined,
+  nowMs: number
+): Promise<{ valid: boolean; step: number }> {
+  const code = rawCode.trim().replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(code)) return { valid: false, step: -1 };
+
+  const currentStep = Math.floor(nowMs / 30000);
+  const minAllowedStep = (lastUsedStep ?? -1) + 1;
+  // Allow ±1 step (±30s clock skew), strictly enforcing single-use step progression
+  for (const step of [currentStep - 1, currentStep, currentStep + 1]) {
+    if (step < minAllowedStep) continue;
+    const expected = await computeTotpAtStep(secretBase32, step);
+    if (constantTimeEqual(code, expected)) {
+      return { valid: true, step };
+    }
+  }
+  return { valid: false, step: -1 };
+}
+
+// ============================================================================
+// PASSWORD HASHING & AUTH HELPERS
+// ============================================================================
+
+async function hashPasswordLegacyV1(
+  salt: string,
+  password: string
+): Promise<string> {
+  return await sha256Hex(`${salt}:${password}:columbo-admin-v1`);
 }
 
 async function hashPasswordPbkdf2(
@@ -162,7 +298,8 @@ async function ensureDefaultAdminExists(ctx: MutationCtx) {
 async function recordFailedLoginAttempt(
   ctx: MutationCtx,
   normalizedUser: string,
-  now: number
+  now: number,
+  forceLockout = false
 ) {
   const existing = await ctx.db
     .query("adminLoginAttempts")
@@ -172,14 +309,19 @@ async function recordFailedLoginAttempt(
   if (!existing) {
     await ctx.db.insert("adminLoginAttempts", {
       username: normalizedUser,
-      failedCount: 1,
+      failedCount: forceLockout ? MAX_FAILED_LOGINS : 1,
       windowStart: now,
+      lockedUntil: forceLockout ? now + LOCKOUT_DURATION_MS : undefined,
     });
     return;
   }
 
   const windowExpired = now - existing.windowStart > LOGIN_WINDOW_MS;
-  const nextCount = windowExpired ? 1 : existing.failedCount + 1;
+  const nextCount = forceLockout
+    ? MAX_FAILED_LOGINS
+    : windowExpired
+      ? 1
+      : existing.failedCount + 1;
   const nextWindowStart = windowExpired ? now : existing.windowStart;
   const lockedUntil =
     nextCount >= MAX_FAILED_LOGINS ? now + LOCKOUT_DURATION_MS : undefined;
@@ -199,18 +341,68 @@ async function clearLoginAttempts(ctx: MutationCtx, normalizedUser: string) {
   if (existing) await ctx.db.delete(existing._id);
 }
 
+async function findSessionByRawToken(
+  ctx: QueryCtx | MutationCtx,
+  rawToken: string
+) {
+  const trimmed = (rawToken || "").trim();
+  if (!trimmed) return null;
+  const hashed = await hashSessionToken(trimmed);
+  return await ctx.db
+    .query("adminSessions")
+    .withIndex("by_token", (q) => q.eq("token", hashed))
+    .unique();
+}
+
+async function createHashedAdminSession(
+  ctx: MutationCtx,
+  user: { username: string; role: "owner" | "staff" },
+  now: number
+) {
+  const rawToken = randomHex(32);
+  const hashedToken = await hashSessionToken(rawToken);
+  const expiresAt = now + SESSION_TTL_MS;
+  await ctx.db.insert("adminSessions", {
+    token: hashedToken,
+    username: user.username,
+    role: user.role,
+    expiresAt,
+    createdAt: now,
+    lastActiveAt: now,
+  });
+  return { rawToken, expiresAt };
+}
+
 async function requireAdminSession(
   ctx: QueryCtx | MutationCtx,
   token: string
 ) {
-  const trimmed = (token || "").trim();
-  if (!trimmed) throw new ConvexError("UNAUTHORIZED");
-  const session = await ctx.db
-    .query("adminSessions")
-    .withIndex("by_token", (q) => q.eq("token", trimmed))
-    .unique();
-  if (!session || session.expiresAt <= Date.now()) {
+  const now = Date.now();
+  const session = await findSessionByRawToken(ctx, token);
+  if (!session || session.expiresAt <= now) {
     throw new ConvexError("SESSION_EXPIRED");
+  }
+  const lastActive = session.lastActiveAt ?? session.createdAt;
+  if (now - lastActive > SESSION_IDLE_TIMEOUT_MS) {
+    throw new ConvexError("SESSION_IDLE_EXPIRED");
+  }
+  const user = await ctx.db
+    .query("adminUsers")
+    .withIndex("by_username", (q) => q.eq("username", session.username))
+    .unique();
+  if (!user || user.disabled) {
+    throw new ConvexError("ACCOUNT_DISABLED");
+  }
+  return session;
+}
+
+async function requireOwnerSession(
+  ctx: QueryCtx | MutationCtx,
+  token: string
+) {
+  const session = await requireAdminSession(ctx, token);
+  if (session.role !== "owner") {
+    throw new ConvexError("FORBIDDEN_OWNER_ONLY");
   }
   return session;
 }
@@ -247,7 +439,6 @@ async function syncConvexTablesFromConfig(
     throw new ConvexError("EMPTY_TABLES_CONFIG");
   }
 
-  // Protect tables that currently have active future bookings from accidental deletion
   const removedCodes = existingRows
     .map((r) => r.tableCode)
     .filter((code) => !incomingCodes.has(code));
@@ -337,13 +528,14 @@ export const getPublicSiteConfig = query({
     return {
       hasConfig: rows.length > 0,
       updatedAt: latestUpdatedAt,
+      turnstileRequired: Boolean((process.env.TURNSTILE_SECRET || "").trim()),
       sections,
     };
   },
 });
 
 // ============================================================================
-// ADMIN AUTHENTICATION
+// ADMIN AUTHENTICATION (PBKDF2 + TWO-STAGE 2FA TOTP + HASHED SESSIONS)
 // ============================================================================
 
 export const login = mutation({
@@ -373,7 +565,7 @@ export const login = mutation({
       .withIndex("by_username", (q) => q.eq("username", normalizedUser))
       .unique();
 
-    if (!user) {
+    if (!user || user.disabled) {
       await recordFailedLoginAttempt(ctx, normalizedUser, now);
       throw new ConvexError("INVALID_CREDENTIALS");
     }
@@ -388,8 +580,6 @@ export const login = mutation({
       throw new ConvexError("INVALID_CREDENTIALS");
     }
 
-    await clearLoginAttempts(ctx, normalizedUser);
-
     // Transparently upgrade legacy SHA-256 hashes to PBKDF2-SHA256 (100k rounds)
     if (verification.needsUpgrade) {
       const freshSalt = randomHex(16);
@@ -400,23 +590,173 @@ export const login = mutation({
       });
     }
 
-    const token = randomHex(32);
-    const expiresAt = now + SESSION_TTL_MS;
+    // Stage 1 -> Stage 2 MFA Gate: NEVER issue an adminSession before 2FA passes!
+    if (user.totpEnabled && user.totpSecret) {
+      const rawChallenge = randomHex(32);
+      const challengeTokenHash = await sha256Hex(
+        `${rawChallenge}:columbo-mfa-v1`
+      );
+      const challengeExpiresAt = now + MFA_CHALLENGE_TTL_MS;
+      await ctx.db.insert("adminMfaChallenges", {
+        challengeTokenHash,
+        username: user.username,
+        attempts: 0,
+        expiresAt: challengeExpiresAt,
+        createdAt: now,
+      });
+      return {
+        mfaRequired: true as const,
+        challengeToken: rawChallenge,
+        username: user.username,
+        displayName: user.displayName,
+        expiresAt: challengeExpiresAt,
+      };
+    }
 
-    await ctx.db.insert("adminSessions", {
-      token,
-      username: user.username,
-      role: user.role,
-      expiresAt,
-      createdAt: now,
+    await clearLoginAttempts(ctx, normalizedUser);
+    const { rawToken, expiresAt } = await createHashedAdminSession(
+      ctx,
+      user,
+      now
+    );
+
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_LOGIN",
+      actor: `admin:${user.username}`,
+      details: `role=${user.role}; 2fa=off`,
     });
 
     return {
-      token,
+      mfaRequired: false as const,
+      token: rawToken,
       username: user.username,
       displayName: user.displayName,
       role: user.role,
       expiresAt,
+      totpEnabled: false,
+    };
+  },
+});
+
+export const verifyMfaLogin = mutation({
+  args: {
+    challengeToken: v.string(),
+    code: v.string(),
+  },
+  handler: async (ctx, { challengeToken, code }) => {
+    const now = Date.now();
+    const trimmedChallenge = challengeToken.trim();
+    if (!trimmedChallenge) throw new ConvexError("MFA_CHALLENGE_INVALID");
+
+    const challengeHash = await sha256Hex(
+      `${trimmedChallenge}:columbo-mfa-v1`
+    );
+    const challenge = await ctx.db
+      .query("adminMfaChallenges")
+      .withIndex("by_challengeHash", (q) =>
+        q.eq("challengeTokenHash", challengeHash)
+      )
+      .unique();
+
+    if (!challenge || challenge.expiresAt <= now) {
+      if (challenge) await ctx.db.delete(challenge._id);
+      throw new ConvexError("MFA_CHALLENGE_EXPIRED");
+    }
+
+    const user = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", challenge.username))
+      .unique();
+    if (!user || user.disabled || !user.totpEnabled || !user.totpSecret) {
+      await ctx.db.delete(challenge._id);
+      throw new ConvexError("MFA_CHALLENGE_INVALID");
+    }
+
+    const attemptLock = await ctx.db
+      .query("adminLoginAttempts")
+      .withIndex("by_username", (q) => q.eq("username", user.username))
+      .unique();
+    if (attemptLock && attemptLock.lockedUntil && attemptLock.lockedUntil > now) {
+      await ctx.db.delete(challenge._id);
+      throw new ConvexError("TOO_MANY_ATTEMPTS");
+    }
+
+    const cleanCode = code.trim();
+    let verified = false;
+    let usedRecoveryCode = false;
+
+    // 1. Try 6-digit TOTP with anti-replay step tracking
+    if (/^\d{6}$/.test(cleanCode.replace(/\s+/g, ""))) {
+      const res = await verifyTotpCode(
+        user.totpSecret,
+        cleanCode,
+        user.lastUsedTotpStep,
+        now
+      );
+      if (res.valid) {
+        verified = true;
+        await ctx.db.patch(user._id, { lastUsedTotpStep: res.step });
+      }
+    } else if (
+      Array.isArray(user.recoveryCodeHashes) &&
+      user.recoveryCodeHashes.length > 0
+    ) {
+      // 2. Try single-use 8-char recovery code
+      const candidateHash = await hashRecoveryCode(user.salt, cleanCode);
+      const matchIdx = user.recoveryCodeHashes.findIndex((h) =>
+        constantTimeEqual(h, candidateHash)
+      );
+      if (matchIdx >= 0) {
+        verified = true;
+        usedRecoveryCode = true;
+        const remaining = user.recoveryCodeHashes.filter(
+          (_, idx) => idx !== matchIdx
+        );
+        await ctx.db.patch(user._id, { recoveryCodeHashes: remaining });
+      }
+    }
+
+    if (!verified) {
+      const nextAttempts = challenge.attempts + 1;
+      if (nextAttempts >= MAX_MFA_ATTEMPTS) {
+        await ctx.db.delete(challenge._id);
+        await recordFailedLoginAttempt(ctx, user.username, now, true);
+        await writeAdminAudit(ctx, {
+          action: "ADMIN_2FA_LOCKOUT",
+          actor: `admin:${user.username}`,
+          details: "Exceeded 5 invalid 2FA attempts",
+        });
+        throw new ConvexError("TOO_MANY_ATTEMPTS");
+      }
+      await ctx.db.patch(challenge._id, { attempts: nextAttempts });
+      throw new ConvexError("INVALID_MFA_CODE");
+    }
+
+    // Consume challenge immediately (single-use)
+    await ctx.db.delete(challenge._id);
+    await clearLoginAttempts(ctx, user.username);
+
+    const { rawToken, expiresAt } = await createHashedAdminSession(
+      ctx,
+      user,
+      now
+    );
+
+    await writeAdminAudit(ctx, {
+      action: usedRecoveryCode ? "ADMIN_LOGIN_RECOVERY_CODE" : "ADMIN_LOGIN_2FA",
+      actor: `admin:${user.username}`,
+      details: `role=${user.role}`,
+    });
+
+    return {
+      mfaRequired: false as const,
+      token: rawToken,
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+      expiresAt,
+      totpEnabled: true,
+      usedRecoveryCode,
     };
   },
 });
@@ -424,39 +764,184 @@ export const login = mutation({
 export const verifySession = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const trimmed = (token || "").trim();
-    if (!trimmed) return { valid: false };
-    const session = await ctx.db
-      .query("adminSessions")
-      .withIndex("by_token", (q) => q.eq("token", trimmed))
-      .unique();
-    if (!session || session.expiresAt <= Date.now()) {
+    const now = Date.now();
+    const session = await findSessionByRawToken(ctx, token);
+    if (!session || session.expiresAt <= now) {
       return { valid: false };
+    }
+    const lastActive = session.lastActiveAt ?? session.createdAt;
+    if (now - lastActive > SESSION_IDLE_TIMEOUT_MS) {
+      return { valid: false, reason: "IDLE_TIMEOUT" };
     }
     const user = await ctx.db
       .query("adminUsers")
       .withIndex("by_username", (q) => q.eq("username", session.username))
       .unique();
+    if (!user || user.disabled) {
+      return { valid: false };
+    }
     return {
       valid: true,
       username: session.username,
-      displayName: user?.displayName || session.username,
+      displayName: user.displayName || session.username,
       role: session.role,
       expiresAt: session.expiresAt,
+      totpEnabled: Boolean(user.totpEnabled),
+      recoveryCodesLeft: Array.isArray(user.recoveryCodeHashes)
+        ? user.recoveryCodeHashes.length
+        : 0,
     };
+  },
+});
+
+export const touchSession = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const session = await requireAdminSession(ctx, token);
+    await ctx.db.patch(session._id, { lastActiveAt: Date.now() });
+    return { ok: true };
   },
 });
 
 export const logout = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const trimmed = (token || "").trim();
-    if (!trimmed) return { ok: true };
-    const session = await ctx.db
-      .query("adminSessions")
-      .withIndex("by_token", (q) => q.eq("token", trimmed))
+    const session = await findSessionByRawToken(ctx, token);
+    if (session) {
+      await ctx.db.delete(session._id);
+      await writeAdminAudit(ctx, {
+        action: "ADMIN_LOGOUT",
+        actor: `admin:${session.username}`,
+      });
+    }
+    return { ok: true };
+  },
+});
+
+export const beginTotpSetup = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const session = await requireAdminSession(ctx, token);
+    const user = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", session.username))
       .unique();
-    if (session) await ctx.db.delete(session._id);
+    if (!user) throw new ConvexError("UNAUTHORIZED");
+    if (user.totpEnabled) throw new ConvexError("TOTP_ALREADY_ENABLED");
+
+    const secret = generateBase32Secret();
+    await ctx.db.patch(user._id, { totpPendingSecret: secret });
+
+    const issuer = "Columbo Beach Club";
+    const label = encodeURIComponent(`${issuer}:${user.username}`);
+    const otpauthUri = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+
+    return { secret, otpauthUri };
+  },
+});
+
+export const confirmTotpSetup = mutation({
+  args: {
+    token: v.string(),
+    code: v.string(),
+  },
+  handler: async (ctx, { token, code }) => {
+    const now = Date.now();
+    const session = await requireAdminSession(ctx, token);
+    const user = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", session.username))
+      .unique();
+    if (!user || !user.totpPendingSecret) {
+      throw new ConvexError("TOTP_SETUP_NOT_STARTED");
+    }
+
+    const check = await verifyTotpCode(user.totpPendingSecret, code, -1, now);
+    if (!check.valid) {
+      throw new ConvexError("INVALID_MFA_CODE");
+    }
+
+    const recoveryCodes = generateRecoveryCodes(8);
+    const recoveryCodeHashes = await Promise.all(
+      recoveryCodes.map((c) => hashRecoveryCode(user.salt, c))
+    );
+
+    await ctx.db.patch(user._id, {
+      totpEnabled: true,
+      totpSecret: user.totpPendingSecret,
+      totpPendingSecret: undefined,
+      lastUsedTotpStep: check.step,
+      recoveryCodeHashes,
+    });
+
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_2FA_ENABLED",
+      actor: `admin:${user.username}`,
+      details: "Enabled TOTP 2FA with 8 recovery codes",
+    });
+
+    return { ok: true, recoveryCodes };
+  },
+});
+
+export const disableTotp = mutation({
+  args: {
+    token: v.string(),
+    currentPassword: v.string(),
+    code: v.string(),
+  },
+  handler: async (ctx, { token, currentPassword, code }) => {
+    const now = Date.now();
+    const session = await requireAdminSession(ctx, token);
+    const user = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", session.username))
+      .unique();
+    if (!user || !user.totpEnabled || !user.totpSecret) {
+      throw new ConvexError("TOTP_NOT_ENABLED");
+    }
+
+    // Step-up verification: require BOTH password and current 2FA code
+    const pwdCheck = await verifyPassword(
+      user.salt,
+      currentPassword,
+      user.passwordHash
+    );
+    if (!pwdCheck.valid) throw new ConvexError("WRONG_CURRENT_PASSWORD");
+
+    const cleanCode = code.trim();
+    let mfaOk = false;
+    const totpCheck = await verifyTotpCode(
+      user.totpSecret,
+      cleanCode,
+      user.lastUsedTotpStep,
+      now
+    );
+    if (totpCheck.valid) {
+      mfaOk = true;
+    } else if (Array.isArray(user.recoveryCodeHashes)) {
+      const candidateHash = await hashRecoveryCode(user.salt, cleanCode);
+      if (
+        user.recoveryCodeHashes.some((h) => constantTimeEqual(h, candidateHash))
+      ) {
+        mfaOk = true;
+      }
+    }
+    if (!mfaOk) throw new ConvexError("INVALID_MFA_CODE");
+
+    await ctx.db.patch(user._id, {
+      totpEnabled: false,
+      totpSecret: undefined,
+      totpPendingSecret: undefined,
+      recoveryCodeHashes: undefined,
+      lastUsedTotpStep: undefined,
+    });
+
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_2FA_DISABLED",
+      actor: `admin:${user.username}`,
+    });
+
     return { ok: true };
   },
 });
@@ -466,8 +951,10 @@ export const changePassword = mutation({
     token: v.string(),
     currentPassword: v.string(),
     newPassword: v.string(),
+    totpCode: v.optional(v.string()),
   },
-  handler: async (ctx, { token, currentPassword, newPassword }) => {
+  handler: async (ctx, { token, currentPassword, newPassword, totpCode }) => {
+    const now = Date.now();
     const session = await requireAdminSession(ctx, token);
     if (newPassword.trim().length < 8) {
       throw new ConvexError("PASSWORD_TOO_SHORT");
@@ -488,14 +975,44 @@ export const changePassword = mutation({
       throw new ConvexError("WRONG_CURRENT_PASSWORD");
     }
 
+    // Step-up 2FA required when changing password if 2FA is active
+    let nextTotpStep = user.lastUsedTotpStep;
+    if (user.totpEnabled && user.totpSecret) {
+      const mfaCheck = await verifyTotpCode(
+        user.totpSecret,
+        totpCode || "",
+        user.lastUsedTotpStep,
+        now
+      );
+      if (!mfaCheck.valid) {
+        throw new ConvexError("INVALID_MFA_CODE");
+      }
+      nextTotpStep = mfaCheck.step;
+    }
+
     const newSalt = randomHex(16);
     const newHash = await hashPasswordPbkdf2(newSalt, newPassword);
+    // Re-hash recovery codes if salt changes? Keep recovery hashes valid by only rotating password salt or regenerating?
+    // Wait: recoveryCodeHashes used user.salt! If 2FA is active and we rotate user.salt, re-issue fresh recovery codes OR keep recovery salt separate!
+    // Best practice: preserve existing recoveryCodeHashes by keeping user.salt unchanged when 2FA has recovery codes, OR use a separate salt prefix inside passwordHash.
+    // Let's keep existing recovery codes 100% valid by only changing salt if no recoveryCodeHashes exist!
+    const effectiveSalt =
+      Array.isArray(user.recoveryCodeHashes) &&
+      user.recoveryCodeHashes.length > 0
+        ? user.salt
+        : newSalt;
+    const effectiveHash =
+      effectiveSalt === newSalt
+        ? newHash
+        : await hashPasswordPbkdf2(effectiveSalt, newPassword);
+
     await ctx.db.patch(user._id, {
-      salt: newSalt,
-      passwordHash: newHash,
+      salt: effectiveSalt,
+      passwordHash: effectiveHash,
+      lastUsedTotpStep: nextTotpStep,
     });
 
-    // Revoke ALL existing admin sessions for this account and issue a fresh token
+    // Revoke ALL existing admin sessions for this account and issue a fresh hashed token
     const existingSessions = await ctx.db
       .query("adminSessions")
       .withIndex("by_username", (q) => q.eq("username", user.username))
@@ -504,18 +1021,141 @@ export const changePassword = mutation({
       await ctx.db.delete(s._id);
     }
 
-    const now = Date.now();
-    const newToken = randomHex(32);
-    const expiresAt = now + SESSION_TTL_MS;
-    await ctx.db.insert("adminSessions", {
-      token: newToken,
-      username: user.username,
-      role: user.role,
-      expiresAt,
-      createdAt: now,
+    const { rawToken, expiresAt } = await createHashedAdminSession(
+      ctx,
+      user,
+      now
+    );
+
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_PASSWORD_CHANGED",
+      actor: `admin:${user.username}`,
+      details: `revokedSessions=${existingSessions.length}`,
     });
 
-    return { ok: true, token: newToken, expiresAt };
+    return { ok: true, token: rawToken, expiresAt };
+  },
+});
+
+// ============================================================================
+// OWNER-ONLY STAFF ACCOUNT MANAGEMENT (RBAC)
+// ============================================================================
+
+export const createStaffUser = mutation({
+  args: {
+    token: v.string(),
+    username: v.string(),
+    displayName: v.string(),
+    password: v.string(),
+  },
+  handler: async (ctx, { token, username, displayName, password }) => {
+    const owner = await requireOwnerSession(ctx, token);
+    const normUser = username.trim().toLowerCase();
+    const cleanName = displayName.trim();
+    if (!/^[a-z0-9._-]{3,32}$/.test(normUser)) {
+      throw new ConvexError("INVALID_USERNAME");
+    }
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      throw new ConvexError("INVALID_DISPLAY_NAME");
+    }
+    if (password.trim().length < 8) {
+      throw new ConvexError("PASSWORD_TOO_SHORT");
+    }
+
+    const exists = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", normUser))
+      .unique();
+    if (exists) throw new ConvexError("USERNAME_EXISTS");
+
+    const salt = randomHex(16);
+    const passwordHash = await hashPasswordPbkdf2(salt, password);
+    await ctx.db.insert("adminUsers", {
+      username: normUser,
+      displayName: cleanName,
+      role: "staff",
+      salt,
+      passwordHash,
+      createdAt: Date.now(),
+      disabled: false,
+    });
+
+    await writeAdminAudit(ctx, {
+      action: "OWNER_CREATED_STAFF",
+      actor: `admin:${owner.username}`,
+      details: `staff=${normUser} (${cleanName})`,
+    });
+
+    return { ok: true, username: normUser };
+  },
+});
+
+export const toggleStaffDisabled = mutation({
+  args: {
+    token: v.string(),
+    username: v.string(),
+    disabled: v.boolean(),
+  },
+  handler: async (ctx, { token, username, disabled }) => {
+    const owner = await requireOwnerSession(ctx, token);
+    const normUser = username.trim().toLowerCase();
+    const target = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", normUser))
+      .unique();
+    if (!target || target.role !== "staff") {
+      throw new ConvexError("STAFF_NOT_FOUND");
+    }
+
+    await ctx.db.patch(target._id, { disabled });
+    if (disabled) {
+      const sessions = await ctx.db
+        .query("adminSessions")
+        .withIndex("by_username", (q) => q.eq("username", normUser))
+        .collect();
+      for (const s of sessions) await ctx.db.delete(s._id);
+    }
+
+    await writeAdminAudit(ctx, {
+      action: disabled ? "OWNER_DISABLED_STAFF" : "OWNER_ENABLED_STAFF",
+      actor: `admin:${owner.username}`,
+      details: `staff=${normUser}`,
+    });
+
+    return { ok: true };
+  },
+});
+
+export const deleteStaffUser = mutation({
+  args: {
+    token: v.string(),
+    username: v.string(),
+  },
+  handler: async (ctx, { token, username }) => {
+    const owner = await requireOwnerSession(ctx, token);
+    const normUser = username.trim().toLowerCase();
+    const target = await ctx.db
+      .query("adminUsers")
+      .withIndex("by_username", (q) => q.eq("username", normUser))
+      .unique();
+    if (!target || target.role !== "staff") {
+      throw new ConvexError("STAFF_NOT_FOUND");
+    }
+
+    const sessions = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_username", (q) => q.eq("username", normUser))
+      .collect();
+    for (const s of sessions) await ctx.db.delete(s._id);
+    await ctx.db.delete(target._id);
+
+    await writeAdminAudit(ctx, {
+      action: "OWNER_DELETED_STAFF",
+      actor: `admin:${owner.username}`,
+      details: `staff=${normUser}`,
+    });
+
+    return { ok: true };
   },
 });
 
@@ -527,9 +1167,16 @@ export const cleanupExpiredSessions = internalMutation({
       .query("adminSessions")
       .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now))
       .collect();
-
     for (const s of expiredSessions) {
       await ctx.db.delete(s._id);
+    }
+
+    const expiredChallenges = await ctx.db
+      .query("adminMfaChallenges")
+      .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now))
+      .collect();
+    for (const c of expiredChallenges) {
+      await ctx.db.delete(c._id);
     }
 
     const staleCutoff = now - 24 * 60 * 60 * 1000;
@@ -545,6 +1192,7 @@ export const cleanupExpiredSessions = internalMutation({
 
     return {
       cleanedSessions: expiredSessions.length,
+      cleanedChallenges: expiredChallenges.length,
       cleanedAttempts,
     };
   },
@@ -560,7 +1208,7 @@ export const getDashboardSnapshot = query({
     date: v.string(),
   },
   handler: async (ctx, { token, date }) => {
-    await requireAdminSession(ctx, token);
+    const session = await requireAdminSession(ctx, token);
     const now = Date.now();
     const todayVn = getVietnamTodayIso(now);
     const recentLockFloor = addDaysToIso(todayVn, -31);
@@ -573,23 +1221,38 @@ export const getDashboardSnapshot = query({
     const orderFloorYear = Math.min(selectedYear, currentYear) - 1;
     const orderFloorDate = `${orderFloorYear}-01-01`;
 
-    const [configRows, scopedLocks, scopedOrders, recentAuditLogs] =
-      await Promise.all([
-        ctx.db.query("siteConfig").collect(),
-        ctx.db
-          .query("tableLocks")
-          .withIndex("by_date", (q) => q.gte("date", lockFloor))
-          .collect(),
-        ctx.db
-          .query("orders")
-          .withIndex("by_date", (q) => q.gte("date", orderFloorDate))
-          .collect(),
-        ctx.db
-          .query("bookingAuditLogs")
-          .withIndex("by_createdAt")
-          .order("desc")
-          .take(30),
-      ]);
+    const isOwner = session.role === "owner";
+
+    const [
+      configRows,
+      scopedLocks,
+      scopedOrders,
+      recentAuditLogs,
+      currentUser,
+      allAdminUsers,
+    ] = await Promise.all([
+      ctx.db.query("siteConfig").collect(),
+      ctx.db
+        .query("tableLocks")
+        .withIndex("by_date", (q) => q.gte("date", lockFloor))
+        .collect(),
+      ctx.db
+        .query("orders")
+        .withIndex("by_date", (q) => q.gte("date", orderFloorDate))
+        .collect(),
+      isOwner
+        ? ctx.db
+            .query("bookingAuditLogs")
+            .withIndex("by_createdAt")
+            .order("desc")
+            .take(40)
+        : Promise.resolve([]),
+      ctx.db
+        .query("adminUsers")
+        .withIndex("by_username", (q) => q.eq("username", session.username))
+        .unique(),
+      isOwner ? ctx.db.query("adminUsers").collect() : Promise.resolve([]),
+    ]);
 
     const sections: Record<string, unknown> = {};
     let latestUpdatedAt = 0;
@@ -634,12 +1297,36 @@ export const getDashboardSnapshot = query({
         createdAt: o._creationTime,
       }));
 
+    const staffUsers = isOwner
+      ? allAdminUsers
+          .filter((u) => u.role === "staff")
+          .map((u) => ({
+            username: u.username,
+            displayName: u.displayName,
+            role: u.role,
+            disabled: Boolean(u.disabled),
+            totpEnabled: Boolean(u.totpEnabled),
+            createdAt: u.createdAt,
+          }))
+      : [];
+
     return {
       date,
       dateStatuses: statusesByDate[date] || {},
       statusesByDate,
       orders: sortedOrders,
       auditLogs: recentAuditLogs,
+      staffUsers,
+      securityStatus: {
+        role: session.role,
+        totpEnabled: Boolean(currentUser?.totpEnabled),
+        recoveryCodesLeft: Array.isArray(currentUser?.recoveryCodeHashes)
+          ? currentUser.recoveryCodeHashes.length
+          : 0,
+        turnstileSecretConfigured: Boolean(
+          (process.env.TURNSTILE_SECRET || "").trim()
+        ),
+      },
       sections,
       updatedAt: latestUpdatedAt,
     };
@@ -652,7 +1339,7 @@ export const seedSiteConfigIfEmpty = mutation({
     sections: v.record(v.string(), v.any()),
   },
   handler: async (ctx, { token, sections }) => {
-    const session = await requireAdminSession(ctx, token);
+    const session = await requireOwnerSession(ctx, token);
     const now = Date.now();
     let inserted = 0;
 
@@ -689,7 +1376,7 @@ export const saveConfigSection = mutation({
     value: v.any(),
   },
   handler: async (ctx, { token, key, value }) => {
-    const session = await requireAdminSession(ctx, token);
+    const session = await requireOwnerSession(ctx, token);
     if (!ALLOWED_CONFIG_KEYS.has(key)) {
       throw new ConvexError("INVALID_CONFIG_KEY");
     }
@@ -715,7 +1402,6 @@ export const saveConfigSection = mutation({
       });
     }
 
-    // Keep Convex `tables` table in sync so server-side booking validation & pricing stay exact
     if (key === "tables" || key === "zones") {
       const tablesRow =
         key === "tables"
@@ -736,6 +1422,12 @@ export const saveConfigSection = mutation({
       }
     }
 
+    await writeAdminAudit(ctx, {
+      action: "OWNER_SAVED_CONFIG",
+      actor: `admin:${session.username}`,
+      details: `section=${key}`,
+    });
+
     return { ok: true, key, updatedAt: now };
   },
 });
@@ -753,6 +1445,7 @@ export const setTableStatusAdmin = mutation({
   },
   handler: async (ctx, { token, date, tableCode, status }) => {
     const session = await requireAdminSession(ctx, token);
+    await ctx.db.patch(session._id, { lastActiveAt: Date.now() });
     const dateStr = date.trim();
     const code = tableCode.trim().toUpperCase();
     if (!isValidIsoDate(dateStr)) {
@@ -830,6 +1523,7 @@ export const updateOrderStatus = mutation({
   handler: async (ctx, { token, orderCode, status }) => {
     const session = await requireAdminSession(ctx, token);
     const now = Date.now();
+    await ctx.db.patch(session._id, { lastActiveAt: now });
     const order = await ctx.db
       .query("orders")
       .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
@@ -859,7 +1553,6 @@ export const updateOrderStatus = mutation({
       return { ok: true, orderCode, status };
     }
 
-    // status === "PAID": Atomic Conflict Guard — NEVER overwrite another order's active lock!
     const expiredLocksToDelete = [];
     for (const code of order.tableCodes) {
       const existing = await ctx.db

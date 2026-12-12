@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "build": "npx tailwindcss -i ./src/tailwind-input.css -o ./vendor/tailwind.css --minify && node -e \"const fs=require('fs');fs.mkdirSync('vendor',{recursive:true});fs.mkdirSync('dist/vendor',{recursive:true});fs.mkdirSync('dist/assets',{recursive:true});fs.copyFileSync('node_modules/convex/dist/browser.bundle.js','vendor/convex.bundle.js');fs.copyFileSync('node_modules/convex/dist/browser.bundle.js','dist/vendor/convex.bundle.js');fs.copyFileSync('vendor/tailwind.css','dist/vendor/tailwind.css');fs.copyFileSync('index.html','dist/index.html');fs.copyFileSync('admin.html','dist/admin.html');if(fs.existsSync('_headers'))fs.copyFileSync('_headers','dist/_headers');for(const f of fs.readdirSync('assets'))fs.copyFileSync('assets/'+f,'dist/assets/'+f);\"",
+    "build": "npx tailwindcss -i ./src/tailwind-input.css -o ./vendor/tailwind.css --minify && node -e \"const fs=require('fs');fs.mkdirSync('vendor',{recursive:true});fs.mkdirSync('dist/vendor',{recursive:true});fs.mkdirSync('dist/assets',{recursive:true});fs.copyFileSync('node_modules/convex/dist/browser.bundle.js','vendor/convex.bundle.js');fs.copyFileSync('node_modules/convex/dist/browser.bundle.js','dist/vendor/convex.bundle.js');fs.copyFileSync('node_modules/qrcode-generator/dist/qrcode.js','vendor/qrcode.js');fs.copyFileSync('node_modules/qrcode-generator/dist/qrcode.js','dist/vendor/qrcode.js');fs.copyFileSync('vendor/tailwind.css','dist/vendor/tailwind.css');fs.copyFileSync('index.html','dist/index.html');fs.copyFileSync('admin.html','dist/admin.html');if(fs.existsSync('_headers'))fs.copyFileSync('_headers','dist/_headers');for(const f of fs.readdirSync('assets'))fs.copyFileSync('assets/'+f,'dist/assets/'+f);\"",
     "deploy": "npm run build && npx wrangler deploy",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -15,6 +15,7 @@
     "convex": "^1.48.0"
   },
   "devDependencies": {
+    "qrcode-generator": "^2.0.4",
     "tailwindcss": "^3.4.19"
   }
 }

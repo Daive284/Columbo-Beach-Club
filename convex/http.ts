@@ -77,7 +77,29 @@ http.route({
       });
     }
 
-    const valid = await verifyHmacSha256(secret, rawBody, signature);
+    // Optional/enforced timestamp replay window (±5 minutes)
+    const tsHeader = (request.headers.get("x-columbo-timestamp") || "").trim();
+    const requireTs = process.env.WEBHOOK_REQUIRE_TIMESTAMP === "true";
+    if (requireTs && !tsHeader) {
+      return new Response(JSON.stringify({ error: "MISSING_TIMESTAMP" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    let signingInput = rawBody;
+    if (tsHeader) {
+      const tsNum = Number(tsHeader);
+      const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+      if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+        return new Response(JSON.stringify({ error: "TIMESTAMP_EXPIRED" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      signingInput = `${tsHeader}.${rawBody}`;
+    }
+
+    const valid = await verifyHmacSha256(secret, signingInput, signature);
     if (!valid) {
       return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
         status: 401,

@@ -6,6 +6,7 @@
   <title>Columbo Beach Club — Đặt Bàn Trực Tuyến & Sơ Đồ Tương Tác</title>
   <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet" />
@@ -1208,6 +1209,11 @@
               <!-- Totals -->
               <div id="checkoutTotalsBox" class="space-y-1.5 pt-2 border-t border-slate-100 text-xs"></div>
 
+              <!-- Cloudflare Turnstile Bot Verification (rendered automatically when configured) -->
+              <div id="checkoutTurnstileWrap" class="hidden pt-2 border-t border-slate-100 flex justify-center">
+                <div id="checkoutTurnstileBox"></div>
+              </div>
+
               <div class="flex gap-2 pt-2">
                 <button id="btnStep2Back" type="button" onclick="goCheckoutStep(1)" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">← Quay lại</button>
                 <button id="btnConfirmPay" type="submit" class="flex-1 py-3 rounded-2xl bg-gold-lux text-white font-extrabold text-xs uppercase tracking-wider shadow-md hover:brightness-105 transition">Thanh toán &amp; Nhận Vé QR</button>
@@ -1636,6 +1642,8 @@
         maxTablesToast: 'Mỗi đơn đặt tối đa 5 bàn. Vui lòng liên hệ lễ tân nếu đặt đoàn lớn!',
         tooManyPendingToast: 'Bạn đang có 2 đơn giữ chỗ chờ thanh toán. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm!',
         rateLimitedToast: 'Thao tác quá nhanh, vui lòng chờ vài giây rồi thử lại.',
+        turnstileNeedVerifyToast: 'Vui lòng hoàn tất xác minh bảo mật (Cloudflare Turnstile) trước khi xác nhận đặt bàn!',
+        turnstileFailedToast: 'Xác minh chống bot chưa thành công. Vui lòng thử lại!',
         invalidBookingToast: 'Thông tin đặt bàn không hợp lệ. Vui lòng kiểm tra lại ngày, số bàn và thông tin liên hệ.',
         qrConfirmedTitle: 'Đặt Bàn Đã Được Xác Nhận!',
         qrConfirmedSub: 'Thanh toán đã được xác thực. Vui lòng xuất trình mã đặt bàn tại quầy lễ tân Columbo.',
@@ -1818,6 +1826,8 @@
         maxTablesToast: 'Maximum 5 tables per booking. Contact reception for larger groups!',
         tooManyPendingToast: 'You already have 2 active pending holds. Please complete or cancel one before booking more!',
         rateLimitedToast: 'Please wait a few seconds before submitting another booking.',
+        turnstileNeedVerifyToast: 'Please complete the security check (Cloudflare Turnstile) before confirming your booking!',
+        turnstileFailedToast: 'Bot verification failed. Please retry the check!',
         invalidBookingToast: 'Invalid booking details. Please verify the date, tables, and contact info.',
         qrConfirmedTitle: 'Reservation Confirmed!',
         qrConfirmedSub: 'Your payment has been verified. Please present this pass at Columbo reception.',
@@ -2115,6 +2125,10 @@
     let checkoutStep = 1;
     let checkoutIdempotencyKey = '';
     let isSubmittingCheckout = false;
+    let turnstileSiteKey = '';
+    let turnstileRequired = false;
+    let turnstileWidgetId = null;
+    let turnstileToken = '';
     let activeOrderWatch = null;
     let activeOrderUnsub = null;
     let activeOrderCountdownTimer = null;
@@ -3409,7 +3423,7 @@
     function openMenuModal(cat = 'all') {
       selectedFbCategory = cat;
       const ext = document.getElementById('menuExternalLink');
-      if (ext && state.menuUrls) ext.href = state.menuUrls.external;
+      if (ext && state.menuUrls) ext.href = safeUrl(state.menuUrls.external, '#');
       renderMenuModalContent();
       document.getElementById('menuModal')?.classList.remove('hidden');
     }
@@ -3515,7 +3529,55 @@
       });
 
       if (step === 1) renderCheckoutStep1();
-      if (step === 2) renderCheckoutStep2();
+      if (step === 2) {
+        renderCheckoutStep2();
+        ensureCheckoutTurnstileWidget();
+      }
+    }
+
+    function ensureCheckoutTurnstileWidget() {
+      const wrap = document.getElementById('checkoutTurnstileWrap');
+      const box = document.getElementById('checkoutTurnstileBox');
+      if (!wrap || !box) return;
+      if (!turnstileSiteKey) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      if (!window.turnstile) {
+        setTimeout(() => {
+          if (checkoutStep === 2 && turnstileSiteKey && turnstileWidgetId === null) {
+            ensureCheckoutTurnstileWidget();
+          }
+        }, 400);
+        return;
+      }
+      if (turnstileWidgetId !== null) {
+        try { window.turnstile.reset(turnstileWidgetId); } catch (_) {}
+        turnstileToken = '';
+        return;
+      }
+      box.innerHTML = '';
+      turnstileToken = '';
+      try {
+        turnstileWidgetId = window.turnstile.render(box, {
+          sitekey: turnstileSiteKey,
+          action: 'booking_checkout',
+          theme: 'light',
+          callback: (token) => { turnstileToken = token || ''; },
+          'expired-callback': () => { turnstileToken = ''; },
+          'error-callback': () => { turnstileToken = ''; }
+        });
+      } catch (err) {
+        console.warn('[Turnstile] render error:', err);
+      }
+    }
+
+    function resetCheckoutTurnstile() {
+      turnstileToken = '';
+      if (turnstileWidgetId !== null && window.turnstile) {
+        try { window.turnstile.reset(turnstileWidgetId); } catch (_) {}
+      }
     }
 
     function renderCheckoutStep1() {
@@ -3864,13 +3926,17 @@
 
       try {
         if (convexClient && convexApi && cartTables.length) {
+          if ((turnstileRequired || turnstileSiteKey) && !turnstileToken) {
+            showToast(t.turnstileNeedVerifyToast);
+            return;
+          }
           if (!checkoutIdempotencyKey) {
             checkoutIdempotencyKey = 'IDEMP-' + Date.now() + '-' + randomLocalSalt().slice(0, 12);
           }
           const addonList = Object.entries(cartAddons)
             .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
             .filter(a => a.qty >= 1);
-          const res = await convexClient.mutation(convexApi.bookings.holdTablesAndCreateOrder, {
+          const res = await convexClient.action(convexApi.bookings.createVerifiedOrder, {
             date: state.selectedDate,
             tableCodes: [...cartTables],
             addons: addonList,
@@ -3880,7 +3946,8 @@
             guestPhone: phone,
             guestEmail: email,
             privacyConsentAt,
-            idempotencyKey: checkoutIdempotencyKey
+            idempotencyKey: checkoutIdempotencyKey,
+            turnstileToken: turnstileToken || undefined
           });
           orderId = res.orderCode;
           if (typeof res.netAmount === 'number') net = res.netAmount;
@@ -3889,9 +3956,15 @@
           if (res.orderSecret) orderSecret = res.orderSecret;
           if (res.status) orderStatus = res.status;
           checkoutIdempotencyKey = '';
+          resetCheckoutTurnstile();
         }
       } catch (err) {
+        resetCheckoutTurnstile();
         const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TURNSTILE_VERIFICATION_FAILED')) {
+          showToast(t.turnstileFailedToast);
+          return;
+        }
         if (msg.includes('TABLE_UNAVAILABLE')) {
           const code = msg.split('TABLE_UNAVAILABLE:')[1] || '';
           showToast(t.tableConflictToast(code.trim()));
@@ -4454,7 +4527,9 @@
         }
         if (typeof st.customMapBg === 'string') state.customMapBg = st.customMapBg;
         if (typeof st.customMapOpacity === 'number') state.customMapOpacity = st.customMapOpacity;
+        turnstileSiteKey = typeof st.turnstileSiteKey === 'string' ? st.turnstileSiteKey.trim() : '';
       }
+      turnstileRequired = Boolean(payload.turnstileRequired);
 
       saveState();
       syncSidebarPromoUI();
