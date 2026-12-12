@@ -54,17 +54,35 @@ http.route({
     const rawBody = await request.text();
     const secret = process.env.PAYMENT_WEBHOOK_SECRET;
 
-    if (secret) {
-      const signature = (
-        request.headers.get("x-columbo-signature") || ""
-      ).toLowerCase();
-      const valid = await verifyHmacSha256(secret, rawBody, signature);
-      if (!valid) {
-        return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
-          status: 401,
+    // Fail-closed: refuse webhook processing until secret is configured on Convex
+    if (!secret || !secret.trim()) {
+      return new Response(
+        JSON.stringify({ error: "WEBHOOK_SECRET_NOT_CONFIGURED" }),
+        {
+          status: 503,
           headers: { "Content-Type": "application/json" },
-        });
-      }
+        }
+      );
+    }
+
+    const signature = (
+      request.headers.get("x-columbo-signature") || ""
+    )
+      .trim()
+      .toLowerCase();
+    if (!signature || !/^[0-9a-f]{64}$/.test(signature)) {
+      return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const valid = await verifyHmacSha256(secret, rawBody, signature);
+    if (!valid) {
+      return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     let payload: {

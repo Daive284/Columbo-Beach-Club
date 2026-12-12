@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Playfair+Display:ital,wght@0,600;1,500;1,600;1,700&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
 
   <style>
@@ -736,10 +736,18 @@
       try {
         const res = await convexClient.mutation(convexApi.admin.login, { username, password });
         session = res;
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res));
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res));
         await enterDashboard();
       } catch (err) {
-        errBox.textContent = 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.';
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TOO_MANY_ATTEMPTS')) {
+          errBox.textContent = 'Bạn đã nhập sai quá 5 lần. Tài khoản tạm khóa 15 phút để bảo vệ hệ thống.';
+        } else if (msg.includes('ADMIN_NOT_INITIALIZED')) {
+          errBox.textContent = 'Chưa cấu hình ADMIN_INIT_PASSWORD trên Convex Environment Variables.';
+        } else {
+          errBox.textContent = 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.';
+        }
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
@@ -754,6 +762,7 @@
       }
       session = null;
       mountedSection = null;
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(SESSION_STORAGE_KEY);
       document.getElementById('dashboardView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
@@ -1349,6 +1358,15 @@
       `;
     }
 
+    function csvSafeCell(value) {
+      let str = String(value ?? '');
+      // Prevent CSV Formula Injection when opened in Excel / Google Sheets
+      if (/^[\t\r ]*[=+\-@]|^[\t\r]/.test(str)) {
+        str = "'" + str;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
     function exportPeriodCsvReport() {
       const periodOrders = filterOrdersByPeriod(liveOrders, periodScope);
       const rows = [
@@ -1361,7 +1379,7 @@
           o.netAmount || 0, o.payableAmount || 0, (o.depositPercent || 0) + '%', o.status
         ]);
       });
-      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const csv = '\uFEFF' + rows.map(r => r.map(csvSafeCell).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2750,7 +2768,7 @@
           <div class="bento-card rounded-[26px] p-6 space-y-4">
             <div>
               <h3 class="text-base font-extrabold text-stone-900">Đổi mật khẩu tài khoản quản trị</h3>
-              <p class="text-[11px] text-stone-500">Mật khẩu được mã hóa SHA-256 + salt trên server Convex Cloud</p>
+              <p class="text-[11px] text-stone-500">Mật khẩu được mã hóa PBKDF2-SHA256 (100.000 vòng) + salt và tự thu hồi mọi phiên cũ</p>
             </div>
             <form onsubmit="handleChangePassword(event)" class="space-y-3">
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2759,12 +2777,12 @@
                   <input id="inpCurPwd" type="password" required class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
                 </div>
                 <div>
-                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mật khẩu mới (≥ 6 ký tự)</label>
-                  <input id="inpNewPwd" type="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                  <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Mật khẩu mới (≥ 8 ký tự)</label>
+                  <input id="inpNewPwd" type="password" required minlength="8" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Nhập lại mật khẩu mới</label>
-                  <input id="inpConfirmPwd" type="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                  <input id="inpConfirmPwd" type="password" required minlength="8" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
                 </div>
               </div>
               <button type="submit" class="px-5 py-2.5 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] font-extrabold text-xs transition">
@@ -2802,15 +2820,20 @@
       const conf = document.getElementById('inpConfirmPwd').value;
       if (next !== conf) { showToast('Mật khẩu nhập lại chưa khớp!', true); return; }
       try {
-        await convexClient.mutation(convexApi.admin.changePassword, { token: session.token, currentPassword: cur, newPassword: next });
+        const res = await convexClient.mutation(convexApi.admin.changePassword, { token: session.token, currentPassword: cur, newPassword: next });
+        if (res?.token) {
+          session = { ...session, token: res.token, expiresAt: res.expiresAt || session.expiresAt };
+          sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+          subscribeDashboardRealtime();
+        }
         document.getElementById('inpCurPwd').value = '';
         document.getElementById('inpNewPwd').value = '';
         document.getElementById('inpConfirmPwd').value = '';
-        showToast('Đã đổi mật khẩu quản trị thành công!');
+        showToast('Đã đổi mật khẩu & đăng xuất tất cả phiên cũ thành công!');
       } catch (err) {
-        const msg = String(err?.message || '');
+        const msg = String(err?.data || err?.message || '');
         if (msg.includes('WRONG_CURRENT_PASSWORD')) showToast('Mật khẩu hiện tại không đúng!', true);
-        else if (msg.includes('PASSWORD_TOO_SHORT')) showToast('Mật khẩu mới cần ít nhất 6 ký tự!', true);
+        else if (msg.includes('PASSWORD_TOO_SHORT')) showToast('Mật khẩu mới cần ít nhất 8 ký tự!', true);
         else showToast('Đổi mật khẩu thất bại.', true);
       }
     }
@@ -2825,8 +2848,10 @@
     // =========================================================================
     window.onload = async function () {
       if (!initConvexClient()) return;
+      // Clear any legacy token previously stored in persistent localStorage
+      localStorage.removeItem(SESSION_STORAGE_KEY);
 
-      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
       if (raw) {
         try {
           const saved = JSON.parse(raw);
@@ -2839,7 +2864,7 @@
             }
           }
         } catch (_) {}
-        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
       }
     };
   </script>

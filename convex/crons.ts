@@ -9,4 +9,10 @@ crons.interval(
   internal.bookings.cleanupExpiredHolds
 );
 
+crons.interval(
+  "cleanup expired admin sessions",
+  { hours: 6 },
+  internal.admin.cleanupExpiredSessions
+);
+
 export default crons;

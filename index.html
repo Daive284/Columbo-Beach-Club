@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Columbo Beach Club — Đặt Bàn Trực Tuyến & Sơ Đồ Tương Tác</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1622,13 +1622,19 @@
         sumDueNow: 'Thanh toán ngay',
         qrCodeLbl: 'Mã đặt bàn (QR Pass)',
         qrStatusConfirmed: 'ĐÃ XÁC NHẬN',
+        qrStatusPending: 'GIỮ BÀN 10 PHÚT • CHỜ XÁC NHẬN CỌC',
+        qrPendingTitle: 'Đã Giữ Bàn Thành Công (10 Phút)!',
+        qrPendingSub: 'Đơn đặt bàn đang ở trạng thái chờ xác nhận thanh toán tự động hoặc từ bộ phận lễ tân Columbo.',
         qrGuestLbl: 'Khách hàng:',
         qrDateLbl: 'Ngày:',
         qrTableLbl: 'Bàn:',
-        qrPaidLbl: 'Đã thanh toán:',
+        qrPaidLbl: 'Tiền cọc cần xác nhận:',
         fbOrderFallback: 'Đặt món F&B',
         paidBadge: 'ĐÃ THANH TOÁN',
+        pendingBadge: 'CHỜ XÁC NHẬN',
         tableConflictToast: (code) => `Bàn ${code} vừa có khách khác giữ/đặt!`,
+        maxTablesToast: 'Mỗi đơn đặt tối đa 5 bàn. Vui lòng liên hệ lễ tân nếu đặt đoàn lớn!',
+        invalidBookingToast: 'Thông tin đặt bàn không hợp lệ. Vui lòng kiểm tra lại ngày, số bàn và thông tin liên hệ.',
         emptyCartToast: 'Vui lòng chọn ít nhất 1 bàn hoặc món ăn!',
         promoOk: (code, pct) => `Đã áp dụng mã ${code} (-${pct}%)!`,
         promoBad: 'Mã giảm giá không hợp lệ (thử COLUMBO10).',
@@ -1785,13 +1791,19 @@
         sumDueNow: 'Due Now',
         qrCodeLbl: 'Reservation Code (QR Pass)',
         qrStatusConfirmed: 'CONFIRMED',
+        qrStatusPending: 'HELD 10M • AWAITING PAYMENT',
+        qrPendingTitle: 'Table Held Successfully (10 Mins)!',
+        qrPendingSub: 'Your table is locked for 10 minutes awaiting payment confirmation via payment gateway or Columbo reception.',
         qrGuestLbl: 'Guest:',
         qrDateLbl: 'Date:',
         qrTableLbl: 'Table(s):',
-        qrPaidLbl: 'Paid:',
+        qrPaidLbl: 'Deposit Due:',
         fbOrderFallback: 'F&B Order',
         paidBadge: 'PAID',
+        pendingBadge: 'PENDING',
         tableConflictToast: (code) => `Table ${code} was just held/reserved by another guest!`,
+        maxTablesToast: 'Maximum 5 tables per booking. Contact reception for larger groups!',
+        invalidBookingToast: 'Invalid booking details. Please verify the date, tables, and contact info.',
         emptyCartToast: 'Please select at least 1 table or menu item!',
         promoOk: (code, pct) => `Applied promo ${code} (-${pct}%)!`,
         promoBad: 'Invalid promo code (try COLUMBO10).',
@@ -2122,6 +2134,70 @@
       return n.toLocaleString('vi-VN') + 'đ';
     }
 
+    // =========================================================================
+    // SECURITY HELPERS (XSS ESCAPING, URL SANITIZATION, LOCAL PASSWORD HASHING)
+    // =========================================================================
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url, fallback = '') {
+      const s = String(url ?? '').trim();
+      if (!s) return fallback;
+      if (/^https:\/\//i.test(s)) return s;
+      if (/^(\.\/)?assets\/[a-zA-Z0-9._/-]+$/i.test(s)) return s;
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+      if (/^data:image\/svg\+xml[,;]/i.test(s)) {
+        try {
+          const decoded = decodeURIComponent(s).toLowerCase();
+          if (/<script|on\w+\s*=|javascript:|<foreignobject/i.test(decoded)) return fallback;
+          return s;
+        } catch (_) {
+          return fallback;
+        }
+      }
+      return fallback;
+    }
+
+    function safeCssColor(color, fallback = '#C59B27') {
+      const s = String(color ?? '').trim();
+      return /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[\d.\s,%]+\)|hsla?\(\s*[\d.\s,%]+\))$/.test(s) ? s : fallback;
+    }
+
+    function randomLocalSalt() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function hashLocalPassword(salt, password) {
+      const enc = new TextEncoder();
+      if (window.crypto && window.crypto.subtle) {
+        const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits(
+          { name: 'PBKDF2', salt: enc.encode(`${salt}:columbo-member-v1`), iterations: 50000, hash: 'SHA-256' },
+          keyMaterial,
+          256
+        );
+        return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      return '';
+    }
+
+    function sanitizeUserForSession(u) {
+      if (!u || typeof u !== 'object') return null;
+      const copy = { ...u };
+      delete copy.pass;
+      delete copy.passHash;
+      delete copy.passSalt;
+      return copy;
+    }
+
     function loadState() {
       const def = createDefaultState();
       try {
@@ -2135,6 +2211,14 @@
         if (!merged.reservationsByDate) merged.reservationsByDate = def.reservationsByDate;
         if (!Array.isArray(merged.bookings)) merged.bookings = [];
         if (!Array.isArray(merged.registeredUsers)) merged.registeredUsers = [];
+        // Strip any legacy plaintext passwords from persisted storage
+        merged.registeredUsers = merged.registeredUsers.map(u => {
+          if (!u || typeof u !== 'object') return u;
+          const cleaned = { ...u };
+          delete cleaned.pass;
+          return cleaned;
+        });
+        merged.currentUser = sanitizeUserForSession(merged.currentUser);
         if (merged.selectedDate < getTodayIso()) merged.selectedDate = getTodayIso();
         return merged;
       } catch (e) {
@@ -2144,7 +2228,17 @@
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const safeState = {
+          ...state,
+          currentUser: sanitizeUserForSession(state.currentUser),
+          registeredUsers: (state.registeredUsers || []).map(u => {
+            if (!u || typeof u !== 'object') return u;
+            const cleaned = { ...u };
+            delete cleaned.pass;
+            return cleaned;
+          })
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(safeState));
       } catch (e) {}
     }
 
@@ -2300,11 +2394,11 @@
         c.dial.toLowerCase().includes(q)
       );
       list.innerHTML = filtered.map(c => `
-        <button type="button" onclick="selectPhoneCode('${c.code}', '${c.dial}')" class="custom-dd-item ${c.dial === cur ? 'is-selected' : ''} w-full px-3 py-2 rounded-xl hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 transition">
-          <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-1.5">${c.code}</span>${c.name}</span>
-          <span class="font-mono font-extrabold text-[#9E720C] shrink-0">${c.dial}</span>
+        <button type="button" data-code="${escHtml(c.code)}" data-dial="${escHtml(c.dial)}" onclick="selectPhoneCode(this.dataset.code, this.dataset.dial)" class="custom-dd-item ${c.dial === cur ? 'is-selected' : ''} w-full px-3 py-2 rounded-xl hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 transition">
+          <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-1.5">${escHtml(c.code)}</span>${escHtml(c.name)}</span>
+          <span class="font-mono font-extrabold text-[#9E720C] shrink-0">${escHtml(c.dial)}</span>
         </button>
-      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${I18N[state.lang].noMatch}</div>`;
+      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${escHtml(I18N[state.lang].noMatch)}</div>`;
     }
 
     function renderNationalityOptions(query) {
@@ -2316,11 +2410,11 @@
         c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
       );
       list.innerHTML = filtered.map(c => `
-        <button type="button" onclick="selectNationality('${c.name.replace(/'/g, "\\'")}')" class="custom-dd-item ${c.name === cur ? 'is-selected' : ''} w-full px-3 py-2 rounded-xl hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 transition">
-          <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-2">${c.code}</span>${c.name}</span>
+        <button type="button" data-country-name="${escHtml(c.name)}" onclick="selectNationality(this.dataset.countryName)" class="custom-dd-item ${c.name === cur ? 'is-selected' : ''} w-full px-3 py-2 rounded-xl hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 transition">
+          <span class="truncate"><span class="font-mono text-[10px] text-slate-400 mr-2">${escHtml(c.code)}</span>${escHtml(c.name)}</span>
           ${c.name === cur ? '<span class="text-[#9E720C] font-black">✓</span>' : ''}
         </button>
-      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${I18N[state.lang].noMatch}</div>`;
+      `).join('') || `<div class="p-3 text-center text-xs text-slate-400">${escHtml(I18N[state.lang].noMatch)}</div>`;
     }
 
     function selectPhoneCode(code, dial) {
@@ -2693,20 +2787,13 @@
       return dayMap[tableId] || 'available';
     }
 
-    function setTableStatus(tableId, status, dateIso = state.selectedDate, syncRemote = true) {
+    function setTableStatus(tableId, status, dateIso = state.selectedDate) {
       if (!state.reservationsByDate) state.reservationsByDate = {};
       if (!state.reservationsByDate[dateIso]) state.reservationsByDate[dateIso] = {};
       if (status === 'available') {
         delete state.reservationsByDate[dateIso][tableId];
       } else {
         state.reservationsByDate[dateIso][tableId] = status;
-      }
-      if (syncRemote && convexClient && convexApi) {
-        convexClient.mutation(convexApi.bookings.setTableStatus, {
-          date: dateIso,
-          tableCode: tableId,
-          status
-        }).catch(err => console.warn('[Convex] setTableStatus sync error:', err));
       }
     }
 
@@ -2737,9 +2824,9 @@
         const zName = state.lang === 'en' ? z.nameEn : z.nameVi;
         const isAct = activeZoneFilter === z.id;
         html += `
-          <button type="button" onclick="setActiveZoneFilter('${z.id}')" class="h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${isAct ? 'bg-[#FEF9EC] text-[#78350F] border-[#C59B27] shadow-xs' : 'bg-white hover:bg-[#FFFDF9] text-slate-700 border-[#E6DAC6] hover:border-[#C59B27]/60'}">
-            <span class="w-2 h-2 rounded-full shrink-0" style="background:${z.color}"></span>
-            <span>${zName}</span>
+          <button type="button" data-zone-id="${escHtml(z.id)}" onclick="setActiveZoneFilter(this.dataset.zoneId)" class="h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${isAct ? 'bg-[#FEF9EC] text-[#78350F] border-[#C59B27] shadow-xs' : 'bg-white hover:bg-[#FFFDF9] text-slate-700 border-[#E6DAC6] hover:border-[#C59B27]/60'}">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${safeCssColor(z.color)}"></span>
+            <span>${escHtml(zName)}</span>
             <span class="font-outfit text-[10px] font-semibold ${isAct ? 'text-[#9E720C]' : 'text-slate-400'}">${zAvail}</span>
           </button>
         `;
@@ -2760,8 +2847,9 @@
       if (!layer) return;
 
       if (customBg) {
-        if (state.customMapBg) {
-          customBg.src = state.customMapBg;
+        const bgSafe = safeUrl(state.customMapBg, '');
+        if (bgSafe) {
+          customBg.src = bgSafe;
           customBg.style.opacity = state.customMapOpacity || 0.35;
           customBg.classList.remove('hidden');
         } else {
@@ -2782,23 +2870,28 @@
         const isSel = tb.id === selectedTableId;
         const isInCart = cartTables.includes(tb.id);
         const isDimmed = activeZoneFilter !== 'all' && tb.zone !== activeZoneFilter;
-        const hoverPng = tb.hoverImg || zone.hoverImg;
+        const hoverPng = safeUrl(tb.hoverImg || zone.hoverImg, '');
+        const safeId = escHtml(tb.id);
+        const safeZoneClass = String(tb.zone || 'vip').replace(/[^a-zA-Z0-9_-]/g, '');
+        const posX = Number(tb.x) || 0;
+        const posY = Number(tb.y) || 0;
+        const capNum = Number(tb.capacity) || 4;
 
         return `
           <div role="button"
                tabindex="0"
-               aria-label="${tb.id} • ${zoneName} • ${statusTxt} • ${formatMoney(pricing.minSpend)}"
+               aria-label="${safeId} • ${escHtml(zoneName)} • ${escHtml(statusTxt)} • ${escHtml(formatMoney(pricing.minSpend))}"
                aria-pressed="${isSel ? 'true' : 'false'}"
-               data-table-id="${tb.id}"
-               onclick="handleTableClick(event, '${tb.id}')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTableClick(event,'${tb.id}');}"
-               style="left:${tb.x}px; top:${tb.y}px;"
-               class="table-marker status-${status} zone-${tb.zone} ${isSel ? 'is-selected' : ''} ${isInCart ? 'is-in-cart' : ''} ${isDimmed ? 'is-dimmed' : ''}">
+               data-table-id="${safeId}"
+               onclick="handleTableClick(event, this.dataset.tableId)"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTableClick(event,this.dataset.tableId);}"
+               style="left:${posX}px; top:${posY}px;"
+               class="table-marker status-${status} zone-${safeZoneClass} ${isSel ? 'is-selected' : ''} ${isInCart ? 'is-in-cart' : ''} ${isDimmed ? 'is-dimmed' : ''}">
             <div class="table-hover-cutout">
-              <img src="${hoverPng}" alt="" />
-              <div class="table-hover-pill"><span>${tb.id} · ${tb.capacity || 4}p</span><strong>${shortPrice}</strong></div>
+              <img src="${escHtml(hoverPng)}" alt="" />
+              <div class="table-hover-pill"><span>${safeId} · ${capNum}p</span><strong>${escHtml(shortPrice)}</strong></div>
             </div>
-            <span>${tb.id}</span>
+            <span>${safeId}</span>
             ${isInCart ? `<span class="table-cart-dot" aria-hidden="true"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg></span>` : ''}
             ${status === 'holding' && !isInCart ? `<span class="table-hold-dot" aria-hidden="true"></span>` : ''}
           </div>
@@ -2811,22 +2904,24 @@
           const lbl = state.lang === 'en' ? (pin.labelEn || pin.label) : pin.label;
           const desc = state.lang === 'en' ? (pin.descEn || pin.desc) : pin.desc;
           const tag = pin.tag || (isBar ? '1+1' : 'LIVE');
-          const safeToast = `${lbl}: ${desc}`.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const toastAttr = escHtml(`${lbl}: ${desc}`);
+          const pinX = Number(pin.x) || 0;
+          const pinY = Number(pin.y) || 0;
           const iconHtml = isBar
             ? `<svg class="ting-drink-svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M12 15v7"/><path d="m19 3-7 8-7-8Z"/><circle cx="17.5" cy="4.5" r="2.2" fill="#FDE047" stroke="none"/></svg>`
             : `<div class="ting-eq"><span></span><span></span><span></span></div>`;
 
           return `
-            <div style="left:${pin.x}px; top:${pin.y}px;" onclick="showToast('${safeToast}')" class="map-promo-pin ${isBar ? 'is-bar' : 'is-stage'} pointer-events-auto">
-              <div class="ting-tooltip">${desc}</div>
+            <div style="left:${pinX}px; top:${pinY}px;" data-toast-msg="${toastAttr}" onclick="showToast(this.dataset.toastMsg)" class="map-promo-pin ${isBar ? 'is-bar' : 'is-stage'} pointer-events-auto">
+              <div class="ting-tooltip">${escHtml(desc)}</div>
               <div class="ting-float-card">
                 <div class="ting-sheen"></div>
                 <div class="ting-orb-wrap">
                   <span class="ting-sonar-ring"></span>
                   <span class="ting-orb">${iconHtml}</span>
                 </div>
-                <span class="ting-title">${lbl}</span>
-                <span class="ting-pill-tag">${tag}</span>
+                <span class="ting-title">${escHtml(lbl)}</span>
+                <span class="ting-pill-tag">${escHtml(tag)}</span>
               </div>
             </div>
           `;
@@ -3022,18 +3117,22 @@
           : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
 
       const capHeading = state.lang === 'en' ? 'Capacity & Zone' : 'Sức chứa & Khu vực';
+      const safeMediaUrl = safeUrl(curMedia.url, '');
+      const safeTbId = escHtml(tb.id);
+      const safeZoneName = escHtml(zoneName);
+      const safeZoneColor = safeCssColor(zone.color);
       const cardHtml = `
         <div class="rounded-[24px] bg-white border border-[#E6DAC6] overflow-hidden shadow-[0_12px_30px_-14px_rgba(15,23,42,0.14)]">
           <!-- Media Hero -->
           <div class="relative h-44 bg-slate-900 overflow-hidden">
             ${curMedia.type === 'video'
-              ? `<video src="${curMedia.url}" autoplay muted loop playsinline class="w-full h-full object-cover"></video>`
-              : `<img src="${curMedia.url}" alt="${tb.id}" class="w-full h-full object-cover" />`
+              ? `<video src="${escHtml(safeMediaUrl)}" autoplay muted loop playsinline class="w-full h-full object-cover"></video>`
+              : `<img src="${escHtml(safeMediaUrl)}" alt="${safeTbId}" class="w-full h-full object-cover" />`
             }
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/88 via-slate-950/20 to-transparent"></div>
             <div class="absolute top-3 left-3 flex items-center gap-1.5">
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 backdrop-blur-md text-[#FDE68A] border border-[#D4AF37]/45 text-[10px] font-bold">
-                <span class="w-1.5 h-1.5 rounded-full" style="background:${zone.color}"></span>${zoneName}
+                <span class="w-1.5 h-1.5 rounded-full" style="background:${safeZoneColor}"></span>${safeZoneName}
               </span>
               ${statusBadge}
             </div>
@@ -3044,11 +3143,11 @@
             ` : ''}
             <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between text-white">
               <div>
-                <div class="font-outfit font-extrabold text-[26px] leading-none tracking-tight">${tb.id}</div>
-                <div class="text-[11px] text-slate-200/95 font-medium mt-1">${formatDisplayDate(state.selectedDate)}</div>
+                <div class="font-outfit font-extrabold text-[26px] leading-none tracking-tight">${safeTbId}</div>
+                <div class="text-[11px] text-slate-200/95 font-medium mt-1">${escHtml(formatDisplayDate(state.selectedDate))}</div>
               </div>
               <div class="px-2.5 py-1 rounded-xl bg-white/12 backdrop-blur-md border border-white/15 text-[11px] font-bold text-amber-100">
-                ${tb.capacity || 4} ${t.guests}
+                ${Number(tb.capacity) || 4} ${escHtml(t.guests)}
               </div>
             </div>
           </div>
@@ -3058,26 +3157,26 @@
             <!-- Clean 2-Column Architectural Spec Strip -->
             <div class="grid grid-cols-2 gap-2">
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${pricing.priceLabel}</div>
-                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${formatMoney(pricing.minSpend)}</div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${escHtml(pricing.priceLabel)}</div>
+                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${escHtml(formatMoney(pricing.minSpend))}</div>
               </div>
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${capHeading}</div>
-                <div class="font-outfit font-bold text-[13px] text-slate-900 mt-0.5 truncate">${tb.capacity || 4} ${t.guests} · ${zoneName}</div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escHtml(capHeading)}</div>
+                <div class="font-outfit font-bold text-[13px] text-slate-900 mt-0.5 truncate">${Number(tb.capacity) || 4} ${escHtml(t.guests)} · ${safeZoneName}</div>
               </div>
             </div>
 
             <!-- Privilege Callout -->
             <div class="flex items-start gap-2.5 text-[11.5px] text-slate-600 font-medium leading-relaxed bg-[#FFFDF9] p-3 rounded-2xl border border-[#EFE6D6]">
               <svg class="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
-              <div><span class="font-bold text-[#854D0E]">${pricing.priceNote}.</span> ${perkText}</div>
+              <div><span class="font-bold text-[#854D0E]">${escHtml(pricing.priceNote)}.</span> ${escHtml(perkText)}</div>
             </div>
 
             <!-- 5-Day Availability Strip (Fixed Anchor, No Left Jump) -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">${t.avail5Days}</span>
-                <button type="button" onclick="openCalendarModal('${tb.id}')" class="text-[11px] font-bold text-[#9E720C] hover:text-[#78350F] hover:underline transition">${t.pickOtherDate} →</button>
+                <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">${escHtml(t.avail5Days)}</span>
+                <button type="button" data-table-id="${safeTbId}" onclick="openCalendarModal(this.dataset.tableId)" class="text-[11px] font-bold text-[#9E720C] hover:text-[#78350F] hover:underline transition">${escHtml(t.pickOtherDate)} →</button>
               </div>
               <div class="grid grid-cols-5 gap-1.5">
                 ${stripDays.map(dIso => {
@@ -3090,9 +3189,9 @@
                   const shortD = `${parts[2]}/${parts[1]}`;
                   const dotCol = st === 'available' ? 'bg-emerald-500' : st === 'holding' ? 'bg-amber-400' : 'bg-slate-400';
                   return `
-                    <button type="button" onclick="selectStripDate('${dIso}')" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
-                      <div class="text-[9px] font-semibold uppercase ${isCur ? 'text-amber-200/80' : 'text-slate-400'}">${wdLbl}</div>
-                      <div class="font-outfit text-[11px] font-bold leading-tight mt-0.5">${shortD}</div>
+                    <button type="button" data-date-iso="${escHtml(dIso)}" onclick="selectStripDate(this.dataset.dateIso)" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
+                      <div class="text-[9px] font-semibold uppercase ${isCur ? 'text-amber-200/80' : 'text-slate-400'}">${escHtml(wdLbl)}</div>
+                      <div class="font-outfit text-[11px] font-bold leading-tight mt-0.5">${escHtml(shortD)}</div>
                       <span class="inline-block w-1.5 h-1.5 rounded-full ${dotCol} mt-1"></span>
                     </button>
                   `;
@@ -3102,12 +3201,12 @@
 
             <!-- Primary CTA -->
             ${isAvail ? `
-              <button type="button" onclick="bookSelectedTable('${tb.id}')" class="w-full py-3.5 rounded-2xl ${isInCart ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25' : 'bg-gold-lux hover:brightness-105 shadow-[0_8px_20px_-6px_rgba(184,134,11,0.55)]'} text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition">
-                ${isInCart ? t.inCartBtn : t.addToCart}
+              <button type="button" data-table-id="${safeTbId}" onclick="bookSelectedTable(this.dataset.tableId)" class="w-full py-3.5 rounded-2xl ${isInCart ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25' : 'bg-gold-lux hover:brightness-105 shadow-[0_8px_20px_-6px_rgba(184,134,11,0.55)]'} text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition">
+                ${escHtml(isInCart ? t.inCartBtn : t.addToCart)}
               </button>
             ` : `
               <button type="button" disabled class="w-full py-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs uppercase tracking-wider cursor-not-allowed">
-                ${t.soldOutBtn}
+                ${escHtml(t.soldOutBtn)}
               </button>
             `}
           </div>
@@ -3138,6 +3237,10 @@
 
     function bookSelectedTable(tableId) {
       if (!cartTables.includes(tableId)) {
+        if (cartTables.length >= 5) {
+          showToast(I18N[state.lang].maxTablesToast);
+          return;
+        }
         cartTables.push(tableId);
       }
       updateCartBadge();
@@ -3306,23 +3409,25 @@
         const qty = cartAddons[it.id] || 0;
         const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
         const desc = state.lang === 'en' ? (it.descEn || it.desc) : it.desc;
+        const safeImg = safeUrl(it.img, '');
+        const safeId = escHtml(it.id);
         return `
           <div class="group p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-[#C59B27]/60 shadow-xs flex items-center gap-3.5 transition">
             <div class="cutout-stage w-20 h-20 rounded-2xl flex items-center justify-center p-2 shrink-0">
-              <img src="${it.img}" alt="${name}" class="cutout-img w-16 h-16 object-contain" />
+              <img src="${escHtml(safeImg)}" alt="${escHtml(name)}" class="cutout-img w-16 h-16 object-contain" />
             </div>
             <div class="flex-1 min-w-0">
-              <div class="font-outfit font-extrabold text-xs sm:text-sm text-slate-900 leading-snug line-clamp-1">${name}</div>
-              <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${desc || ''}</p>
+              <div class="font-outfit font-extrabold text-xs sm:text-sm text-slate-900 leading-snug line-clamp-1">${escHtml(name)}</div>
+              <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escHtml(desc || '')}</p>
               <div class="flex items-center justify-between gap-2 mt-2">
-                <span class="font-outfit font-black text-xs text-[#9E720C]">${formatMoney(it.price)}</span>
+                <span class="font-outfit font-black text-xs text-[#9E720C]">${escHtml(formatMoney(it.price))}</span>
                 ${qty === 0 ? `
-                  <button type="button" onclick="changeAddonQty('${it.id}', 1)" class="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition">${t.addItemBtn}</button>
+                  <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition">${escHtml(t.addItemBtn)}</button>
                 ` : `
                   <div class="flex items-center gap-1.5 bg-[#FEF9EC] border border-[#C59B27]/50 rounded-xl px-1.5 py-0.5">
-                    <button type="button" onclick="changeAddonQty('${it.id}', -1)" class="w-6 h-6 rounded-lg bg-white font-black text-slate-800">−</button>
+                    <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, -1)" class="w-6 h-6 rounded-lg bg-white font-black text-slate-800">−</button>
                     <span class="font-outfit font-extrabold text-xs px-1">${qty}</span>
-                    <button type="button" onclick="changeAddonQty('${it.id}', 1)" class="w-6 h-6 rounded-lg bg-gold-lux text-white font-black">+</button>
+                    <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="w-6 h-6 rounded-lg bg-gold-lux text-white font-black">+</button>
                   </div>
                 `}
               </div>
@@ -3426,23 +3531,25 @@
         const qty = cartAddons[it.id] || 0;
         const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
         const desc = state.lang === 'en' ? (it.descEn || it.desc) : it.desc;
+        const safeImg = safeUrl(it.img, '');
+        const safeId = escHtml(it.id);
         return `
           <div class="group p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-[#C59B27]/60 shadow-xs flex items-center gap-3.5 transition">
             <div class="cutout-stage w-20 h-20 rounded-2xl flex items-center justify-center p-2 shrink-0">
-              <img src="${it.img}" alt="${name}" class="cutout-img w-16 h-16 object-contain" />
+              <img src="${escHtml(safeImg)}" alt="${escHtml(name)}" class="cutout-img w-16 h-16 object-contain" />
             </div>
             <div class="flex-1 min-w-0">
-              <div class="font-outfit font-extrabold text-xs sm:text-sm text-slate-900 leading-snug line-clamp-1">${name}</div>
-              <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${desc || ''}</p>
+              <div class="font-outfit font-extrabold text-xs sm:text-sm text-slate-900 leading-snug line-clamp-1">${escHtml(name)}</div>
+              <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escHtml(desc || '')}</p>
               <div class="flex items-center justify-between gap-2 mt-2">
-                <span class="font-outfit font-black text-xs text-[#9E720C]">${formatMoney(it.price)}</span>
+                <span class="font-outfit font-black text-xs text-[#9E720C]">${escHtml(formatMoney(it.price))}</span>
                 ${qty === 0 ? `
-                  <button type="button" onclick="changeAddonQty('${it.id}', 1)" class="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition">${t.addItemBtn}</button>
+                  <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition">${escHtml(t.addItemBtn)}</button>
                 ` : `
                   <div class="flex items-center gap-1.5 bg-[#FEF9EC] border border-[#C59B27]/50 rounded-xl px-1.5 py-0.5">
-                    <button type="button" onclick="changeAddonQty('${it.id}', -1)" class="w-6 h-6 rounded-lg bg-white font-black text-slate-800">−</button>
+                    <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, -1)" class="w-6 h-6 rounded-lg bg-white font-black text-slate-800">−</button>
                     <span class="font-outfit font-extrabold text-xs px-1">${qty}</span>
-                    <button type="button" onclick="changeAddonQty('${it.id}', 1)" class="w-6 h-6 rounded-lg bg-gold-lux text-white font-black">+</button>
+                    <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="w-6 h-6 rounded-lg bg-gold-lux text-white font-black">+</button>
                   </div>
                 `}
               </div>
@@ -3529,22 +3636,22 @@
       let rows = cartTables.map(tid => {
         const tb = state.tables.find(x => x.id === tid);
         const ms = tb ? getEffectiveTablePricing(tb).minSpend : 0;
-        return `<div class="flex justify-between font-bold text-slate-800"><span>${t.sumTablePrefix} ${tid} (${formatDisplayDate(state.selectedDate)})</span><span>${formatMoney(ms)}</span></div>`;
+        return `<div class="flex justify-between font-bold text-slate-800"><span>${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(formatDisplayDate(state.selectedDate))})</span><span>${escHtml(formatMoney(ms))}</span></div>`;
       });
       Object.entries(cartAddons).forEach(([id, q]) => {
         const it = state.fbAddons.find(x => x.id === id);
         if (!it) return;
         const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
-        rows.push(`<div class="flex justify-between text-slate-600"><span>${name} ×${q}</span><span class="font-bold">${formatMoney(it.price * q)}</span></div>`);
+        rows.push(`<div class="flex justify-between text-slate-600"><span>${escHtml(name)} ×${Number(q) || 0}</span><span class="font-bold">${escHtml(formatMoney(it.price * q))}</span></div>`);
       });
-      itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${t.sumEmpty}</div>`;
+      itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${escHtml(t.sumEmpty)}</div>`;
 
       const { gross, discount, net, payable } = computeOrderTotals();
       totBox.innerHTML = `
-        <div class="flex justify-between text-slate-500"><span>${t.sumSubtotal}</span><span class="font-bold">${formatMoney(gross)}</span></div>
-        ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>${t.sumDiscount} (${appliedPromo.code})</span><span>-${formatMoney(discount)}</span></div>` : ''}
-        <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>${t.sumTotal}</span><span>${formatMoney(net)}</span></div>
-        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${t.sumDueNow} (${depositPercent}%)</span><span>${formatMoney(payable)}</span></div>
+        <div class="flex justify-between text-slate-500"><span>${escHtml(t.sumSubtotal)}</span><span class="font-bold">${escHtml(formatMoney(gross))}</span></div>
+        ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>${escHtml(t.sumDiscount)} (${escHtml(appliedPromo.code)})</span><span>-${escHtml(formatMoney(discount))}</span></div>` : ''}
+        <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>${escHtml(t.sumTotal)}</span><span>${escHtml(formatMoney(net))}</span></div>
+        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${escHtml(t.sumDueNow)} (${depositPercent}%)</span><span>${escHtml(formatMoney(payable))}</span></div>
       `;
     }
 
@@ -3565,15 +3672,14 @@
       const email = document.getElementById('ckEmail').value.trim();
       const occasion = document.getElementById('ckOccasion').value;
       const privacyConsentAt = Date.now();
-      const { net, payable } = computeOrderTotals();
+      let { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
 
       if (convexClient && convexApi && cartTables.length) {
         try {
-          const addonList = Object.entries(cartAddons).map(([id, qty]) => {
-            const it = (state.fbAddons || []).find(x => x.id === id);
-            return { id, qty: Number(qty) || 1, unitPrice: it ? Number(it.price) || 0 : 0 };
-          });
+          const addonList = Object.entries(cartAddons)
+            .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
+            .filter(a => a.qty >= 1);
           const res = await convexClient.mutation(convexApi.bookings.holdTablesAndCreateOrder, {
             date: state.selectedDate,
             tableCodes: [...cartTables],
@@ -3586,10 +3692,8 @@
             privacyConsentAt
           });
           orderId = res.orderCode;
-          await convexClient.mutation(convexApi.bookings.confirmOrderPayment, {
-            orderCode: orderId,
-            gatewayTxnRef: `${paymentMethod.toUpperCase()}-${Date.now()}`
-          });
+          if (typeof res.netAmount === 'number') net = res.netAmount;
+          if (typeof res.payableAmount === 'number') payable = res.payableAmount;
         } catch (err) {
           const msg = String(err && (err.data || err.message || err));
           if (msg.includes('TABLE_UNAVAILABLE')) {
@@ -3597,11 +3701,21 @@
             showToast(t.tableConflictToast(code.trim()));
             return;
           }
-          console.warn('[Convex] Booking mutation fallback:', err);
+          if (msg.includes('INVALID_TABLE_COUNT')) {
+            showToast(t.maxTablesToast);
+            return;
+          }
+          if (msg.includes('INVALID_')) {
+            showToast(t.invalidBookingToast);
+            return;
+          }
+          console.warn('[Convex] Booking mutation error:', err);
+          showToast(t.invalidBookingToast);
+          return;
         }
       }
 
-      cartTables.forEach(tid => setTableStatus(tid, 'reserved', state.selectedDate, !(convexClient && convexApi)));
+      cartTables.forEach(tid => setTableStatus(tid, 'holding', state.selectedDate));
       const booking = {
         id: orderId,
         date: state.selectedDate,
@@ -3615,25 +3729,31 @@
         paymentMethod,
         total: net,
         paid: payable,
+        status: 'PENDING',
         createdAt: new Date().toISOString()
       };
       state.bookings.unshift(booking);
 
+      const qrTitleEl = document.getElementById('qrSuccessTitle');
+      const qrSubEl = document.getElementById('qrSuccessSub');
+      if (qrTitleEl) qrTitleEl.textContent = t.qrPendingTitle;
+      if (qrSubEl) qrSubEl.textContent = t.qrPendingSub;
+
       const qrCard = document.getElementById('qrTicketCard');
       if (qrCard) {
         qrCard.innerHTML = `
-          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <div>
-              <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${t.qrCodeLbl}</div>
-              <div class="font-outfit font-black text-lg text-slate-900">${orderId}</div>
+              <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(t.qrCodeLbl)}</div>
+              <div class="font-outfit font-black text-lg text-slate-900">${escHtml(orderId)}</div>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">${t.qrStatusConfirmed}</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] text-right">${escHtml(t.qrStatusPending)}</span>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs">
-            <div><span class="text-slate-400">${t.qrGuestLbl}</span> <strong class="text-slate-900">${name}</strong></div>
-            <div><span class="text-slate-400">${t.qrDateLbl}</span> <strong class="text-slate-900">${formatDisplayDate(state.selectedDate)}</strong></div>
-            <div><span class="text-slate-400">${t.qrTableLbl}</span> <strong class="text-[#9E720C]">${booking.tables.join(', ') || t.fbOrderFallback}</strong></div>
-            <div><span class="text-slate-400">${t.qrPaidLbl}</span> <strong class="text-emerald-600">${formatMoney(payable)}</strong></div>
+            <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(name)}</strong></div>
+            <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(state.selectedDate))}</strong></div>
+            <div><span class="text-slate-400">${escHtml(t.qrTableLbl)}</span> <strong class="text-[#9E720C]">${escHtml(booking.tables.join(', ') || t.fbOrderFallback)}</strong></div>
+            <div><span class="text-slate-400">${escHtml(t.qrPaidLbl)}</span> <strong class="text-[#9E720C]">${escHtml(formatMoney(payable))}</strong></div>
           </div>
         `;
       }
@@ -3690,7 +3810,7 @@
       const email = provider === 'google' ? 'vip.guest@gmail.com' : 'member.meta@facebook.com';
       const existing = state.registeredUsers.find(u => u.email === email);
       if (existing) {
-        state.currentUser = { ...existing };
+        state.currentUser = sanitizeUserForSession(existing);
       } else {
         state.currentUser = {
           email,
@@ -3715,7 +3835,7 @@
       else openProfileSummaryView();
     }
 
-    function handleEmailAuthSubmit(e) {
+    async function handleEmailAuthSubmit(e) {
       e.preventDefault();
       const t = I18N[state.lang];
       const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
@@ -3738,9 +3858,12 @@
         const parts = fullName.split(' ');
         const lastName = parts.pop() || '';
         const firstName = parts.join(' ') || lastName;
+        const passSalt = randomLocalSalt();
+        const passHash = await hashLocalPassword(passSalt, pass);
         const userObj = {
           email,
-          pass,
+          passSalt,
+          passHash,
           provider: 'Email',
           name: fullName,
           firstName,
@@ -3755,20 +3878,26 @@
         };
         state.registeredUsers = state.registeredUsers.filter(u => u.email !== email);
         state.registeredUsers.push(userObj);
-        state.currentUser = { ...userObj };
+        state.currentUser = sanitizeUserForSession(userObj);
       } else {
         const found = state.registeredUsers.find(u => u.email === email);
         if (found) {
-          if (found.pass && found.pass !== pass) {
-            errBox.textContent = t.authErrWrongCreds;
-            errBox.classList.remove('hidden');
-            return;
+          if (found.passHash && found.passSalt) {
+            const candidateHash = await hashLocalPassword(found.passSalt, pass);
+            if (candidateHash !== found.passHash) {
+              errBox.textContent = t.authErrWrongCreds;
+              errBox.classList.remove('hidden');
+              return;
+            }
           }
-          state.currentUser = { ...found };
+          state.currentUser = sanitizeUserForSession(found);
         } else {
-          state.currentUser = {
+          const passSalt = randomLocalSalt();
+          const passHash = await hashLocalPassword(passSalt, pass);
+          const newUser = {
             email,
-            pass,
+            passSalt,
+            passHash,
             provider: 'Email',
             name: email.split('@')[0],
             firstName: '',
@@ -3781,7 +3910,8 @@
             nationality: 'Vietnam',
             profileCompleted: false
           };
-          state.registeredUsers.push({ ...state.currentUser });
+          state.registeredUsers.push(newUser);
+          state.currentUser = sanitizeUserForSession(newUser);
         }
       }
 
@@ -3852,7 +3982,7 @@
       };
 
       const idx = state.registeredUsers.findIndex(u => u.email === state.currentUser.email);
-      if (idx >= 0) state.registeredUsers[idx] = { ...state.currentUser };
+      if (idx >= 0) state.registeredUsers[idx] = { ...state.registeredUsers[idx], ...state.currentUser };
       else state.registeredUsers.push({ ...state.currentUser });
 
       saveState();
@@ -3879,15 +4009,18 @@
       const myList = document.getElementById('profileBookingsList');
       const mine = (state.bookings || []).filter(b => b.email?.toLowerCase() === u.email?.toLowerCase());
       if (myList) {
-        myList.innerHTML = mine.length ? mine.map(b => `
+        myList.innerHTML = mine.length ? mine.map(b => {
+          const isPending = b.status === 'PENDING';
+          return `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
             <div>
-              <div class="font-outfit font-extrabold text-slate-900">${b.id} • ${b.tables.join(', ') || t.fbOrderFallback}</div>
-              <div class="text-[11px] text-slate-500">${formatDisplayDate(b.date)} • ${formatMoney(b.paid)}</div>
+              <div class="font-outfit font-extrabold text-slate-900">${escHtml(b.id)} • ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}</div>
+              <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))} • ${escHtml(formatMoney(b.paid))}</div>
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-[10px]">${t.paidBadge}</span>
+            <span class="px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'} font-extrabold text-[10px]">${escHtml(isPending ? t.pendingBadge : t.paidBadge)}</span>
           </div>
-        `).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${t.noBookingsYet}</div>`;
+        `;
+        }).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${escHtml(t.noBookingsYet)}</div>`;
       }
     }
 
@@ -3928,12 +4061,12 @@
         return `
           <div class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">
             <div>
-              <div class="font-outfit font-extrabold text-sm text-slate-900">${tkName}</div>
-              <p class="text-[11px] text-slate-500 mt-1">${tkDesc}</p>
+              <div class="font-outfit font-extrabold text-sm text-slate-900">${escHtml(tkName)}</div>
+              <p class="text-[11px] text-slate-500 mt-1">${escHtml(tkDesc)}</p>
             </div>
             <div class="text-right shrink-0">
-              <div class="font-outfit font-black text-sm text-[#9E720C]">${formatMoney(tk.price)}</div>
-              <button type="button" onclick="closeModal('infoModal'); openCartModal(2);" class="mt-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-[11px]">${t.bookTicketBtn}</button>
+              <div class="font-outfit font-black text-sm text-[#9E720C]">${escHtml(formatMoney(tk.price))}</div>
+              <button type="button" onclick="closeModal('infoModal'); openCartModal(2);" class="mt-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-[11px]">${escHtml(t.bookTicketBtn)}</button>
             </div>
           </div>
         `;
@@ -3948,14 +4081,15 @@
       document.getElementById('infoModalBody').innerHTML = (state.promos || []).map(pr => {
         const prTitle = state.lang === 'en' ? (pr.titleEn || localizeDynamicText(pr.title, 'en')) : pr.title;
         const prDesc = state.lang === 'en' ? (pr.descEn || localizeDynamicText(pr.desc, 'en')) : pr.desc;
+        const safeCode = escHtml(pr.code);
         return `
           <div class="p-4 rounded-2xl bg-[#FEF9EC] border border-[#C59B27]/40 flex items-center justify-between gap-3">
             <div>
-              <span class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-extrabold text-[10px]">${pr.code} (-${pr.discountPercent}%)</span>
-              <div class="font-outfit font-extrabold text-sm text-slate-900 mt-1.5">${prTitle}</div>
-              <p class="text-[11px] text-slate-600 mt-0.5">${prDesc}</p>
+              <span class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-extrabold text-[10px]">${safeCode} (-${Number(pr.discountPercent) || 0}%)</span>
+              <div class="font-outfit font-extrabold text-sm text-slate-900 mt-1.5">${escHtml(prTitle)}</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">${escHtml(prDesc)}</p>
             </div>
-            <button type="button" onclick="document.getElementById('promoCodeInput').value='${pr.code}'; closeModal('infoModal'); openCartModal(2); applyPromoCode();" class="px-3.5 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs shrink-0">${t.usePromoBtn}</button>
+            <button type="button" data-promo-code="${safeCode}" onclick="document.getElementById('promoCodeInput').value=this.dataset.promoCode; closeModal('infoModal'); openCartModal(2); applyPromoCode();" class="px-3.5 py-2 rounded-xl bg-gold-lux text-white font-extrabold text-xs shrink-0">${escHtml(t.usePromoBtn)}</button>
           </div>
         `;
       }).join('');
@@ -3969,17 +4103,17 @@
       const zonesHtml = Object.values(state.zones).map(z => `
         <div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full" style="background:${z.color}"></span>
-            <span class="font-extrabold text-slate-900">${state.lang === 'en' ? z.nameEn : z.nameVi}</span>
+            <span class="w-3 h-3 rounded-full" style="background:${safeCssColor(z.color)}"></span>
+            <span class="font-extrabold text-slate-900">${escHtml(state.lang === 'en' ? z.nameEn : z.nameVi)}</span>
           </div>
-          <span class="font-outfit font-black text-[#9E720C]">${formatMoney(z.minSpend)}</span>
+          <span class="font-outfit font-black text-[#9E720C]">${escHtml(formatMoney(z.minSpend))}</span>
         </div>
       `).join('');
-      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${state.lang === 'en' ? localizeDynamicText(r, 'en') : r}</span></li>`).join('');
+      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${escHtml(state.lang === 'en' ? localizeDynamicText(r, 'en') : r)}</span></li>`).join('');
       document.getElementById('infoModalBody').innerHTML = `
         <div class="space-y-2">${zonesHtml}</div>
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mt-3">
-          <div class="font-outfit font-extrabold text-xs uppercase text-slate-800">${t.generalRulesHead}</div>
+          <div class="font-outfit font-extrabold text-xs uppercase text-slate-800">${escHtml(t.generalRulesHead)}</div>
           <ul class="space-y-1.5 text-slate-600">${rulesHtml}</ul>
         </div>
       `;
@@ -4185,17 +4319,7 @@
         convexApi = window.convex.anyApi;
         convexClient = new window.convex.ConvexClient(CONVEX_DEPLOYMENT_URL);
 
-        // 1. Seed 123 tables idempotently into Convex 	ables
-        const seedPayload = (state.tables || []).map(tb => ({
-          tableCode: tb.id,
-          zone: tb.zone,
-          minSpend: getEffectiveTablePricing(tb).minSpend,
-          capacity: tb.capacity || 4
-        }));
-        convexClient.mutation(convexApi.bookings.seedTables, { tables: seedPayload })
-          .catch(err => console.warn('[Convex] seedTables error:', err));
-
-        // 2. Real-time subscription for all Admin-managed site config (tables, zones, prices, menu, events, promos)
+        // 1. Real-time subscription for all Admin-managed site config (tables, zones, prices, menu, events, promos)
         convexUnsubConfig = convexClient.onUpdate(
           convexApi.admin.getPublicSiteConfig,
           {},

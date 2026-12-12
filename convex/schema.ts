@@ -71,5 +71,15 @@ export default defineSchema({
     role: v.union(v.literal("owner"), v.literal("staff")),
     expiresAt: v.number(),
     createdAt: v.number(),
-  }).index("by_token", ["token"]),
+  })
+    .index("by_token", ["token"])
+    .index("by_username", ["username"])
+    .index("by_expiresAt", ["expiresAt"]),
+
+  adminLoginAttempts: defineTable({
+    username: v.string(),
+    failedCount: v.number(),
+    windowStart: v.number(),
+    lockedUntil: v.optional(v.number()),
+  }).index("by_username", ["username"]),
 });

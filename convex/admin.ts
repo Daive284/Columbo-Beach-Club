@@ -1,10 +1,19 @@
-import { query, mutation, MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  query,
+  mutation,
+  internalMutation,
+  MutationCtx,
+  QueryCtx,
+} from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const HOLD_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_FAILED_LOGINS = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+const PBKDF2_ITERATIONS = 100000;
 const DEFAULT_ADMIN_USERNAME = "admin";
-const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_INIT_PASSWORD || "Columbo@2026";
 
 const ALLOWED_CONFIG_KEYS = new Set([
   "tables",
@@ -24,12 +33,63 @@ function randomHex(byteLength: number): string {
     .join("");
 }
 
-async function hashPassword(salt: string, password: string): Promise<string> {
+async function hashPasswordLegacyV1(
+  salt: string,
+  password: string
+): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${password}:columbo-admin-v1`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function hashPasswordPbkdf2(
+  salt: string,
+  password: string,
+  iterations = PBKDF2_ITERATIONS
+): Promise<string> {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: enc.encode(`${salt}:columbo-admin-v2`),
+      iterations,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    256
+  );
+  const hex = Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `pbkdf2_sha256$${iterations}$${hex}`;
+}
+
+async function verifyPassword(
+  salt: string,
+  password: string,
+  storedHash: string
+): Promise<{ valid: boolean; needsUpgrade: boolean }> {
+  if (storedHash.startsWith("pbkdf2_sha256$")) {
+    const parts = storedHash.split("$");
+    const iter = Number(parts[1]) || PBKDF2_ITERATIONS;
+    const candidate = await hashPasswordPbkdf2(salt, password, iter);
+    return {
+      valid: constantTimeEqual(candidate, storedHash),
+      needsUpgrade: iter < PBKDF2_ITERATIONS,
+    };
+  }
+  const legacyCandidate = await hashPasswordLegacyV1(salt, password);
+  const valid = constantTimeEqual(legacyCandidate, storedHash);
+  return { valid, needsUpgrade: valid };
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -44,8 +104,12 @@ function constantTimeEqual(a: string, b: string): boolean {
 async function ensureDefaultAdminExists(ctx: MutationCtx) {
   const anyAdmin = await ctx.db.query("adminUsers").first();
   if (anyAdmin) return;
+  const initPassword = (process.env.ADMIN_INIT_PASSWORD || "").trim();
+  if (!initPassword || initPassword.length < 8) {
+    throw new ConvexError("ADMIN_NOT_INITIALIZED");
+  }
   const salt = randomHex(16);
-  const passwordHash = await hashPassword(salt, DEFAULT_ADMIN_PASSWORD);
+  const passwordHash = await hashPasswordPbkdf2(salt, initPassword);
   await ctx.db.insert("adminUsers", {
     username: DEFAULT_ADMIN_USERNAME,
     displayName: "Quản trị Columbo Beach",
@@ -54,6 +118,46 @@ async function ensureDefaultAdminExists(ctx: MutationCtx) {
     passwordHash,
     createdAt: Date.now(),
   });
+}
+
+async function recordFailedLoginAttempt(
+  ctx: MutationCtx,
+  normalizedUser: string,
+  now: number
+) {
+  const existing = await ctx.db
+    .query("adminLoginAttempts")
+    .withIndex("by_username", (q) => q.eq("username", normalizedUser))
+    .unique();
+
+  if (!existing) {
+    await ctx.db.insert("adminLoginAttempts", {
+      username: normalizedUser,
+      failedCount: 1,
+      windowStart: now,
+    });
+    return;
+  }
+
+  const windowExpired = now - existing.windowStart > LOGIN_WINDOW_MS;
+  const nextCount = windowExpired ? 1 : existing.failedCount + 1;
+  const nextWindowStart = windowExpired ? now : existing.windowStart;
+  const lockedUntil =
+    nextCount >= MAX_FAILED_LOGINS ? now + LOCKOUT_DURATION_MS : undefined;
+
+  await ctx.db.patch(existing._id, {
+    failedCount: nextCount,
+    windowStart: nextWindowStart,
+    lockedUntil,
+  });
+}
+
+async function clearLoginAttempts(ctx: MutationCtx, normalizedUser: string) {
+  const existing = await ctx.db
+    .query("adminLoginAttempts")
+    .withIndex("by_username", (q) => q.eq("username", normalizedUser))
+    .unique();
+  if (existing) await ctx.db.delete(existing._id);
 }
 
 async function requireAdminSession(
@@ -169,22 +273,54 @@ export const login = mutation({
     password: v.string(),
   },
   handler: async (ctx, { username, password }) => {
+    const now = Date.now();
     await ensureDefaultAdminExists(ctx);
 
     const normalizedUser = username.trim().toLowerCase();
+    if (!normalizedUser || !password) {
+      throw new ConvexError("INVALID_CREDENTIALS");
+    }
+
+    const attempt = await ctx.db
+      .query("adminLoginAttempts")
+      .withIndex("by_username", (q) => q.eq("username", normalizedUser))
+      .unique();
+    if (attempt && attempt.lockedUntil && attempt.lockedUntil > now) {
+      throw new ConvexError("TOO_MANY_ATTEMPTS");
+    }
+
     const user = await ctx.db
       .query("adminUsers")
       .withIndex("by_username", (q) => q.eq("username", normalizedUser))
       .unique();
 
-    if (!user) throw new ConvexError("INVALID_CREDENTIALS");
-
-    const candidateHash = await hashPassword(user.salt, password);
-    if (!constantTimeEqual(candidateHash, user.passwordHash)) {
+    if (!user) {
+      await recordFailedLoginAttempt(ctx, normalizedUser, now);
       throw new ConvexError("INVALID_CREDENTIALS");
     }
 
-    const now = Date.now();
+    const verification = await verifyPassword(
+      user.salt,
+      password,
+      user.passwordHash
+    );
+    if (!verification.valid) {
+      await recordFailedLoginAttempt(ctx, normalizedUser, now);
+      throw new ConvexError("INVALID_CREDENTIALS");
+    }
+
+    await clearLoginAttempts(ctx, normalizedUser);
+
+    // Transparently upgrade legacy SHA-256 hashes to PBKDF2-SHA256 (100k rounds)
+    if (verification.needsUpgrade) {
+      const freshSalt = randomHex(16);
+      const upgradedHash = await hashPasswordPbkdf2(freshSalt, password);
+      await ctx.db.patch(user._id, {
+        salt: freshSalt,
+        passwordHash: upgradedHash,
+      });
+    }
+
     const token = randomHex(32);
     const expiresAt = now + SESSION_TTL_MS;
 
@@ -254,7 +390,7 @@ export const changePassword = mutation({
   },
   handler: async (ctx, { token, currentPassword, newPassword }) => {
     const session = await requireAdminSession(ctx, token);
-    if (newPassword.trim().length < 6) {
+    if (newPassword.trim().length < 8) {
       throw new ConvexError("PASSWORD_TOO_SHORT");
     }
 
@@ -264,18 +400,74 @@ export const changePassword = mutation({
       .unique();
     if (!user) throw new ConvexError("UNAUTHORIZED");
 
-    const currentHash = await hashPassword(user.salt, currentPassword);
-    if (!constantTimeEqual(currentHash, user.passwordHash)) {
+    const verification = await verifyPassword(
+      user.salt,
+      currentPassword,
+      user.passwordHash
+    );
+    if (!verification.valid) {
       throw new ConvexError("WRONG_CURRENT_PASSWORD");
     }
 
     const newSalt = randomHex(16);
-    const newHash = await hashPassword(newSalt, newPassword);
+    const newHash = await hashPasswordPbkdf2(newSalt, newPassword);
     await ctx.db.patch(user._id, {
       salt: newSalt,
       passwordHash: newHash,
     });
-    return { ok: true };
+
+    // Revoke ALL existing admin sessions for this account and issue a fresh token
+    const existingSessions = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_username", (q) => q.eq("username", user.username))
+      .collect();
+    for (const s of existingSessions) {
+      await ctx.db.delete(s._id);
+    }
+
+    const now = Date.now();
+    const newToken = randomHex(32);
+    const expiresAt = now + SESSION_TTL_MS;
+    await ctx.db.insert("adminSessions", {
+      token: newToken,
+      username: user.username,
+      role: user.role,
+      expiresAt,
+      createdAt: now,
+    });
+
+    return { ok: true, token: newToken, expiresAt };
+  },
+});
+
+export const cleanupExpiredSessions = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const expiredSessions = await ctx.db
+      .query("adminSessions")
+      .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now))
+      .collect();
+
+    for (const s of expiredSessions) {
+      await ctx.db.delete(s._id);
+    }
+
+    const staleCutoff = now - 24 * 60 * 60 * 1000;
+    const allAttempts = await ctx.db.query("adminLoginAttempts").collect();
+    let cleanedAttempts = 0;
+    for (const a of allAttempts) {
+      const expiredLock = !a.lockedUntil || a.lockedUntil <= now;
+      if (expiredLock && a.windowStart < staleCutoff) {
+        await ctx.db.delete(a._id);
+        cleanedAttempts++;
+      }
+    }
+
+    return {
+      cleanedSessions: expiredSessions.length,
+      cleanedAttempts,
+    };
   },
 });
 
@@ -374,6 +566,11 @@ export const seedSiteConfigIfEmpty = mutation({
         });
         inserted++;
       }
+    }
+
+    const existingTables = await ctx.db.query("tables").first();
+    if (!existingTables && Array.isArray(sections.tables)) {
+      await syncConvexTablesFromConfig(ctx, sections.tables, sections.zones);
     }
 
     return { inserted };
