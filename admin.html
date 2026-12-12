@@ -1134,7 +1134,15 @@
         });
         if (successMsg) showToast(successMsg);
       } catch (err) {
-        showToast('Lưu thất bại: ' + (err?.message || 'Lỗi kết nối'), true);
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TABLE_HAS_FUTURE_BOOKINGS:')) {
+          const parts = msg.split('TABLE_HAS_FUTURE_BOOKINGS:')[1].split(':');
+          showToast(`Không thể xóa bàn ${parts[0]} vì đang có khách giữ/đặt ngày ${parts[1] || ''}!`, true);
+        } else if (msg.includes('EMPTY_TABLES_CONFIG')) {
+          showToast('Không thể lưu danh sách bàn trống!', true);
+        } else {
+          showToast('Lưu thất bại: ' + (err?.message || 'Lỗi kết nối'), true);
+        }
       }
     }
 
@@ -1784,6 +1792,11 @@
                       : o.status === 'PENDING'
                       ? 'bg-amber-50 text-amber-800 border-amber-200'
                       : 'bg-stone-100 text-stone-500 border-stone-200';
+                    const issueBadge = o.paymentIssue === 'LATE_PAID_CONFLICT'
+                      ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-extrabold">⚠ Trễ giờ &amp; trùng bàn</div>`
+                      : o.paymentIssue === 'UNDERPAID'
+                      ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-extrabold">⚠ Chuyển thiếu cọc (${formatMoney(o.paidAmount || 0)})</div>`
+                      : '';
                     return `
                       <tr class="hover:bg-amber-50/50 transition">
                         <td class="px-4 py-3">
@@ -1805,11 +1818,12 @@
                           <div class="text-[10px] text-stone-500">Tổng Net: ${formatMoney(o.netAmount)}</div>
                         </td>
                         <td class="px-4 py-3">
-                          <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${badgeCls}">${o.status}</span>
+                          <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${badgeCls}">${escHtml(o.status)}</span>
+                          ${issueBadge}
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                           ${o.status !== 'PAID' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'PAID')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">Duyệt PAID</button>` : ''}
-                          ${o.status !== 'EXPIRED' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'EXPIRED')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px] transition">Hủy &amp; Nhả bàn</button>` : ''}
+                          ${o.status !== 'EXPIRED' && o.status !== 'CANCELLED' ? `<button type="button" onclick="changeOrderStatus('${escHtml(o.orderCode)}', 'CANCELLED')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px] transition">Hủy &amp; Nhả bàn</button>` : ''}
                         </td>
                       </tr>
                     `;
@@ -1829,7 +1843,13 @@
         await convexClient.mutation(convexApi.admin.updateOrderStatus, { token: session.token, orderCode, status });
         showToast(status === 'PAID' ? `Đã duyệt đơn ${orderCode} → PAID` : `Đã hủy đơn ${orderCode} & nhả bàn!`);
       } catch (err) {
-        showToast('Không thể cập nhật đơn: ' + (err?.message || ''), true);
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TABLE_CONFLICT_ANOTHER_ORDER:')) {
+          const parts = msg.split('TABLE_CONFLICT_ANOTHER_ORDER:')[1].split(':');
+          showToast(`Không thể duyệt! Bàn ${parts[0]} đang được giữ/đặt bởi đơn ${parts[1] || 'khác'}.`, true);
+        } else {
+          showToast('Không thể cập nhật đơn: ' + (err?.message || ''), true);
+        }
       }
     }
 

@@ -1,4 +1,9 @@
-import { query, mutation, internalMutation } from "./_generated/server";
+import {
+  query,
+  mutation,
+  internalMutation,
+  MutationCtx,
+} from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v, ConvexError } from "convex/values";
 
@@ -7,6 +12,9 @@ const MAX_TABLES_PER_ORDER = 5;
 const MAX_ADDON_ITEMS = 30;
 const MAX_ADDON_QTY = 50;
 const MAX_BOOKING_DAYS_AHEAD = 365;
+const MAX_ACTIVE_PENDING_PER_CONTACT = 2;
+const BOOKING_COOLDOWN_MS = 3000; // 3 seconds between distinct orders per contact
+const OLD_LOCK_RETENTION_DAYS = 30;
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const DEFAULT_FB_PRICE_CATALOG: Record<string, number> = {
@@ -41,14 +49,42 @@ function isValidIsoDate(dateStr: string): boolean {
   );
 }
 
-function generateOrderCode(nowMs: number): string {
-  const bytes = new Uint8Array(4);
+function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
-  const suffix = Array.from(bytes)
+  return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase();
-  return `CLB-${nowMs}-${suffix}`;
+    .join("");
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function generateOrderCode(nowMs: number): string {
+  return `CLB-${nowMs}-${randomHex(4).toUpperCase()}`;
+}
+
+async function writeBookingAudit(
+  ctx: MutationCtx,
+  entry: {
+    action: string;
+    orderCode?: string;
+    tableCode?: string;
+    date?: string;
+    actor: string;
+    details?: string;
+  }
+) {
+  await ctx.db.insert("bookingAuditLogs", {
+    ...entry,
+    createdAt: Date.now(),
+  });
 }
 
 // ============================================================================
@@ -82,13 +118,17 @@ export const getTableStatusesByDate = query({
 });
 
 /**
- * Lấy trạng thái tất cả bàn trên mọi ngày (đồng bộ sơ đồ, thanh 5 ngày và lịch tháng real-time).
+ * Lấy trạng thái tất cả bàn từ hôm nay trở đi (dùng index by_date, không quét dữ liệu quá khứ).
  */
 export const getAllTableStatuses = query({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
-    const locks = await ctx.db.query("tableLocks").collect();
+    const todayVn = getVietnamTodayIso(now);
+    const locks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_date", (q) => q.gte("date", todayVn))
+      .collect();
     const byDate: Record<string, Record<string, "holding" | "reserved">> = {};
 
     for (const lk of locks) {
@@ -113,13 +153,50 @@ export const getAllTables = query({
   },
 });
 
+/**
+ * Theo dõi trạng thái đơn đặt bàn real-time dành riêng cho khách tạo đơn (xác thực bằng orderSecret).
+ */
+export const getGuestOrderStatus = query({
+  args: {
+    orderCode: v.string(),
+    orderSecret: v.string(),
+  },
+  handler: async (ctx, { orderCode, orderSecret }) => {
+    const trimmedCode = orderCode.trim();
+    const trimmedSecret = orderSecret.trim();
+    if (!trimmedCode || !trimmedSecret) return null;
+
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_orderCode", (q) => q.eq("orderCode", trimmedCode))
+      .unique();
+    if (!order || !order.orderSecret) return null;
+    if (!constantTimeEqual(trimmedSecret, order.orderSecret)) return null;
+
+    const now = Date.now();
+    const effectiveStatus =
+      order.status === "PENDING" && order.holdUntil <= now
+        ? "EXPIRED"
+        : order.status;
+
+    return {
+      orderCode: order.orderCode,
+      date: order.date,
+      tableCodes: order.tableCodes,
+      status: effectiveStatus,
+      payableAmount: order.payableAmount,
+      netAmount: order.netAmount,
+      holdUntil: order.holdUntil,
+      paymentIssue: order.paymentIssue,
+      serverNow: now,
+    };
+  },
+});
+
 // ============================================================================
 // INTERNAL SEED MUTATION (NOT EXPOSED TO PUBLIC CLIENTS)
 // ============================================================================
 
-/**
- * Đồng bộ / khởi tạo danh sách bàn mặc định (chỉ gọi nội bộ từ server/admin).
- */
 export const seedTables = internalMutation({
   args: {
     tables: v.array(
@@ -148,7 +225,7 @@ export const seedTables = internalMutation({
 });
 
 // ============================================================================
-// ATOMIC BOOKING & LOCKING MUTATIONS
+// ATOMIC BOOKING, IDEMPOTENCY, ANTI-SPAM & GUEST CANCEL MUTATIONS
 // ============================================================================
 
 export const holdTablesAndCreateOrder = mutation({
@@ -167,12 +244,33 @@ export const holdTablesAndCreateOrder = mutation({
     guestPhone: v.string(),
     guestEmail: v.string(),
     privacyConsentAt: v.optional(v.number()),
+    idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
     const holdUntil = now + HOLD_TTL_MS;
 
-    // 0. Strict Input & Business Logic Validation
+    // 0a. Idempotency Replay Check (prevents double-click / 4G retry duplicate orders & false conflicts)
+    const idempKey = args.idempotencyKey?.trim();
+    if (idempKey && idempKey.length > 0 && idempKey.length <= 128) {
+      const existingOrder = await ctx.db
+        .query("orders")
+        .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempKey))
+        .unique();
+      if (existingOrder) {
+        return {
+          orderCode: existingOrder.orderCode,
+          payableAmount: existingOrder.payableAmount,
+          netAmount: existingOrder.netAmount,
+          holdUntil: existingOrder.holdUntil,
+          status: existingOrder.status,
+          orderSecret: existingOrder.orderSecret,
+          idempotentReplay: true,
+        };
+      }
+    }
+
+    // 0b. Strict Input & Business Logic Validation
     const dateStr = args.date.trim();
     const todayVn = getVietnamTodayIso(now);
     const maxDateVn = addDaysToIso(todayVn, MAX_BOOKING_DAYS_AHEAD);
@@ -213,6 +311,40 @@ export const holdTablesAndCreateOrder = mutation({
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)
     ) {
       throw new ConvexError("INVALID_GUEST_EMAIL");
+    }
+
+    // 0c. Anti-Spam Active Hold Limit per Phone & Email (prevents mass-holding all 123 tables)
+    const [pendingByPhone, pendingByEmail] = await Promise.all([
+      ctx.db
+        .query("orders")
+        .withIndex("by_status_phone", (q) =>
+          q.eq("status", "PENDING").eq("guestPhone", guestPhone)
+        )
+        .collect(),
+      ctx.db
+        .query("orders")
+        .withIndex("by_status_email", (q) =>
+          q.eq("status", "PENDING").eq("guestEmail", guestEmail)
+        )
+        .collect(),
+    ]);
+
+    const activePendingMap = new Map<string, (typeof pendingByPhone)[number]>();
+    for (const o of [...pendingByPhone, ...pendingByEmail]) {
+      if (o.holdUntil > now) {
+        activePendingMap.set(o.orderCode, o);
+      }
+    }
+    const activePendingList = Array.from(activePendingMap.values());
+    if (activePendingList.length >= MAX_ACTIVE_PENDING_PER_CONTACT) {
+      throw new ConvexError("TOO_MANY_PENDING_ORDERS");
+    }
+    if (
+      activePendingList.some(
+        (o) => now - o._creationTime < BOOKING_COOLDOWN_MS
+      )
+    ) {
+      throw new ConvexError("BOOKING_RATE_LIMITED");
     }
 
     // 1. Atomic Read & Conflict Check (Serializable OCC in Convex)
@@ -283,8 +415,11 @@ export const holdTablesAndCreateOrder = mutation({
       mergedAddonQty.set(id, nextQty);
     }
 
-    const normalizedAddons: Array<{ id: string; qty: number; unitPrice: number }> =
-      [];
+    const normalizedAddons: Array<{
+      id: string;
+      qty: number;
+      unitPrice: number;
+    }> = [];
     for (const [id, qty] of mergedAddonQty.entries()) {
       const unitPrice = serverFbCatalog.get(id);
       if (unitPrice === undefined) {
@@ -325,6 +460,7 @@ export const holdTablesAndCreateOrder = mutation({
     const payableAmount = Math.round(netAmount * (args.depositPercent / 100));
 
     const orderCode = generateOrderCode(now);
+    const orderSecret = randomHex(24);
 
     // 3. Atomic Write Locks + Pending Order
     for (const code of uniqueTableCodes) {
@@ -353,6 +489,16 @@ export const holdTablesAndCreateOrder = mutation({
       status: "PENDING",
       holdUntil,
       privacyConsentAt: args.privacyConsentAt ?? now,
+      idempotencyKey: idempKey || undefined,
+      orderSecret,
+    });
+
+    await writeBookingAudit(ctx, {
+      action: "ORDER_CREATED",
+      orderCode,
+      date: dateStr,
+      actor: `guest:${guestEmail}`,
+      details: `tables=${uniqueTableCodes.join(",")}; payable=${payableAmount}`,
     });
 
     // 4. Schedule Exact 10-Minute TTL Auto-Release
@@ -362,45 +508,206 @@ export const holdTablesAndCreateOrder = mutation({
       { orderCode }
     );
 
-    return { orderCode, payableAmount, netAmount, holdUntil, status: "PENDING" };
+    return {
+      orderCode,
+      payableAmount,
+      netAmount,
+      holdUntil,
+      status: "PENDING",
+      orderSecret,
+    };
+  },
+});
+
+/**
+ * Cho phép khách tự hủy giữ chỗ PENDING của chính mình ngay lập tức (nhả bàn real-time).
+ */
+export const cancelPendingOrder = mutation({
+  args: {
+    orderCode: v.string(),
+    orderSecret: v.string(),
+  },
+  handler: async (ctx, { orderCode, orderSecret }) => {
+    const trimmedCode = orderCode.trim();
+    const trimmedSecret = orderSecret.trim();
+    if (!trimmedCode || !trimmedSecret) {
+      throw new ConvexError("UNAUTHORIZED");
+    }
+
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_orderCode", (q) => q.eq("orderCode", trimmedCode))
+      .unique();
+    if (!order || !order.orderSecret) {
+      throw new ConvexError("ORDER_NOT_FOUND");
+    }
+    if (!constantTimeEqual(trimmedSecret, order.orderSecret)) {
+      throw new ConvexError("UNAUTHORIZED");
+    }
+    if (order.status !== "PENDING") {
+      return { ok: true, status: order.status, alreadyFinal: true };
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(order._id, {
+      status: "CANCELLED",
+      cancelledAt: now,
+    });
+
+    const locks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_order", (q) => q.eq("orderCode", trimmedCode))
+      .collect();
+    for (const lk of locks) {
+      if (lk.status === "holding") {
+        await ctx.db.delete(lk._id);
+      }
+    }
+
+    await writeBookingAudit(ctx, {
+      action: "ORDER_CANCELLED_BY_GUEST",
+      orderCode: trimmedCode,
+      date: order.date,
+      actor: `guest:${order.guestEmail}`,
+      details: `releasedTables=${order.tableCodes.join(",")}`,
+    });
+
+    return { ok: true, orderCode: trimmedCode, status: "CANCELLED" };
   },
 });
 
 /**
  * Internal mutation gọi từ IPN Webhook đã xác thực HMAC (convex/http.ts).
+ * Hỗ trợ: kiểm tra thiếu tiền cọc (UNDERPAID) + tự khôi phục thanh toán trễ nếu bàn còn trống,
+ * hoặc gắn cờ LATE_PAID_CONFLICT (không bao giờ ghi đè bàn của khách khác).
  */
 export const markOrderPaid = internalMutation({
   args: {
     orderCode: v.string(),
     gatewayTxnRef: v.optional(v.string()),
+    paidAmount: v.optional(v.number()),
   },
-  handler: async (ctx, { orderCode, gatewayTxnRef }) => {
+  handler: async (ctx, { orderCode, gatewayTxnRef, paidAmount }) => {
+    const now = Date.now();
     const order = await ctx.db
       .query("orders")
       .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
       .unique();
-    if (!order || order.status === "PAID") return { ok: true, skipped: true };
-    if (order.status === "EXPIRED") {
-      return { ok: false, reason: "ORDER_EXPIRED" };
+    if (!order) return { ok: false, reason: "ORDER_NOT_FOUND" };
+    if (order.status === "PAID") return { ok: true, skipped: true };
+
+    const txnRef = gatewayTxnRef ?? `IPN-${now}`;
+
+    // 1. Verify paidAmount if gateway provided it
+    if (
+      typeof paidAmount === "number" &&
+      Number.isFinite(paidAmount) &&
+      paidAmount < order.payableAmount
+    ) {
+      await ctx.db.patch(order._id, {
+        paidAmount,
+        gatewayTxnRef: txnRef,
+        paymentIssue: "UNDERPAID",
+      });
+      await writeBookingAudit(ctx, {
+        action: "IPN_UNDERPAID",
+        orderCode,
+        date: order.date,
+        actor: "webhook:payment-ipn",
+        details: `received=${paidAmount}; expected=${order.payableAmount}; txn=${txnRef}`,
+      });
+      return {
+        ok: false,
+        reason: "UNDERPAID",
+        received: paidAmount,
+        expected: order.payableAmount,
+      };
     }
+
+    // 2. Atomic Conflict Check across all requested tables (critical for late IPN recovery)
+    const conflictTables: string[] = [];
+    const expiredLocksToDelete = [];
+    for (const code of order.tableCodes) {
+      const existing = await ctx.db
+        .query("tableLocks")
+        .withIndex("by_date_table", (q) =>
+          q.eq("date", order.date).eq("tableCode", code)
+        )
+        .unique();
+      if (existing && existing.orderCode !== orderCode) {
+        const isExpiredHold =
+          existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
+        if (isExpiredHold) {
+          expiredLocksToDelete.push(existing._id);
+        } else {
+          conflictTables.push(code);
+        }
+      }
+    }
+
+    if (conflictTables.length > 0) {
+      await ctx.db.patch(order._id, {
+        paidAmount: paidAmount ?? order.payableAmount,
+        gatewayTxnRef: txnRef,
+        paymentIssue: "LATE_PAID_CONFLICT",
+      });
+      await writeBookingAudit(ctx, {
+        action: "IPN_LATE_PAYMENT_CONFLICT",
+        orderCode,
+        date: order.date,
+        actor: "webhook:payment-ipn",
+        details: `conflictTables=${conflictTables.join(",")}; txn=${txnRef}`,
+      });
+      return { ok: false, reason: "LATE_PAID_CONFLICT", conflictTables };
+    }
+
+    for (const lockId of expiredLocksToDelete) {
+      await ctx.db.delete(lockId);
+    }
+
+    const wasLateRecovery =
+      order.status === "EXPIRED" || order.status === "CANCELLED";
 
     await ctx.db.patch(order._id, {
       status: "PAID",
-      gatewayTxnRef: gatewayTxnRef ?? `IPN-${Date.now()}`,
+      gatewayTxnRef: txnRef,
+      paidAmount: paidAmount ?? order.payableAmount,
+      paymentIssue: undefined,
     });
 
-    const locks = await ctx.db
+    const existingOrderLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_order", (q) => q.eq("orderCode", orderCode))
       .collect();
-    for (const lk of locks) {
+    const lockedSet = new Set(existingOrderLocks.map((l) => l.tableCode));
+
+    for (const lk of existingOrderLocks) {
       await ctx.db.patch(lk._id, {
         status: "reserved",
         holdUntil: undefined,
       });
     }
+    for (const code of order.tableCodes) {
+      if (!lockedSet.has(code)) {
+        await ctx.db.insert("tableLocks", {
+          date: order.date,
+          tableCode: code,
+          status: "reserved",
+          orderCode,
+          holdUntil: undefined,
+        });
+      }
+    }
 
-    return { ok: true, orderCode };
+    await writeBookingAudit(ctx, {
+      action: wasLateRecovery ? "IPN_LATE_PAYMENT_RECOVERED" : "IPN_ORDER_PAID",
+      orderCode,
+      date: order.date,
+      actor: "webhook:payment-ipn",
+      details: `paidAmount=${paidAmount ?? order.payableAmount}; txn=${txnRef}`,
+    });
+
+    return { ok: true, orderCode, recovered: wasLateRecovery };
   },
 });
 
@@ -421,6 +728,14 @@ export const releaseExpiredOrder = internalMutation({
     for (const lk of locks) {
       if (lk.status === "holding") await ctx.db.delete(lk._id);
     }
+
+    await writeBookingAudit(ctx, {
+      action: "ORDER_EXPIRED_AUTO",
+      orderCode,
+      date: order.date,
+      actor: "system:scheduler",
+      details: `tables=${order.tableCodes.join(",")}`,
+    });
   },
 });
 
@@ -455,5 +770,27 @@ export const cleanupExpiredHolds = internalMutation({
     }
 
     return { cleanedLocks: expiredLocks.length };
+  },
+});
+
+/**
+ * Cron chạy mỗi ngày: dọn dẹp tableLocks đã qua hơn 30 ngày để giữ tốc độ truy vấn ổn định lâu dài.
+ * (Giữ nguyên toàn bộ bảng orders để bảo toàn báo cáo doanh thu theo năm.)
+ */
+export const cleanupOldTableLocks = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const todayVn = getVietnamTodayIso(Date.now());
+    const cutoffDate = addDaysToIso(todayVn, -OLD_LOCK_RETENTION_DAYS);
+    const oldLocks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_date", (q) => q.lt("date", cutoffDate))
+      .take(500);
+
+    for (const lk of oldLocks) {
+      await ctx.db.delete(lk._id);
+    }
+
+    return { deletedOldLocks: oldLocks.length, cutoffDate };
   },
 });

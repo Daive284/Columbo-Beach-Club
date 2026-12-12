@@ -1634,7 +1634,20 @@
         pendingBadge: 'CHỜ XÁC NHẬN',
         tableConflictToast: (code) => `Bàn ${code} vừa có khách khác giữ/đặt!`,
         maxTablesToast: 'Mỗi đơn đặt tối đa 5 bàn. Vui lòng liên hệ lễ tân nếu đặt đoàn lớn!',
+        tooManyPendingToast: 'Bạn đang có 2 đơn giữ chỗ chờ thanh toán. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm!',
+        rateLimitedToast: 'Thao tác quá nhanh, vui lòng chờ vài giây rồi thử lại.',
         invalidBookingToast: 'Thông tin đặt bàn không hợp lệ. Vui lòng kiểm tra lại ngày, số bàn và thông tin liên hệ.',
+        qrConfirmedTitle: 'Đặt Bàn Đã Được Xác Nhận!',
+        qrConfirmedSub: 'Thanh toán đã được xác thực. Vui lòng xuất trình mã đặt bàn tại quầy lễ tân Columbo.',
+        qrCancelledTitle: 'Đã Hủy Giữ Chỗ & Nhả Bàn',
+        qrCancelledSub: 'Bàn đã được mở lại trên sơ đồ. Bạn có thể chọn bàn khác bất cứ lúc nào.',
+        qrExpiredTitle: 'Hết Thời Gian Giữ Chỗ (10 Phút)',
+        qrExpiredSub: 'Phiên giữ bàn đã tự động kết thúc. Vui lòng chọn lại bàn trống trên sơ đồ.',
+        qrCancelHoldBtn: 'Hủy giữ chỗ & chọn lại bàn',
+        qrCountdownLbl: 'Thời gian giữ bàn còn lại:',
+        cancelledBadge: 'ĐÃ HỦY',
+        expiredBadge: 'HẾT HẠN',
+        cancelHoldSuccess: 'Đã hủy giữ chỗ và nhả bàn ngay lập tức!',
         emptyCartToast: 'Vui lòng chọn ít nhất 1 bàn hoặc món ăn!',
         promoOk: (code, pct) => `Đã áp dụng mã ${code} (-${pct}%)!`,
         promoBad: 'Mã giảm giá không hợp lệ (thử COLUMBO10).',
@@ -1803,7 +1816,20 @@
         pendingBadge: 'PENDING',
         tableConflictToast: (code) => `Table ${code} was just held/reserved by another guest!`,
         maxTablesToast: 'Maximum 5 tables per booking. Contact reception for larger groups!',
+        tooManyPendingToast: 'You already have 2 active pending holds. Please complete or cancel one before booking more!',
+        rateLimitedToast: 'Please wait a few seconds before submitting another booking.',
         invalidBookingToast: 'Invalid booking details. Please verify the date, tables, and contact info.',
+        qrConfirmedTitle: 'Reservation Confirmed!',
+        qrConfirmedSub: 'Your payment has been verified. Please present this pass at Columbo reception.',
+        qrCancelledTitle: 'Hold Cancelled & Table Released',
+        qrCancelledSub: 'The table is now available again. You can pick another table anytime.',
+        qrExpiredTitle: '10-Minute Hold Expired',
+        qrExpiredSub: 'Your temporary table lock has expired. Please select an available table again.',
+        qrCancelHoldBtn: 'Cancel Hold & Release Table',
+        qrCountdownLbl: 'Hold expires in:',
+        cancelledBadge: 'CANCELLED',
+        expiredBadge: 'EXPIRED',
+        cancelHoldSuccess: 'Hold cancelled and table released immediately!',
         emptyCartToast: 'Please select at least 1 table or menu item!',
         promoOk: (code, pct) => `Applied promo ${code} (-${pct}%)!`,
         promoBad: 'Invalid promo code (try COLUMBO10).',
@@ -2087,6 +2113,11 @@
     let cartTables = [];
     let cartAddons = {};
     let checkoutStep = 1;
+    let checkoutIdempotencyKey = '';
+    let isSubmittingCheckout = false;
+    let activeOrderWatch = null;
+    let activeOrderUnsub = null;
+    let activeOrderCountdownTimer = null;
     let selectedFbCategory = 'all';
     let depositPercent = 50;
     let paymentMethod = 'card';
@@ -3447,6 +3478,7 @@
     }
 
     function openCartModal(step = 1) {
+      checkoutIdempotencyKey = '';
       if (!cartTables.length && !Object.keys(cartAddons).length && selectedTableId) {
         if (getTableStatus(selectedTableId) === 'available') {
           cartTables.push(selectedTableId);
@@ -3655,8 +3687,156 @@
       `;
     }
 
+    function stopActiveOrderWatch() {
+      if (typeof activeOrderUnsub === 'function') {
+        activeOrderUnsub();
+        activeOrderUnsub = null;
+      }
+      if (activeOrderCountdownTimer) {
+        clearInterval(activeOrderCountdownTimer);
+        activeOrderCountdownTimer = null;
+      }
+    }
+
+    function formatCountdownMs(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const ss = String(totalSec % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function renderActiveOrderTicketCard() {
+      if (!activeOrderWatch) return;
+      const t = I18N[state.lang];
+      const w = activeOrderWatch;
+      const st = w.status || 'PENDING';
+
+      const qrTitleEl = document.getElementById('qrSuccessTitle');
+      const qrSubEl = document.getElementById('qrSuccessSub');
+      if (qrTitleEl) {
+        qrTitleEl.textContent =
+          st === 'PAID' ? t.qrConfirmedTitle
+          : st === 'CANCELLED' ? t.qrCancelledTitle
+          : st === 'EXPIRED' ? t.qrExpiredTitle
+          : t.qrPendingTitle;
+      }
+      if (qrSubEl) {
+        qrSubEl.textContent =
+          st === 'PAID' ? t.qrConfirmedSub
+          : st === 'CANCELLED' ? t.qrCancelledSub
+          : st === 'EXPIRED' ? t.qrExpiredSub
+          : t.qrPendingSub;
+      }
+
+      const badgeCls =
+        st === 'PAID' ? 'bg-emerald-100 text-emerald-700'
+        : st === 'PENDING' ? 'bg-amber-100 text-amber-800'
+        : 'bg-slate-200 text-slate-600';
+      const badgeTxt =
+        st === 'PAID' ? t.qrStatusConfirmed
+        : st === 'PENDING' ? t.qrStatusPending
+        : st === 'CANCELLED' ? t.cancelledBadge
+        : t.expiredBadge;
+
+      const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
+      const qrCard = document.getElementById('qrTicketCard');
+      if (!qrCard) return;
+      qrCard.innerHTML = `
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(t.qrCodeLbl)}</div>
+            <div class="font-outfit font-black text-lg text-slate-900">${escHtml(w.orderCode)}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full ${badgeCls} font-extrabold text-[10px] text-right">${escHtml(badgeTxt)}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(w.guestName)}</strong></div>
+          <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(w.date))}</strong></div>
+          <div><span class="text-slate-400">${escHtml(t.qrTableLbl)}</span> <strong class="text-[#9E720C]">${escHtml((w.tables || []).join(', ') || t.fbOrderFallback)}</strong></div>
+          <div><span class="text-slate-400">${escHtml(t.qrPaidLbl)}</span> <strong class="${st === 'PAID' ? 'text-emerald-600' : 'text-[#9E720C]'}">${escHtml(formatMoney(w.payable))}</strong></div>
+        </div>
+        ${st === 'PENDING' && w.holdUntil ? `
+          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="text-[11px] font-bold text-amber-800">
+              <span>${escHtml(t.qrCountdownLbl)}</span>
+              <span id="liveHoldCountdown" class="font-mono font-black ml-1">${formatCountdownMs(remainMs)}</span>
+            </div>
+            ${w.orderSecret ? `
+              <button type="button" onclick="cancelActivePendingOrder()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
+                ${escHtml(t.qrCancelHoldBtn)}
+              </button>
+            ` : ''}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function startActiveOrderWatch(orderInfo) {
+      stopActiveOrderWatch();
+      activeOrderWatch = { ...orderInfo };
+      renderActiveOrderTicketCard();
+
+      if (activeOrderWatch.status === 'PENDING' && activeOrderWatch.holdUntil) {
+        activeOrderCountdownTimer = setInterval(() => {
+          if (!activeOrderWatch || activeOrderWatch.status !== 'PENDING') {
+            clearInterval(activeOrderCountdownTimer);
+            activeOrderCountdownTimer = null;
+            return;
+          }
+          const left = (activeOrderWatch.holdUntil || 0) - Date.now();
+          const cdEl = document.getElementById('liveHoldCountdown');
+          if (cdEl) cdEl.textContent = formatCountdownMs(left);
+          if (left <= 0) {
+            activeOrderWatch.status = 'EXPIRED';
+            renderActiveOrderTicketCard();
+          }
+        }, 1000);
+      }
+
+      if (convexClient && convexApi && orderInfo.orderSecret) {
+        activeOrderUnsub = convexClient.onUpdate(
+          convexApi.bookings.getGuestOrderStatus,
+          { orderCode: orderInfo.orderCode, orderSecret: orderInfo.orderSecret },
+          (live) => {
+            if (!live || !activeOrderWatch || activeOrderWatch.orderCode !== live.orderCode) return;
+            activeOrderWatch.status = live.status;
+            activeOrderWatch.holdUntil = live.holdUntil;
+            activeOrderWatch.payable = live.payableAmount;
+            const localRec = (state.bookings || []).find(b => b.id === live.orderCode);
+            if (localRec && localRec.status !== live.status) {
+              localRec.status = live.status;
+              saveState();
+            }
+            renderActiveOrderTicketCard();
+          },
+          (err) => console.warn('[Convex] Guest order watch error:', err)
+        );
+      }
+    }
+
+    async function cancelActivePendingOrder() {
+      if (!activeOrderWatch || !activeOrderWatch.orderSecret || !convexClient || !convexApi) return;
+      try {
+        await convexClient.mutation(convexApi.bookings.cancelPendingOrder, {
+          orderCode: activeOrderWatch.orderCode,
+          orderSecret: activeOrderWatch.orderSecret
+        });
+        activeOrderWatch.status = 'CANCELLED';
+        const localRec = (state.bookings || []).find(b => b.id === activeOrderWatch.orderCode);
+        if (localRec) {
+          localRec.status = 'CANCELLED';
+          saveState();
+        }
+        renderActiveOrderTicketCard();
+        showToast(I18N[state.lang].cancelHoldSuccess);
+      } catch (err) {
+        console.warn('[Convex] cancelPendingOrder error:', err);
+      }
+    }
+
     async function submitCheckout(e) {
       e.preventDefault();
+      if (isSubmittingCheckout) return;
       const t = I18N[state.lang];
       if (!cartTables.length && !Object.keys(cartAddons).length) {
         showToast(t.emptyCartToast);
@@ -3674,9 +3854,19 @@
       const privacyConsentAt = Date.now();
       let { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
+      let orderSecret = null;
+      let holdUntil = Date.now() + 10 * 60 * 1000;
+      let orderStatus = 'PENDING';
 
-      if (convexClient && convexApi && cartTables.length) {
-        try {
+      const submitBtn = e.target?.querySelector('button[type="submit"]');
+      isSubmittingCheckout = true;
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        if (convexClient && convexApi && cartTables.length) {
+          if (!checkoutIdempotencyKey) {
+            checkoutIdempotencyKey = 'IDEMP-' + Date.now() + '-' + randomLocalSalt().slice(0, 12);
+          }
           const addonList = Object.entries(cartAddons)
             .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
             .filter(a => a.qty >= 1);
@@ -3689,37 +3879,54 @@
             guestName: name,
             guestPhone: phone,
             guestEmail: email,
-            privacyConsentAt
+            privacyConsentAt,
+            idempotencyKey: checkoutIdempotencyKey
           });
           orderId = res.orderCode;
           if (typeof res.netAmount === 'number') net = res.netAmount;
           if (typeof res.payableAmount === 'number') payable = res.payableAmount;
-        } catch (err) {
-          const msg = String(err && (err.data || err.message || err));
-          if (msg.includes('TABLE_UNAVAILABLE')) {
-            const code = msg.split('TABLE_UNAVAILABLE:')[1] || '';
-            showToast(t.tableConflictToast(code.trim()));
-            return;
-          }
-          if (msg.includes('INVALID_TABLE_COUNT')) {
-            showToast(t.maxTablesToast);
-            return;
-          }
-          if (msg.includes('INVALID_')) {
-            showToast(t.invalidBookingToast);
-            return;
-          }
-          console.warn('[Convex] Booking mutation error:', err);
+          if (typeof res.holdUntil === 'number') holdUntil = res.holdUntil;
+          if (res.orderSecret) orderSecret = res.orderSecret;
+          if (res.status) orderStatus = res.status;
+          checkoutIdempotencyKey = '';
+        }
+      } catch (err) {
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TABLE_UNAVAILABLE')) {
+          const code = msg.split('TABLE_UNAVAILABLE:')[1] || '';
+          showToast(t.tableConflictToast(code.trim()));
+          return;
+        }
+        if (msg.includes('TOO_MANY_PENDING_ORDERS')) {
+          showToast(t.tooManyPendingToast);
+          return;
+        }
+        if (msg.includes('BOOKING_RATE_LIMITED')) {
+          showToast(t.rateLimitedToast);
+          return;
+        }
+        if (msg.includes('INVALID_TABLE_COUNT')) {
+          showToast(t.maxTablesToast);
+          return;
+        }
+        if (msg.includes('INVALID_')) {
           showToast(t.invalidBookingToast);
           return;
         }
+        console.warn('[Convex] Booking mutation error:', err);
+        showToast(t.invalidBookingToast);
+        return;
+      } finally {
+        isSubmittingCheckout = false;
+        if (submitBtn) submitBtn.disabled = false;
       }
 
-      cartTables.forEach(tid => setTableStatus(tid, 'holding', state.selectedDate));
+      const bookedTables = [...cartTables];
+      bookedTables.forEach(tid => setTableStatus(tid, orderStatus === 'PAID' ? 'reserved' : 'holding', state.selectedDate));
       const booking = {
         id: orderId,
         date: state.selectedDate,
-        tables: [...cartTables],
+        tables: bookedTables,
         addons: { ...cartAddons },
         name,
         phone,
@@ -3729,34 +3936,21 @@
         paymentMethod,
         total: net,
         paid: payable,
-        status: 'PENDING',
+        status: orderStatus,
         createdAt: new Date().toISOString()
       };
       state.bookings.unshift(booking);
 
-      const qrTitleEl = document.getElementById('qrSuccessTitle');
-      const qrSubEl = document.getElementById('qrSuccessSub');
-      if (qrTitleEl) qrTitleEl.textContent = t.qrPendingTitle;
-      if (qrSubEl) qrSubEl.textContent = t.qrPendingSub;
-
-      const qrCard = document.getElementById('qrTicketCard');
-      if (qrCard) {
-        qrCard.innerHTML = `
-          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div>
-              <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(t.qrCodeLbl)}</div>
-              <div class="font-outfit font-black text-lg text-slate-900">${escHtml(orderId)}</div>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[10px] text-right">${escHtml(t.qrStatusPending)}</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(name)}</strong></div>
-            <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(state.selectedDate))}</strong></div>
-            <div><span class="text-slate-400">${escHtml(t.qrTableLbl)}</span> <strong class="text-[#9E720C]">${escHtml(booking.tables.join(', ') || t.fbOrderFallback)}</strong></div>
-            <div><span class="text-slate-400">${escHtml(t.qrPaidLbl)}</span> <strong class="text-[#9E720C]">${escHtml(formatMoney(payable))}</strong></div>
-          </div>
-        `;
-      }
+      startActiveOrderWatch({
+        orderCode: orderId,
+        orderSecret,
+        holdUntil,
+        status: orderStatus,
+        guestName: name,
+        date: state.selectedDate,
+        tables: bookedTables,
+        payable
+      });
 
       cartTables = [];
       cartAddons = {};
@@ -4344,6 +4538,7 @@
 
     function closeModal(id) {
       document.getElementById(id)?.classList.add('hidden');
+      if (id === 'cartModal') stopActiveOrderWatch();
       closeCountryDropdowns();
     }
 

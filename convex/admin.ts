@@ -14,6 +14,45 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const PBKDF2_ITERATIONS = 100000;
 const DEFAULT_ADMIN_USERNAME = "admin";
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function getVietnamTodayIso(nowMs: number): string {
+  return new Date(nowMs + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function addDaysToIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function isValidIsoDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() + 1 === m &&
+    dt.getUTCDate() === d
+  );
+}
+
+async function writeAdminAudit(
+  ctx: MutationCtx,
+  entry: {
+    action: string;
+    orderCode?: string;
+    tableCode?: string;
+    date?: string;
+    actor: string;
+    details?: string;
+  }
+) {
+  await ctx.db.insert("bookingAuditLogs", {
+    ...entry,
+    createdAt: Date.now(),
+  });
+}
 
 const ALLOWED_CONFIG_KEYS = new Set([
   "tables",
@@ -202,6 +241,46 @@ async function syncConvexTablesFromConfig(
     const code = typeof tb.id === "string" ? tb.id.trim().toUpperCase() : "";
     if (!code) continue;
     incomingCodes.add(code);
+  }
+
+  if (incomingCodes.size === 0 && existingRows.length > 0) {
+    throw new ConvexError("EMPTY_TABLES_CONFIG");
+  }
+
+  // Protect tables that currently have active future bookings from accidental deletion
+  const removedCodes = existingRows
+    .map((r) => r.tableCode)
+    .filter((code) => !incomingCodes.has(code));
+  if (removedCodes.length > 0) {
+    const now = Date.now();
+    const todayVn = getVietnamTodayIso(now);
+    const futureLocks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_date", (q) => q.gte("date", todayVn))
+      .collect();
+    const removedSet = new Set(removedCodes);
+    for (const lk of futureLocks) {
+      if (!removedSet.has(lk.tableCode)) continue;
+      const isExpiredHold =
+        lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
+      if (!isExpiredHold) {
+        throw new ConvexError(
+          `TABLE_HAS_FUTURE_BOOKINGS:${lk.tableCode}:${lk.date}`
+        );
+      }
+    }
+  }
+
+  for (const raw of tablesValue) {
+    if (!raw || typeof raw !== "object") continue;
+    const tb = raw as {
+      id?: string;
+      zone?: string;
+      minSpend?: number;
+      capacity?: number;
+    };
+    const code = typeof tb.id === "string" ? tb.id.trim().toUpperCase() : "";
+    if (!code) continue;
 
     const zoneId = typeof tb.zone === "string" ? tb.zone : "vip";
     const zoneDefaultMinSpend = Number(zonesObj[zoneId]?.minSpend) || 2000000;
@@ -483,12 +562,34 @@ export const getDashboardSnapshot = query({
   handler: async (ctx, { token, date }) => {
     await requireAdminSession(ctx, token);
     const now = Date.now();
+    const todayVn = getVietnamTodayIso(now);
+    const recentLockFloor = addDaysToIso(todayVn, -31);
+    const lockFloor =
+      isValidIsoDate(date) && date < recentLockFloor ? date : recentLockFloor;
+    const selectedYear = isValidIsoDate(date)
+      ? Number(date.slice(0, 4))
+      : Number(todayVn.slice(0, 4));
+    const currentYear = Number(todayVn.slice(0, 4));
+    const orderFloorYear = Math.min(selectedYear, currentYear) - 1;
+    const orderFloorDate = `${orderFloorYear}-01-01`;
 
-    const [configRows, allLocks, allOrders] = await Promise.all([
-      ctx.db.query("siteConfig").collect(),
-      ctx.db.query("tableLocks").collect(),
-      ctx.db.query("orders").collect(),
-    ]);
+    const [configRows, scopedLocks, scopedOrders, recentAuditLogs] =
+      await Promise.all([
+        ctx.db.query("siteConfig").collect(),
+        ctx.db
+          .query("tableLocks")
+          .withIndex("by_date", (q) => q.gte("date", lockFloor))
+          .collect(),
+        ctx.db
+          .query("orders")
+          .withIndex("by_date", (q) => q.gte("date", orderFloorDate))
+          .collect(),
+        ctx.db
+          .query("bookingAuditLogs")
+          .withIndex("by_createdAt")
+          .order("desc")
+          .take(30),
+      ]);
 
     const sections: Record<string, unknown> = {};
     let latestUpdatedAt = 0;
@@ -501,7 +602,7 @@ export const getDashboardSnapshot = query({
       string,
       Record<string, "holding" | "reserved">
     > = {};
-    for (const lk of allLocks) {
+    for (const lk of scopedLocks) {
       const isExpiredHold =
         lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
       if (isExpiredHold) continue;
@@ -509,7 +610,7 @@ export const getDashboardSnapshot = query({
       statusesByDate[lk.date][lk.tableCode] = lk.status;
     }
 
-    const sortedOrders = allOrders
+    const sortedOrders = scopedOrders
       .sort((a, b) => b._creationTime - a._creationTime)
       .map((o) => ({
         orderCode: o.orderCode,
@@ -524,9 +625,12 @@ export const getDashboardSnapshot = query({
         discountAmount: o.discountAmount,
         netAmount: o.netAmount,
         payableAmount: o.payableAmount,
+        paidAmount: o.paidAmount,
+        paymentIssue: o.paymentIssue,
         status: o.status,
         gatewayTxnRef: o.gatewayTxnRef,
         holdUntil: o.holdUntil,
+        cancelledAt: o.cancelledAt,
         createdAt: o._creationTime,
       }));
 
@@ -535,6 +639,7 @@ export const getDashboardSnapshot = query({
       dateStatuses: statusesByDate[date] || {},
       statusesByDate,
       orders: sortedOrders,
+      auditLogs: recentAuditLogs,
       sections,
       updatedAt: latestUpdatedAt,
     };
@@ -648,16 +753,37 @@ export const setTableStatusAdmin = mutation({
   },
   handler: async (ctx, { token, date, tableCode, status }) => {
     const session = await requireAdminSession(ctx, token);
+    const dateStr = date.trim();
+    const code = tableCode.trim().toUpperCase();
+    if (!isValidIsoDate(dateStr)) {
+      throw new ConvexError("INVALID_BOOKING_DATE");
+    }
+    const tableDoc = await ctx.db
+      .query("tables")
+      .withIndex("by_code", (q) => q.eq("tableCode", code))
+      .unique();
+    if (!tableDoc) {
+      throw new ConvexError("TABLE_NOT_FOUND");
+    }
+
     const existing = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) =>
-        q.eq("date", date).eq("tableCode", tableCode)
+        q.eq("date", dateStr).eq("tableCode", code)
       )
       .unique();
 
     if (status === "available") {
       if (existing) await ctx.db.delete(existing._id);
-      return { date, tableCode, status: "available" };
+      await writeAdminAudit(ctx, {
+        action: "ADMIN_TABLE_STATUS_CHANGED",
+        tableCode: code,
+        date: dateStr,
+        orderCode: existing?.orderCode,
+        actor: `admin:${session.username}`,
+        details: `from=${existing?.status || "available"}; to=available`,
+      });
+      return { date: dateStr, tableCode: code, status: "available" };
     }
 
     const now = Date.now();
@@ -670,15 +796,24 @@ export const setTableStatusAdmin = mutation({
       });
     } else {
       await ctx.db.insert("tableLocks", {
-        date,
-        tableCode,
+        date: dateStr,
+        tableCode: code,
         status,
         orderCode: `ADMIN-${session.username}-${now}`,
         holdUntil,
       });
     }
 
-    return { date, tableCode, status };
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_TABLE_STATUS_CHANGED",
+      tableCode: code,
+      date: dateStr,
+      orderCode: existing?.orderCode,
+      actor: `admin:${session.username}`,
+      details: `from=${existing?.status || "available"}; to=${status}`,
+    });
+
+    return { date: dateStr, tableCode: code, status };
   },
 });
 
@@ -686,67 +821,104 @@ export const updateOrderStatus = mutation({
   args: {
     token: v.string(),
     orderCode: v.string(),
-    status: v.union(v.literal("PAID"), v.literal("EXPIRED")),
+    status: v.union(
+      v.literal("PAID"),
+      v.literal("EXPIRED"),
+      v.literal("CANCELLED")
+    ),
   },
   handler: async (ctx, { token, orderCode, status }) => {
     const session = await requireAdminSession(ctx, token);
+    const now = Date.now();
     const order = await ctx.db
       .query("orders")
       .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
       .unique();
     if (!order) throw new ConvexError("ORDER_NOT_FOUND");
 
-    await ctx.db.patch(order._id, {
-      status,
-      gatewayTxnRef:
-        status === "PAID"
-          ? order.gatewayTxnRef || `ADMIN-${session.username}-${Date.now()}`
-          : order.gatewayTxnRef,
-    });
-
     const locks = await ctx.db
       .query("tableLocks")
       .withIndex("by_order", (q) => q.eq("orderCode", orderCode))
       .collect();
 
-    if (status === "EXPIRED") {
+    if (status === "EXPIRED" || status === "CANCELLED") {
+      await ctx.db.patch(order._id, {
+        status,
+        cancelledAt: status === "CANCELLED" ? now : order.cancelledAt,
+      });
       for (const lk of locks) {
         await ctx.db.delete(lk._id);
       }
-    } else if (status === "PAID") {
-      if (locks.length > 0) {
-        for (const lk of locks) {
-          await ctx.db.patch(lk._id, {
-            status: "reserved",
-            holdUntil: undefined,
-          });
-        }
-      } else {
-        for (const code of order.tableCodes) {
-          const existing = await ctx.db
-            .query("tableLocks")
-            .withIndex("by_date_table", (q) =>
-              q.eq("date", order.date).eq("tableCode", code)
-            )
-            .unique();
-          if (existing) {
-            await ctx.db.patch(existing._id, {
-              status: "reserved",
-              orderCode,
-              holdUntil: undefined,
-            });
-          } else {
-            await ctx.db.insert("tableLocks", {
-              date: order.date,
-              tableCode: code,
-              status: "reserved",
-              orderCode,
-              holdUntil: undefined,
-            });
-          }
+      await writeAdminAudit(ctx, {
+        action: `ADMIN_ORDER_${status}`,
+        orderCode,
+        date: order.date,
+        actor: `admin:${session.username}`,
+        details: `tables=${order.tableCodes.join(",")}`,
+      });
+      return { ok: true, orderCode, status };
+    }
+
+    // status === "PAID": Atomic Conflict Guard — NEVER overwrite another order's active lock!
+    const expiredLocksToDelete = [];
+    for (const code of order.tableCodes) {
+      const existing = await ctx.db
+        .query("tableLocks")
+        .withIndex("by_date_table", (q) =>
+          q.eq("date", order.date).eq("tableCode", code)
+        )
+        .unique();
+      if (existing && existing.orderCode !== orderCode) {
+        const isExpiredHold =
+          existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
+        if (isExpiredHold) {
+          expiredLocksToDelete.push(existing._id);
+        } else {
+          throw new ConvexError(
+            `TABLE_CONFLICT_ANOTHER_ORDER:${code}:${existing.orderCode}`
+          );
         }
       }
     }
+
+    for (const lockId of expiredLocksToDelete) {
+      await ctx.db.delete(lockId);
+    }
+
+    await ctx.db.patch(order._id, {
+      status: "PAID",
+      paidAmount: order.paidAmount ?? order.payableAmount,
+      paymentIssue: undefined,
+      gatewayTxnRef:
+        order.gatewayTxnRef || `ADMIN-${session.username}-${now}`,
+    });
+
+    const lockedSet = new Set(locks.map((l) => l.tableCode));
+    for (const lk of locks) {
+      await ctx.db.patch(lk._id, {
+        status: "reserved",
+        holdUntil: undefined,
+      });
+    }
+    for (const code of order.tableCodes) {
+      if (!lockedSet.has(code)) {
+        await ctx.db.insert("tableLocks", {
+          date: order.date,
+          tableCode: code,
+          status: "reserved",
+          orderCode,
+          holdUntil: undefined,
+        });
+      }
+    }
+
+    await writeAdminAudit(ctx, {
+      action: "ADMIN_ORDER_PAID",
+      orderCode,
+      date: order.date,
+      actor: `admin:${session.username}`,
+      details: `tables=${order.tableCodes.join(",")}; prevStatus=${order.status}`,
+    });
 
     return { ok: true, orderCode, status };
   },

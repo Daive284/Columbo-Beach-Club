@@ -89,6 +89,8 @@ http.route({
       orderCode?: string;
       gatewayTxnRef?: string;
       status?: string;
+      amount?: number;
+      paidAmount?: number;
     };
     try {
       payload = JSON.parse(rawBody);
@@ -106,15 +108,22 @@ http.route({
       });
     }
 
+    let result: unknown = { skipped: true };
     if (payload.status === "PAID" || payload.status === "SUCCESS") {
-      await ctx.runMutation(internal.bookings.markOrderPaid, {
+      const rawAmount = payload.paidAmount ?? payload.amount;
+      const numericAmount =
+        typeof rawAmount === "number" && Number.isFinite(rawAmount)
+          ? rawAmount
+          : undefined;
+      result = await ctx.runMutation(internal.bookings.markOrderPaid, {
         orderCode: payload.orderCode,
         gatewayTxnRef: payload.gatewayTxnRef,
+        paidAmount: numericAmount,
       });
     }
 
     return new Response(
-      JSON.stringify({ received: true, orderCode: payload.orderCode }),
+      JSON.stringify({ received: true, orderCode: payload.orderCode, result }),
       {
         status: 200,
         headers: { "Content-Type": "application/json" },

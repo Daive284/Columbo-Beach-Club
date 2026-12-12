@@ -16,6 +16,7 @@ export default defineSchema({
     orderCode: v.string(),
     holdUntil: v.optional(v.number()),
   })
+    .index("by_date", ["date"])
     .index("by_date_table", ["date", "tableCode"])
     .index("by_order", ["orderCode"])
     .index("by_status_expiry", ["status", "holdUntil"]),
@@ -42,12 +43,35 @@ export default defineSchema({
     status: v.union(
       v.literal("PENDING"),
       v.literal("PAID"),
-      v.literal("EXPIRED")
+      v.literal("EXPIRED"),
+      v.literal("CANCELLED")
     ),
     gatewayTxnRef: v.optional(v.string()),
     holdUntil: v.number(),
     privacyConsentAt: v.optional(v.number()),
-  }).index("by_orderCode", ["orderCode"]),
+    idempotencyKey: v.optional(v.string()),
+    orderSecret: v.optional(v.string()),
+    paidAmount: v.optional(v.number()),
+    paymentIssue: v.optional(v.string()),
+    cancelledAt: v.optional(v.number()),
+  })
+    .index("by_orderCode", ["orderCode"])
+    .index("by_date", ["date"])
+    .index("by_idempotencyKey", ["idempotencyKey"])
+    .index("by_status_phone", ["status", "guestPhone"])
+    .index("by_status_email", ["status", "guestEmail"]),
+
+  bookingAuditLogs: defineTable({
+    action: v.string(),
+    orderCode: v.optional(v.string()),
+    tableCode: v.optional(v.string()),
+    date: v.optional(v.string()),
+    actor: v.string(),
+    details: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_orderCode", ["orderCode"]),
 
   siteConfig: defineTable({
     key: v.string(),

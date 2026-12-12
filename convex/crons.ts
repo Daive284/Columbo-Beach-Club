@@ -15,4 +15,10 @@ crons.interval(
   internal.admin.cleanupExpiredSessions
 );
 
+crons.interval(
+  "cleanup old table locks",
+  { hours: 24 },
+  internal.bookings.cleanupOldTableLocks
+);
+
 export default crons;
