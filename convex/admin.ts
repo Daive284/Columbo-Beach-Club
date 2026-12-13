@@ -1459,15 +1459,16 @@ export const setTableStatusAdmin = mutation({
       throw new ConvexError("TABLE_NOT_FOUND");
     }
 
-    const existing = await ctx.db
+    const existingLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) =>
         q.eq("date", dateStr).eq("tableCode", code)
       )
-      .unique();
+      .collect();
+    const existing = existingLocks[0];
 
     if (status === "available") {
-      if (existing) await ctx.db.delete(existing._id);
+      for (const lk of existingLocks) await ctx.db.delete(lk._id);
       await writeAdminAudit(ctx, {
         action: "ADMIN_TABLE_STATUS_CHANGED",
         tableCode: code,
@@ -1483,6 +1484,7 @@ export const setTableStatusAdmin = mutation({
     const holdUntil = status === "holding" ? now + HOLD_TTL_MS : undefined;
 
     if (existing) {
+      for (const dup of existingLocks.slice(1)) await ctx.db.delete(dup._id);
       await ctx.db.patch(existing._id, {
         status,
         holdUntil,
@@ -1555,21 +1557,23 @@ export const updateOrderStatus = mutation({
 
     const expiredLocksToDelete = [];
     for (const code of order.tableCodes) {
-      const existing = await ctx.db
+      const existingLocks = await ctx.db
         .query("tableLocks")
         .withIndex("by_date_table", (q) =>
           q.eq("date", order.date).eq("tableCode", code)
         )
-        .unique();
-      if (existing && existing.orderCode !== orderCode) {
-        const isExpiredHold =
-          existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
-        if (isExpiredHold) {
-          expiredLocksToDelete.push(existing._id);
-        } else {
-          throw new ConvexError(
-            `TABLE_CONFLICT_ANOTHER_ORDER:${code}:${existing.orderCode}`
-          );
+        .collect();
+      for (const existing of existingLocks) {
+        if (existing.orderCode !== orderCode) {
+          const isExpiredHold =
+            existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
+          if (isExpiredHold) {
+            expiredLocksToDelete.push(existing._id);
+          } else {
+            throw new ConvexError(
+              `TABLE_CONFLICT_ANOTHER_ORDER:${code}:${existing.orderCode}`
+            );
+          }
         }
       }
     }

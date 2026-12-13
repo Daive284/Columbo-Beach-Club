@@ -6,6 +6,7 @@
   <title>Columbo Beach Club — Đặt Bàn Trực Tuyến & Sơ Đồ Tương Tác</title>
   <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
+  <script src="./vendor/qrcode.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet" />
@@ -1330,10 +1331,11 @@
             <div class="w-10 h-10 rounded-xl bg-gold-lux text-white flex items-center justify-center shadow-sm shrink-0">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div id="lblProfHeroTitle" class="font-outfit font-extrabold text-xs text-slate-900">Hoàn tất hồ sơ thành viên VIP</div>
               <div id="lblProfHeroSub" class="text-[11px] text-slate-600 truncate">Tự động điền nhanh khi đặt bàn &amp; nhận ưu đãi sinh nhật</div>
             </div>
+            <button id="btnViewMyPassesFromOnboard" type="button" onclick="openProfileSummaryView()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[10px] whitespace-nowrap shrink-0 transition">Vé của tôi →</button>
           </div>
 
           <div class="prof-stagger grid grid-cols-2 gap-3">
@@ -1444,7 +1446,7 @@
   </div>
 
   <!-- ==================== 11. ROOT FLOATING SEARCHABLE DROPDOWNS, DATE PICKER & TOAST ==================== -->
-  <div id="globalDatePickerPanel" class="hidden custom-dd-panel fixed w-[304px] max-w-[92vw] bg-white rounded-[22px] overflow-hidden z-[96] border border-slate-200 p-3.5 space-y-3">
+  <div id="globalDatePickerPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed w-[304px] max-w-[92vw] bg-white rounded-[22px] overflow-hidden z-[96] border border-slate-200 p-3.5 space-y-3">
     <div class="flex items-center justify-between">
       <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
       <div id="globalDpMonthLabel" class="font-outfit font-extrabold text-sm text-slate-900">Tháng 12 / 2026</div>
@@ -1458,10 +1460,11 @@
     </div>
   </div>
 
-  <!-- Modern Synchronized DOB Date Picker Panel (Day / Month / Year views) -->
-  <div id="dobDatePickerPanel" class="hidden custom-dd-panel fixed w-[312px] max-w-[92vw] bg-white rounded-[22px] overflow-hidden z-[98] border border-slate-200 p-3.5 space-y-3">
+  <!-- Modern Synchronized DOB Date Picker Backdrop & Panel (Mobile + Desktop Safe) -->
+  <div id="dobDatePickerBackdrop" onclick="closeDobDatePicker()" class="hidden fixed inset-0 z-[97] bg-slate-900/35 sm:bg-transparent"></div>
+  <div id="dobDatePickerPanel" onclick="event.stopPropagation()" style="touch-action: manipulation;" class="hidden custom-dd-panel fixed w-[312px] max-w-[92vw] max-h-[85dvh] overflow-y-auto bg-white rounded-[22px] z-[98] border border-slate-200 p-3.5 space-y-3">
     <div class="flex items-center justify-between gap-1.5">
-      <button type="button" onclick="shiftDobDpNav(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">←</button>
+      <button type="button" onclick="shiftDobDpNav(-1)" class="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">←</button>
       <div class="flex items-center gap-1.5 min-w-0">
         <button type="button" id="dobDpMonthBtn" onclick="setDobDpMode('month')" class="px-2.5 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-xs text-slate-900 transition flex items-center gap-1">
           <span id="dobDpMonthBtnText">Tháng 1</span>
@@ -1472,7 +1475,7 @@
           <svg class="w-3 h-3 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
-      <button type="button" onclick="shiftDobDpNav(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">→</button>
+      <button type="button" onclick="shiftDobDpNav(1)" class="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">→</button>
     </div>
     <div id="dobDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
     <div id="dobDpBodyGrid"></div>
@@ -1482,7 +1485,7 @@
     </div>
   </div>
 
-  <div id="phoneCodePanel" class="hidden custom-dd-panel fixed w-72 max-w-[88vw] bg-white rounded-2xl overflow-hidden z-[95]">
+  <div id="phoneCodePanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed w-72 max-w-[88vw] bg-white rounded-2xl overflow-hidden z-[95]">
     <div class="p-2 border-b border-slate-100 bg-slate-50">
       <div class="relative flex items-center">
         <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1492,7 +1495,7 @@
     <div id="phoneCodeList" class="max-h-52 overflow-y-auto p-1.5 space-y-0.5"></div>
   </div>
 
-  <div id="nationalityPanel" class="hidden custom-dd-panel fixed bg-white rounded-2xl overflow-hidden z-[95]">
+  <div id="nationalityPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed bg-white rounded-2xl overflow-hidden z-[95]">
     <div class="p-2 border-b border-slate-100 bg-slate-50">
       <div class="relative flex items-center">
         <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1673,8 +1676,10 @@
         qrTableLbl: 'Bàn:',
         qrPaidLbl: 'Tiền cọc cần xác nhận:',
         fbOrderFallback: 'Đặt món F&B',
-        paidBadge: 'ĐÃ THANH TOÁN',
+        paidBadge: 'ĐÃ XÁC NHẬN',
         pendingBadge: 'CHỜ XÁC NHẬN',
+        viewTicketBtn: 'Xem vé QR',
+        myPassesShortcut: 'Vé của tôi →',
         tableConflictToast: (code) => `Bàn ${code} vừa có khách khác giữ/đặt!`,
         maxTablesToast: 'Mỗi đơn đặt tối đa 5 bàn. Vui lòng liên hệ lễ tân nếu đặt đoàn lớn!',
         tooManyPendingToast: 'Bạn đang có 2 đơn giữ chỗ chờ thanh toán. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm!',
@@ -1863,8 +1868,10 @@
         qrTableLbl: 'Table(s):',
         qrPaidLbl: 'Deposit Due:',
         fbOrderFallback: 'F&B Order',
-        paidBadge: 'PAID',
+        paidBadge: 'CONFIRMED',
         pendingBadge: 'PENDING',
+        viewTicketBtn: 'View QR Pass',
+        myPassesShortcut: 'My Passes →',
         tableConflictToast: (code) => `Table ${code} was just held/reserved by another guest!`,
         maxTablesToast: 'Maximum 5 tables per booking. Contact reception for larger groups!',
         tooManyPendingToast: 'You already have 2 active pending holds. Please complete or cancel one before booking more!',
@@ -2732,21 +2739,32 @@
       dobDpYearPageStart = Math.floor(dobDpYear / 12) * 12;
       renderDobDpBody();
 
-      const rect = trigger.getBoundingClientRect();
-      const panelW = Math.min(312, window.innerWidth - 24);
-      const leftPos = Math.max(12, Math.min(window.innerWidth - panelW - 12, rect.left + rect.width / 2 - panelW / 2));
-      panel.style.left = leftPos + 'px';
-      const estHeight = 340;
-      const spaceBelow = window.innerHeight - rect.bottom - 12;
-      const topPos = spaceBelow >= estHeight
-        ? rect.bottom + 8
-        : Math.max(12, Math.min(window.innerHeight - estHeight - 12, rect.top - estHeight - 8));
-      panel.style.top = topPos + 'px';
+      const backdrop = document.getElementById('dobDatePickerBackdrop');
+      if (window.innerWidth < 640) {
+        panel.style.left = '50%';
+        panel.style.top = '50%';
+        panel.style.transform = 'translate(-50%, -50%)';
+        backdrop?.classList.remove('hidden');
+      } else {
+        panel.style.transform = '';
+        const rect = trigger.getBoundingClientRect();
+        const panelW = Math.min(312, window.innerWidth - 24);
+        const leftPos = Math.max(12, Math.min(window.innerWidth - panelW - 12, rect.left + rect.width / 2 - panelW / 2));
+        panel.style.left = leftPos + 'px';
+        const estHeight = 340;
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        const topPos = spaceBelow >= estHeight
+          ? rect.bottom + 8
+          : Math.max(12, Math.min(window.innerHeight - estHeight - 12, rect.top - estHeight - 8));
+        panel.style.top = topPos + 'px';
+        backdrop?.classList.add('hidden');
+      }
       panel.classList.remove('hidden');
     }
 
     function closeDobDatePicker() {
       document.getElementById('dobDatePickerPanel')?.classList.add('hidden');
+      document.getElementById('dobDatePickerBackdrop')?.classList.add('hidden');
     }
 
     function setDobDpMode(mode) {
@@ -3043,6 +3061,7 @@
         lblProfNationality: t.profNationality,
         btnProfSave: t.profSaveBtn,
         btnEditProfile: t.profEditBtn,
+        btnViewMyPassesFromOnboard: t.myPassesShortcut,
         menuExternalLink: t.menuPdfBtn,
         optOccRelax: t.occRelax,
         optOccBirthday: t.occBirthday,
@@ -4072,16 +4091,30 @@
         : t.expiredBadge;
 
       const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
+      let qrSvgHtml = '';
+      if (typeof window.qrcode === 'function' && w.orderCode) {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(`COLUMBO|${w.orderCode}|${w.date || ''}|${(w.tables || []).join(',')}`);
+          qr.make();
+          qrSvgHtml = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+        } catch (_) {}
+      }
       const qrCard = document.getElementById('qrTicketCard');
       if (!qrCard) return;
       qrCard.innerHTML = `
-        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <div>
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div class="min-w-0">
             <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(t.qrCodeLbl)}</div>
-            <div class="font-outfit font-black text-lg text-slate-900">${escHtml(w.orderCode)}</div>
+            <div class="font-outfit font-black text-base sm:text-lg text-slate-900 break-all">${escHtml(w.orderCode)}</div>
           </div>
-          <span class="px-2.5 py-1 rounded-full ${badgeCls} font-extrabold text-[10px] text-right">${escHtml(badgeTxt)}</span>
+          <span class="inline-flex items-center justify-center text-center shrink-0 px-3 py-1.5 rounded-full ${badgeCls} font-extrabold text-[10px] leading-tight ${st === 'PENDING' ? 'max-w-[165px]' : 'whitespace-nowrap'}">${escHtml(badgeTxt)}</span>
         </div>
+        ${qrSvgHtml ? `
+          <div class="flex justify-center py-1">
+            <div class="w-32 h-32 p-2 rounded-2xl bg-white border border-amber-200/80 shadow-xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">${qrSvgHtml}</div>
+          </div>
+        ` : ''}
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(w.guestName)}</strong></div>
           <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(w.date))}</strong></div>
@@ -4233,8 +4266,19 @@
           return;
         }
         if (msg.includes('TABLE_UNAVAILABLE')) {
-          const code = msg.split('TABLE_UNAVAILABLE:')[1] || '';
-          showToast(t.tableConflictToast(code.trim()));
+          const match = msg.match(/TABLE_UNAVAILABLE:([A-Z0-9_-]+)/i);
+          const code = match ? match[1].toUpperCase() : '';
+          if (code) {
+            setTableStatus(code, 'holding', state.selectedDate);
+            cartTables = cartTables.filter(id => id !== code);
+            checkoutIdempotencyKey = '';
+            updateCartBadge();
+            renderZonePills();
+            renderMapMarkers();
+            renderSelectedTableCard();
+            renderCheckoutStep2();
+          }
+          showToast(t.tableConflictToast(code));
           return;
         }
         if (msg.includes('TOO_MANY_PENDING_ORDERS')) {
@@ -4271,6 +4315,9 @@
         name,
         phone,
         email,
+        accountEmail: state.currentUser?.email || '',
+        orderSecret: orderSecret || undefined,
+        holdUntil,
         occasion,
         depositPercent,
         paymentMethod,
@@ -4308,8 +4355,11 @@
     // =========================================================================
     function openAuthModal() {
       if (state.currentUser) {
-        if (!state.currentUser.profileCompleted) openProfileOnboardingView();
-        else openProfileSummaryView();
+        if (state.currentUser.profileCompleted || getAccountBookings().length > 0) {
+          openProfileSummaryView();
+        } else {
+          openProfileOnboardingView();
+        }
       } else {
         showAuthGuestView();
       }
@@ -4545,22 +4595,105 @@
       document.getElementById('profilePhoneText').textContent = u.phone || '';
       document.getElementById('profileMetaText').textContent = [localizeDynamicText(u.gender, state.lang), u.dob ? formatDisplayDate(u.dob) : '', u.nationality].filter(Boolean).join(' • ');
 
+      renderProfileBookingsList();
+      syncProfileBookingsFromConvex();
+    }
+
+    function getAccountBookings() {
+      const u = state.currentUser;
+      if (!u) return [];
+      const uEmail = (u.email || '').trim().toLowerCase();
+      const uPhoneDigits = String(u.phoneNumber || u.phone || '').replace(/\D/g, '');
+      return (state.bookings || []).filter(b => {
+        const bAcc = (b.accountEmail || '').trim().toLowerCase();
+        const bEmail = (b.email || '').trim().toLowerCase();
+        if (uEmail && (bAcc === uEmail || bEmail === uEmail)) return true;
+        if (uPhoneDigits.length >= 7) {
+          const bPhoneDigits = String(b.phone || '').replace(/\D/g, '');
+          if (bPhoneDigits && (bPhoneDigits.endsWith(uPhoneDigits.slice(-8)) || uPhoneDigits.endsWith(bPhoneDigits.slice(-8)))) return true;
+        }
+        return false;
+      });
+    }
+
+    function renderProfileBookingsList() {
+      const t = I18N[state.lang];
       const myList = document.getElementById('profileBookingsList');
-      const mine = (state.bookings || []).filter(b => b.email?.toLowerCase() === u.email?.toLowerCase());
-      if (myList) {
-        myList.innerHTML = mine.length ? mine.map(b => {
-          const isPending = b.status === 'PENDING';
-          return `
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-            <div>
-              <div class="font-outfit font-extrabold text-slate-900">${escHtml(b.id)} • ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}</div>
-              <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))} • ${escHtml(formatMoney(b.paid))}</div>
+      if (!myList) return;
+      const mine = getAccountBookings();
+      myList.innerHTML = mine.length ? mine.map(b => {
+        const st = b.status || 'PAID';
+        const badgeCls =
+          st === 'PAID' ? 'bg-emerald-100 text-emerald-700'
+          : st === 'PENDING' ? 'bg-amber-100 text-amber-800'
+          : 'bg-slate-200 text-slate-600';
+        const badgeTxt =
+          st === 'PAID' ? t.paidBadge
+          : st === 'PENDING' ? t.pendingBadge
+          : st === 'CANCELLED' ? t.cancelledBadge
+          : t.expiredBadge;
+        return `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-outfit font-extrabold text-slate-900 text-xs truncate">${escHtml(b.id)}</div>
+                <div class="text-[11px] font-bold text-[#9E720C] mt-0.5">${escHtml(t.qrTableLbl)} ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}</div>
+                <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))} • ${escHtml(formatMoney(b.paid))}</div>
+              </div>
+              <span class="inline-flex items-center justify-center text-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${badgeCls} font-extrabold text-[10px]">${escHtml(badgeTxt)}</span>
             </div>
-            <span class="px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'} font-extrabold text-[10px]">${escHtml(isPending ? t.pendingBadge : t.paidBadge)}</span>
+            <div class="flex justify-end pt-1 border-t border-slate-200/60">
+              <button type="button" data-order-id="${escHtml(b.id)}" onclick="openSavedBookingTicket(this.dataset.orderId)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+                <span>${escHtml(t.viewTicketBtn)}</span>
+              </button>
+            </div>
           </div>
         `;
-        }).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${escHtml(t.noBookingsYet)}</div>`;
+      }).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${escHtml(t.noBookingsYet)}</div>`;
+    }
+
+    async function syncProfileBookingsFromConvex() {
+      if (!convexClient || !convexApi) return;
+      const mine = getAccountBookings().filter(b => b.orderSecret).slice(0, 10);
+      if (!mine.length) return;
+      let changed = false;
+      await Promise.all(mine.map(async (b) => {
+        try {
+          const live = await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
+            orderCode: b.id,
+            orderSecret: b.orderSecret
+          });
+          if (live && live.status && live.status !== b.status) {
+            b.status = live.status;
+            b.holdUntil = live.holdUntil;
+            b.paid = live.payableAmount;
+            changed = true;
+          }
+        } catch (_) {}
+      }));
+      if (changed) {
+        saveState();
+        renderProfileBookingsList();
       }
+    }
+
+    function openSavedBookingTicket(orderId) {
+      const b = (state.bookings || []).find(x => x.id === orderId);
+      if (!b) return;
+      closeModal('authModal');
+      startActiveOrderWatch({
+        orderCode: b.id,
+        orderSecret: b.orderSecret || null,
+        holdUntil: b.holdUntil || 0,
+        status: b.status || 'PAID',
+        guestName: b.name || (state.currentUser?.name || ''),
+        date: b.date,
+        tables: b.tables || [],
+        payable: b.paid || 0
+      });
+      goCheckoutStep(3);
+      document.getElementById('cartModal')?.classList.remove('hidden');
     }
 
     function logoutAccount() {
@@ -4817,9 +4950,24 @@
       }
     }
 
+    function syncCartConflictsWithLiveStatuses() {
+      if (isSubmittingCheckout || !cartTables.length) return;
+      const taken = cartTables.filter(tid => getTableStatus(tid, state.selectedDate) !== 'available');
+      if (!taken.length) return;
+      cartTables = cartTables.filter(tid => !taken.includes(tid));
+      checkoutIdempotencyKey = '';
+      updateCartBadge();
+      if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
+        if (checkoutStep === 1) renderCheckoutStep1();
+        else if (checkoutStep === 2) renderCheckoutStep2();
+      }
+      showToast(I18N[state.lang].tableConflictToast(taken.join(', ')));
+    }
+
     function applyConvexStatusesSnapshot(byDate) {
       if (!byDate || typeof byDate !== 'object') return;
       state.reservationsByDate = byDate;
+      syncCartConflictsWithLiveStatuses();
       saveState();
       renderZonePills();
       renderMapMarkers();
@@ -4842,6 +4990,7 @@
           if (!res || res.date !== state.selectedDate) return;
           if (!state.reservationsByDate) state.reservationsByDate = {};
           state.reservationsByDate[res.date] = res.statuses || {};
+          syncCartConflictsWithLiveStatuses();
           saveState();
           renderZonePills();
           renderMapMarkers();

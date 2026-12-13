@@ -358,14 +358,14 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       if (!tb) throw new ConvexError("TABLE_NOT_FOUND");
       tableSubtotal += Math.max(0, Number(tb.minSpend) || 0);
 
-      const existingLock = await ctx.db
+      const existingLocks = await ctx.db
         .query("tableLocks")
         .withIndex("by_date_table", (q) =>
           q.eq("date", dateStr).eq("tableCode", code)
         )
-        .unique();
+        .collect();
 
-      if (existingLock) {
+      for (const existingLock of existingLocks) {
         const isExpiredHold =
           existingLock.status === "holding" &&
           (existingLock.holdUntil ?? 0) <= now;
@@ -743,19 +743,21 @@ export const markOrderPaid = internalMutation({
     const conflictTables: string[] = [];
     const expiredLocksToDelete = [];
     for (const code of order.tableCodes) {
-      const existing = await ctx.db
+      const existingLocks = await ctx.db
         .query("tableLocks")
         .withIndex("by_date_table", (q) =>
           q.eq("date", order.date).eq("tableCode", code)
         )
-        .unique();
-      if (existing && existing.orderCode !== orderCode) {
-        const isExpiredHold =
-          existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
-        if (isExpiredHold) {
-          expiredLocksToDelete.push(existing._id);
-        } else {
-          conflictTables.push(code);
+        .collect();
+      for (const existing of existingLocks) {
+        if (existing.orderCode !== orderCode) {
+          const isExpiredHold =
+            existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
+          if (isExpiredHold) {
+            expiredLocksToDelete.push(existing._id);
+          } else if (!conflictTables.includes(code)) {
+            conflictTables.push(code);
+          }
         }
       }
     }
