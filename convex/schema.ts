@@ -22,6 +22,18 @@ export default defineSchema({
     .index("by_order", ["orderCode"])
     .index("by_status_expiry", ["status", "holdUntil"]),
 
+  checkoutHolds: defineTable({
+    holdKey: v.string(),
+    holdToken: v.string(),
+    date: v.string(),
+    tableCodes: v.array(v.string()),
+    holdUntil: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_holdToken", ["holdToken"])
+    .index("by_holdKey", ["holdKey"])
+    .index("by_holdUntil", ["holdUntil"]),
+
   orders: defineTable({
     orderCode: v.string(),
     date: v.string(),

@@ -743,6 +743,19 @@
         <button id="btnCancelQuickRebook" type="button" onclick="cancelQuickRebookMode()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] whitespace-nowrap shrink-0 transition">Hủy</button>
       </div>
 
+      <!-- Active 10-Minute Checkout Hold Floating Pill on Map (Finns Beach Club style) -->
+      <div id="mapHoldBanner" class="hidden absolute top-3 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-lg z-30 px-3.5 py-2.5 rounded-2xl bg-slate-900/95 text-white border border-amber-400/70 shadow-xl flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 text-[11px] font-bold min-w-0">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+          <span id="mapHoldBannerText" class="truncate text-amber-100">Đang tạm giữ bàn</span>
+          <span id="mapHoldCountdownText" class="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/50 text-[#FDE68A] font-mono font-black text-xs shrink-0">10:00</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnMapHoldResume" type="button" onclick="openCartModal(state.allowFbOrdering === false ? 2 : 1)" class="px-3 py-1.5 rounded-xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-[10.5px] whitespace-nowrap transition">Tiếp tục →</button>
+          <button id="btnMapHoldCancel" type="button" onclick="releaseAllCheckoutHold(false)" class="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-rose-500/80 text-white font-bold text-[10.5px] whitespace-nowrap transition">Hủy giữ</button>
+        </div>
+      </div>
+
       <!-- Map Viewport -->
       <div id="mapViewport" role="region" aria-label="Sơ đồ chọn bàn tương tác Columbo Beach Club" class="flex-1 w-full h-full">
         <div id="mapStage">
@@ -1124,6 +1137,18 @@
           </div>
         </div>
         <button type="button" onclick="closeModal('cartModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <!-- 10-MINUTE CHECKOUT TABLE HOLD COUNTDOWN BAR (FINNS BEACH CLUB STYLE — STEP 1 & 2 ONLY) -->
+      <div id="checkoutHoldBanner" class="hidden px-4 sm:px-6 py-2.5 bg-[#FEF9EC] border-b border-amber-300/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="checkoutHoldDot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+          <span id="checkoutHoldLabel" class="text-xs font-extrabold text-slate-800 truncate">Đang tạm khóa bàn cho bạn • Hoàn tất trong:</span>
+          <span id="checkoutHoldCountdownText" class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-[#FDE68A] font-mono font-black text-xs tracking-wider shrink-0">10:00</span>
+        </div>
+        <div id="checkoutHoldActions" class="flex items-center gap-1.5 shrink-0">
+          <button id="btnCheckoutHoldCancel" type="button" onclick="releaseAllCheckoutHold(false)" class="px-3 py-1 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">Hủy giữ bàn</button>
+        </div>
       </div>
 
       <!-- STEP 1: F&B PRE-ORDER -->
@@ -1745,10 +1770,10 @@
         qrCodeLbl: 'Mã đặt bàn (QR Pass)',
         qrFbCodeLbl: 'Mã đơn F&B (QR Pass)',
         qrStatusConfirmed: 'ĐÃ XÁC NHẬN',
-        qrStatusPending: 'GIỮ BÀN 10 PHÚT • CHỜ XÁC NHẬN CỌC',
+        qrStatusPending: 'CHỜ XÁC NHẬN THANH TOÁN',
         qrFbStatusPending: 'ĐƠN ĐỒ ĂN & NƯỚC • CHỜ XÁC NHẬN',
-        qrPendingTitle: 'Đã Giữ Bàn Thành Công (10 Phút)!',
-        qrPendingSub: 'Đơn đặt bàn đang ở trạng thái chờ xác nhận thanh toán tự động hoặc từ bộ phận lễ tân Columbo.',
+        qrPendingTitle: 'Đặt Bàn Thành Công!',
+        qrPendingSub: 'Đơn đặt bàn của bạn đã được ghi nhận trên hệ thống. Vui lòng hoàn tất chuyển khoản cọc và xuất trình mã QR tại quầy lễ tân Columbo.',
         qrFbPendingTitle: 'Đặt Đồ Ăn & Thức Uống Thành Công!',
         qrFbPendingSub: 'Đơn món của bạn đã được ghi nhận. Vui lòng xuất trình mã QR tại quầy lễ tân hoặc quầy Bar để xác nhận & phục vụ.',
         qrFbConfirmedTitle: 'Đơn Đồ Ăn & Thức Uống Đã Xác Nhận!',
@@ -1757,7 +1782,7 @@
         qrDateLbl: 'Ngày:',
         qrBookedAtLbl: 'Giờ đặt:',
         qrTableLbl: 'Bàn:',
-        qrPaidLbl: 'Tiền cọc cần xác nhận:',
+        qrPaidLbl: 'Tiền cọc bàn:',
         qrPaidConfirmedLbl: 'Tiền cọc đã xác nhận:',
         qrFbPaidLbl: 'Thanh toán đơn món:',
         qrCheckBankBtn: 'Kiểm tra tiền về',
@@ -1774,19 +1799,30 @@
         myPassesShortcut: 'Vé của tôi →',
         tableConflictToast: (code) => `Bàn ${code} vừa có khách khác giữ/đặt!`,
         maxTablesToast: 'Mỗi đơn đặt tối đa 5 bàn. Vui lòng liên hệ lễ tân nếu đặt đoàn lớn!',
-        tooManyPendingToast: 'Bạn đang có 2 đơn giữ chỗ chờ thanh toán. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm!',
+        tooManyPendingToast: 'Bạn đang có 2 đơn đặt chờ xác nhận. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm!',
         rateLimitedToast: 'Thao tác quá nhanh, vui lòng chờ vài giây rồi thử lại.',
         turnstileNeedVerifyToast: 'Vui lòng hoàn tất xác minh bảo mật (Cloudflare Turnstile) trước khi xác nhận đặt bàn!',
         turnstileFailedToast: 'Xác minh chống bot chưa thành công. Vui lòng thử lại!',
         invalidBookingToast: 'Thông tin đặt bàn không hợp lệ. Vui lòng kiểm tra lại ngày, số bàn và thông tin liên hệ.',
         qrConfirmedTitle: 'Đặt Bàn Đã Được Xác Nhận!',
         qrConfirmedSub: 'Thanh toán đã được xác thực. Vui lòng xuất trình mã đặt bàn tại quầy lễ tân Columbo.',
-        qrCancelledTitle: 'Đã Hủy Giữ Chỗ & Nhả Bàn',
+        qrCancelledTitle: 'Đã Hủy Đơn & Nhả Bàn',
         qrCancelledSub: 'Bàn đã được mở lại trên sơ đồ. Bạn có thể chọn bàn khác bất cứ lúc nào.',
-        qrExpiredTitle: 'Hết Thời Gian Giữ Chỗ (10 Phút)',
-        qrExpiredSub: 'Phiên giữ bàn đã tự động kết thúc. Vui lòng chọn lại bàn trống trên sơ đồ.',
-        qrCancelHoldBtn: 'Hủy giữ chỗ & chọn lại bàn',
+        qrExpiredTitle: 'Đơn Đặt Chỗ Đã Hết Hạn',
+        qrExpiredSub: 'Phiên giữ bàn đã kết thúc. Vui lòng chọn lại bàn trống trên sơ đồ.',
+        qrCancelHoldBtn: 'Hủy đơn & nhả bàn',
         qrCountdownLbl: 'Thời gian giữ bàn còn lại:',
+        holdStatusOwnedBadge: 'Đang giữ cho bạn',
+        inCartHeldBtn: '✓ Đang tạm giữ • Thanh toán →',
+        checkoutHoldBarLbl: (tablesStr) => `Đang tạm khóa bàn ${tablesStr} cho bạn • Hoàn tất trong:`,
+        checkoutHoldMapLbl: (tablesStr) => `Đang tạm khóa bàn ${tablesStr}`,
+        checkoutHoldResumeBtn: 'Tiếp tục đặt bàn →',
+        checkoutHoldCancelBtn: 'Hủy giữ bàn',
+        checkoutHoldExpiredMsg: 'Đã hết 10 phút tạm giữ bàn! Bàn đã tự động mở lại trên sơ đồ.',
+        checkoutHoldExpiredToast: 'Hết 10 phút giữ bàn — bàn đã được mở lại trên sơ đồ.',
+        checkoutHoldReleasedToast: 'Đã hủy giữ bàn và mở lại bàn trên sơ đồ!',
+        checkoutHoldPickAgainBtn: '← Chọn lại bàn',
+        checkoutHoldLockingBtn: 'Đang khóa bàn...',
         cancelledBadge: 'ĐÃ HỦY',
         expiredBadge: 'HẾT HẠN',
         cancelHoldSuccess: 'Đã hủy giữ chỗ và nhả bàn ngay lập tức!',
@@ -1970,10 +2006,10 @@
         qrCodeLbl: 'Reservation Code (QR Pass)',
         qrFbCodeLbl: 'F&B Order Code (QR Pass)',
         qrStatusConfirmed: 'CONFIRMED',
-        qrStatusPending: 'HELD 10M • AWAITING PAYMENT',
+        qrStatusPending: 'AWAITING PAYMENT CONFIRMATION',
         qrFbStatusPending: 'F&B ORDER • AWAITING CONFIRMATION',
-        qrPendingTitle: 'Table Held Successfully (10 Mins)!',
-        qrPendingSub: 'Your table is locked for 10 minutes awaiting payment confirmation via payment gateway or Columbo reception.',
+        qrPendingTitle: 'Booking Received!',
+        qrPendingSub: 'Your reservation has been recorded in our system. Please complete your deposit transfer and present this QR pass at Columbo reception.',
         qrFbPendingTitle: 'Food & Drink Order Received!',
         qrFbPendingSub: 'Your F&B order has been recorded. Please present this QR code at reception or the Bar for confirmation & service.',
         qrFbConfirmedTitle: 'Food & Drink Order Confirmed!',
@@ -1982,7 +2018,7 @@
         qrDateLbl: 'Date:',
         qrBookedAtLbl: 'Booked at:',
         qrTableLbl: 'Table(s):',
-        qrPaidLbl: 'Deposit Due:',
+        qrPaidLbl: 'Table Deposit:',
         qrPaidConfirmedLbl: 'Confirmed Deposit:',
         qrFbPaidLbl: 'Order Amount:',
         qrCheckBankBtn: 'Verify Payment',
@@ -1999,19 +2035,30 @@
         myPassesShortcut: 'My Passes →',
         tableConflictToast: (code) => `Table ${code} was just held/reserved by another guest!`,
         maxTablesToast: 'Maximum 5 tables per booking. Contact reception for larger groups!',
-        tooManyPendingToast: 'You already have 2 active pending holds. Please complete or cancel one before booking more!',
+        tooManyPendingToast: 'You already have 2 pending reservations. Please complete or cancel one before booking more!',
         rateLimitedToast: 'Please wait a few seconds before submitting another booking.',
         turnstileNeedVerifyToast: 'Please complete the security check (Cloudflare Turnstile) before confirming your booking!',
         turnstileFailedToast: 'Bot verification failed. Please retry the check!',
         invalidBookingToast: 'Invalid booking details. Please verify the date, tables, and contact info.',
         qrConfirmedTitle: 'Reservation Confirmed!',
         qrConfirmedSub: 'Your payment has been verified. Please present this pass at Columbo reception.',
-        qrCancelledTitle: 'Hold Cancelled & Table Released',
+        qrCancelledTitle: 'Reservation Cancelled & Table Released',
         qrCancelledSub: 'The table is now available again. You can pick another table anytime.',
-        qrExpiredTitle: '10-Minute Hold Expired',
+        qrExpiredTitle: 'Reservation Hold Expired',
         qrExpiredSub: 'Your temporary table lock has expired. Please select an available table again.',
-        qrCancelHoldBtn: 'Cancel Hold & Release Table',
+        qrCancelHoldBtn: 'Cancel & Release Table',
         qrCountdownLbl: 'Hold expires in:',
+        holdStatusOwnedBadge: 'Held for you',
+        inCartHeldBtn: '✓ Held for You • Checkout →',
+        checkoutHoldBarLbl: (tablesStr) => `Holding table ${tablesStr} for you • Complete within:`,
+        checkoutHoldMapLbl: (tablesStr) => `Holding table ${tablesStr}`,
+        checkoutHoldResumeBtn: 'Resume Checkout →',
+        checkoutHoldCancelBtn: 'Release Hold',
+        checkoutHoldExpiredMsg: '10-minute checkout hold expired! Your table has been released on the map.',
+        checkoutHoldExpiredToast: '10-minute hold expired — table released back to the map.',
+        checkoutHoldReleasedToast: 'Hold cancelled — table is available again on the map!',
+        checkoutHoldPickAgainBtn: '← Pick Table Again',
+        checkoutHoldLockingBtn: 'Locking table...',
         cancelledBadge: 'CANCELLED',
         expiredBadge: 'EXPIRED',
         cancelHoldSuccess: 'Hold cancelled and table released immediately!',
@@ -2322,6 +2369,12 @@
     let activeOrderWatch = null;
     let activeOrderUnsub = null;
     let activeOrderCountdownTimer = null;
+    const CHECKOUT_HOLD_STORAGE_KEY = 'columbo_checkout_hold_v1';
+    let activeCheckoutHold = null; // { holdToken, holdKey, date, tables, holdUntil }
+    let checkoutHoldTimer = null;
+    let checkoutHoldUnsub = null;
+    let checkoutHoldExpiredBannerVisible = false;
+    let isAcquiringHold = false;
     let selectedFbCategory = 'all';
     let depositPercent = 100;
     let paymentMethod = 'card';
@@ -2812,6 +2865,9 @@
 
     function selectGlobalDpDate(iso) {
       if (!iso || iso < getTodayIso()) return;
+      if (activeCheckoutHold && activeCheckoutHold.date !== iso) {
+        releaseAllCheckoutHold(true);
+      }
       state.selectedDate = iso;
       dateStripStart = iso;
       saveState();
@@ -3292,6 +3348,7 @@
         renderDobDpBody();
       }
       applyFbOrderingPolicyUI();
+      if (typeof renderCheckoutHoldUI === 'function') renderCheckoutHoldUI();
     }
 
     function applyFbOrderingPolicyUI() {
@@ -3698,7 +3755,8 @@
       const t = I18N[state.lang];
       const zone = state.zones[tb.zone] || state.zones.vip;
       const status = getTableStatus(tb.id);
-      const isAvail = status === 'available';
+      const heldByMe = isTableHeldByMe(tb.id);
+      const isAvail = status === 'available' || heldByMe;
       const isInCart = cartTables.includes(tb.id);
       const pricing = getEffectiveTablePricing(tb);
       const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
@@ -3711,11 +3769,13 @@
       if (dateStripStart < todayIso) dateStripStart = todayIso;
       const stripDays = [0, 1, 2, 3, 4].map(offset => addDaysIso(dateStripStart, offset));
 
-      const statusBadge = status === 'available'
-        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>${t.statusAvailable}</span>`
-        : status === 'holding'
-          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-amber-900"></span>${t.statusHolding}</span>`
-          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
+      const statusBadge = heldByMe
+        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-700 animate-pulse"></span>${escHtml(t.holdStatusOwnedBadge)}</span>`
+        : status === 'available'
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>${t.statusAvailable}</span>`
+          : status === 'holding'
+            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-amber-900"></span>${t.statusHolding}</span>`
+            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
 
       const capHeading = state.lang === 'en' ? 'Capacity & Zone' : 'Sức chứa & Khu vực';
       const safeMediaUrl = safeUrl(curMedia.url, '');
@@ -3815,7 +3875,7 @@
             ${isAvail ? (isInCart ? `
               <div class="flex items-center gap-2">
                 <button type="button" data-table-id="${safeTbId}" onclick="bookSelectedTable(this.dataset.tableId)" class="flex-1 py-3.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition truncate">
-                  ${escHtml(t.inCartBtn)}
+                  ${escHtml(heldByMe ? t.inCartHeldBtn : t.inCartBtn)}
                 </button>
                 <button type="button" data-table-id="${safeTbId}" onclick="removeTableFromCart(this.dataset.tableId)" class="py-3.5 px-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-xs whitespace-nowrap active:scale-[0.98] transition" title="${escHtml(t.removeTableBtn)}">
                   ✕ ${escHtml(t.removeTableBtn)}
@@ -3845,8 +3905,283 @@
       renderSelectedTableCard();
     }
 
+    // =========================================================================
+    // 8B. FINNS-STYLE 10-MINUTE CHECKOUT TABLE SOFT-LOCK ENGINE
+    // =========================================================================
+    function isTableHeldByMe(tableId, dateIso = state.selectedDate) {
+      return Boolean(
+        activeCheckoutHold &&
+        activeCheckoutHold.date === dateIso &&
+        activeCheckoutHold.holdUntil > Date.now() &&
+        Array.isArray(activeCheckoutHold.tables) &&
+        activeCheckoutHold.tables.includes(tableId)
+      );
+    }
+
+    function saveCheckoutHoldToStorage() {
+      try {
+        if (activeCheckoutHold && activeCheckoutHold.holdUntil > Date.now() && activeCheckoutHold.tables?.length) {
+          sessionStorage.setItem(CHECKOUT_HOLD_STORAGE_KEY, JSON.stringify(activeCheckoutHold));
+        } else {
+          sessionStorage.removeItem(CHECKOUT_HOLD_STORAGE_KEY);
+        }
+      } catch (_) {}
+    }
+
+    function stopCheckoutHoldWatchers() {
+      if (checkoutHoldTimer) {
+        clearInterval(checkoutHoldTimer);
+        checkoutHoldTimer = null;
+      }
+      if (typeof checkoutHoldUnsub === 'function') {
+        checkoutHoldUnsub();
+        checkoutHoldUnsub = null;
+      }
+    }
+
+    function clearCheckoutHoldLocal(showExpiredState = false) {
+      stopCheckoutHoldWatchers();
+      activeCheckoutHold = null;
+      checkoutHoldExpiredBannerVisible = Boolean(showExpiredState);
+      saveCheckoutHoldToStorage();
+      renderCheckoutHoldUI();
+    }
+
+    function renderCheckoutHoldUI() {
+      const t = I18N[state.lang];
+      const modalBanner = document.getElementById('checkoutHoldBanner');
+      const modalDot = document.getElementById('checkoutHoldDot');
+      const modalLbl = document.getElementById('checkoutHoldLabel');
+      const modalCd = document.getElementById('checkoutHoldCountdownText');
+      const modalActions = document.getElementById('checkoutHoldActions');
+      const mapBanner = document.getElementById('mapHoldBanner');
+      const mapText = document.getElementById('mapHoldBannerText');
+      const mapCd = document.getElementById('mapHoldCountdownText');
+      const mapResume = document.getElementById('btnMapHoldResume');
+      const mapCancel = document.getElementById('btnMapHoldCancel');
+
+      const cartModalOpen = !document.getElementById('cartModal')?.classList.contains('hidden');
+      const hasActiveHold = Boolean(
+        activeCheckoutHold &&
+        activeCheckoutHold.holdUntil > Date.now() &&
+        Array.isArray(activeCheckoutHold.tables) &&
+        activeCheckoutHold.tables.length > 0
+      );
+
+      if (hasActiveHold) {
+        checkoutHoldExpiredBannerVisible = false;
+        const remainMs = Math.max(0, activeCheckoutHold.holdUntil - Date.now());
+        const cdStr = formatCountdownMs(remainMs);
+        const isUrgent = remainMs <= 2 * 60 * 1000;
+        const tablesStr = activeCheckoutHold.tables.join(', ');
+
+        if (modalBanner) {
+          const showInModal = checkoutStep !== 3;
+          modalBanner.classList.toggle('hidden', !showInModal);
+          modalBanner.className = `${showInModal ? '' : 'hidden '}px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 shrink-0 ${isUrgent ? 'bg-rose-50 border-rose-300' : 'bg-[#FEF9EC] border-amber-300/80'}`;
+        }
+        if (modalDot) modalDot.className = `w-2.5 h-2.5 rounded-full animate-pulse shrink-0 ${isUrgent ? 'bg-rose-500' : 'bg-amber-500'}`;
+        if (modalLbl) {
+          modalLbl.textContent = t.checkoutHoldBarLbl(tablesStr);
+          modalLbl.className = `text-xs font-extrabold truncate ${isUrgent ? 'text-rose-800' : 'text-slate-800'}`;
+        }
+        if (modalCd) {
+          modalCd.classList.remove('hidden');
+          modalCd.textContent = cdStr;
+          modalCd.className = `px-2.5 py-0.5 rounded-lg font-mono font-black text-xs tracking-wider shrink-0 ${isUrgent ? 'bg-rose-600 text-white' : 'bg-slate-900 text-[#FDE68A]'}`;
+        }
+        if (modalActions) {
+          modalActions.innerHTML = `<button id="btnCheckoutHoldCancel" type="button" onclick="releaseAllCheckoutHold(false)" class="px-3 py-1 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">${escHtml(t.checkoutHoldCancelBtn)}</button>`;
+        }
+
+        // Map floating bar visible when Checkout Modal is closed
+        if (mapBanner) {
+          mapBanner.classList.toggle('hidden', cartModalOpen);
+        }
+        if (mapText) mapText.textContent = t.checkoutHoldMapLbl(tablesStr);
+        if (mapCd) mapCd.textContent = cdStr;
+        if (mapResume) mapResume.textContent = t.checkoutHoldResumeBtn;
+        if (mapCancel) mapCancel.textContent = t.checkoutHoldCancelBtn;
+      } else {
+        if (mapBanner) mapBanner.classList.add('hidden');
+        if (checkoutHoldExpiredBannerVisible && checkoutStep !== 3) {
+          if (modalBanner) {
+            modalBanner.className = 'px-4 sm:px-6 py-2.5 bg-rose-50 border-b border-rose-300 flex flex-wrap items-center justify-between gap-2 shrink-0';
+          }
+          if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0';
+          if (modalLbl) {
+            modalLbl.textContent = t.checkoutHoldExpiredMsg;
+            modalLbl.className = 'text-xs font-extrabold text-rose-800';
+          }
+          if (modalCd) modalCd.classList.add('hidden');
+          if (modalActions) {
+            modalActions.innerHTML = `<button type="button" onclick="checkoutHoldExpiredBannerVisible=false; startQuickRebookTablePick();" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px] transition">${escHtml(t.checkoutHoldPickAgainBtn)}</button>`;
+          }
+        } else if (modalBanner) {
+          modalBanner.classList.add('hidden');
+        }
+      }
+    }
+
+    function handleCheckoutHoldExpired() {
+      const expiredTables = activeCheckoutHold?.tables ? [...activeCheckoutHold.tables] : [];
+      const expiredDate = activeCheckoutHold?.date || state.selectedDate;
+      const expiredToken = activeCheckoutHold?.holdToken;
+      if (expiredToken && convexClient && convexApi) {
+        convexClient.mutation(convexApi.bookings.releaseTableHold, { holdToken: expiredToken }).catch(() => {});
+      }
+      expiredTables.forEach(tid => {
+        if (getTableStatus(tid, expiredDate) === 'holding') {
+          setTableStatus(tid, 'available', expiredDate);
+        }
+      });
+      cartTables = cartTables.filter(id => !expiredTables.includes(id));
+      checkoutIdempotencyKey = '';
+      clearCheckoutHoldLocal(true);
+      updateCartBadge();
+      renderZonePills();
+      renderMapMarkers();
+      renderSelectedTableCard();
+      if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
+        if (checkoutStep === 1) renderCheckoutStep1();
+        else if (checkoutStep === 2) renderCheckoutStep2();
+      }
+      showToast(I18N[state.lang].checkoutHoldExpiredToast);
+    }
+
+    function startCheckoutHoldCountdown() {
+      if (checkoutHoldTimer) {
+        clearInterval(checkoutHoldTimer);
+        checkoutHoldTimer = null;
+      }
+      renderCheckoutHoldUI();
+      if (!activeCheckoutHold) return;
+      checkoutHoldTimer = setInterval(() => {
+        if (!activeCheckoutHold) {
+          clearInterval(checkoutHoldTimer);
+          checkoutHoldTimer = null;
+          return;
+        }
+        const left = activeCheckoutHold.holdUntil - Date.now();
+        if (left <= 0) {
+          handleCheckoutHoldExpired();
+          return;
+        }
+        renderCheckoutHoldUI();
+      }, 1000);
+    }
+
+    function subscribeActiveCheckoutHold() {
+      if (typeof checkoutHoldUnsub === 'function') {
+        checkoutHoldUnsub();
+        checkoutHoldUnsub = null;
+      }
+      if (!convexClient || !convexApi || !activeCheckoutHold?.holdToken) return;
+      const watchToken = activeCheckoutHold.holdToken;
+      checkoutHoldUnsub = convexClient.onUpdate(
+        convexApi.bookings.getCheckoutHoldStatus,
+        { holdToken: watchToken },
+        (live) => {
+          if (!activeCheckoutHold || activeCheckoutHold.holdToken !== watchToken) return;
+          if (!live || !live.active || !Array.isArray(live.tableCodes) || live.tableCodes.length === 0) {
+            if (!isSubmittingCheckout) {
+              handleCheckoutHoldExpired();
+            }
+            return;
+          }
+          activeCheckoutHold.holdUntil = live.holdUntil;
+          activeCheckoutHold.tables = [...live.tableCodes];
+          cartTables = [...live.tableCodes];
+          saveCheckoutHoldToStorage();
+          updateCartBadge();
+          renderCheckoutHoldUI();
+        },
+        (err) => console.warn('[Convex] Checkout hold watch error:', err)
+      );
+    }
+
+    async function releaseAllCheckoutHold(silent = false) {
+      const held = activeCheckoutHold;
+      const heldTables = held?.tables ? [...held.tables] : [...cartTables];
+      const heldDate = held?.date || state.selectedDate;
+      const token = held?.holdToken;
+
+      clearCheckoutHoldLocal(false);
+      cartTables = [];
+      checkoutIdempotencyKey = '';
+      heldTables.forEach(tid => {
+        if (getTableStatus(tid, heldDate) === 'holding') {
+          setTableStatus(tid, 'available', heldDate);
+        }
+      });
+
+      if (token && convexClient && convexApi) {
+        try {
+          await convexClient.mutation(convexApi.bookings.releaseTableHold, { holdToken: token });
+        } catch (_) {}
+      }
+
+      updateCartBadge();
+      renderZonePills();
+      renderMapMarkers();
+      renderSelectedTableCard();
+      if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
+        if (checkoutStep === 1) renderCheckoutStep1();
+        else if (checkoutStep === 2) renderCheckoutStep2();
+      }
+      if (!silent) {
+        closeModal('cartModal');
+        showToast(I18N[state.lang].checkoutHoldReleasedToast);
+      }
+    }
+
+    async function restoreCheckoutHoldOnLoad() {
+      try {
+        const raw = sessionStorage.getItem(CHECKOUT_HOLD_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.holdToken || !parsed.holdUntil || parsed.holdUntil <= Date.now()) {
+          sessionStorage.removeItem(CHECKOUT_HOLD_STORAGE_KEY);
+          return;
+        }
+        if (convexClient && convexApi) {
+          const live = await convexClient.query(convexApi.bookings.getCheckoutHoldStatus, {
+            holdToken: parsed.holdToken
+          });
+          if (!live || !live.active || !live.tableCodes?.length) {
+            sessionStorage.removeItem(CHECKOUT_HOLD_STORAGE_KEY);
+            return;
+          }
+          activeCheckoutHold = {
+            holdToken: parsed.holdToken,
+            holdKey: live.holdKey,
+            date: live.date,
+            tables: [...live.tableCodes],
+            holdUntil: live.holdUntil
+          };
+          state.selectedDate = live.date;
+          dateStripStart = live.date;
+          cartTables = [...live.tableCodes];
+          saveCheckoutHoldToStorage();
+          syncDateDisplays();
+          subscribeConvexDateStatuses(live.date);
+          startCheckoutHoldCountdown();
+          subscribeActiveCheckoutHold();
+          updateCartBadge();
+          renderZonePills();
+          renderMapMarkers();
+          renderSelectedTableCard();
+        }
+      } catch (_) {
+        sessionStorage.removeItem(CHECKOUT_HOLD_STORAGE_KEY);
+      }
+    }
+
     function selectStripDate(dIso) {
       if (dIso < getTodayIso()) return;
+      if (activeCheckoutHold && activeCheckoutHold.date !== dIso) {
+        releaseAllCheckoutHold(true);
+      }
       state.selectedDate = dIso;
       saveState();
       syncDateDisplays();
@@ -3856,15 +4191,98 @@
       renderSelectedTableCard();
     }
 
-    function bookSelectedTable(tableId) {
-      if (!cartTables.includes(tableId)) {
-        if (cartTables.length >= 5) {
-          showToast(I18N[state.lang].maxTablesToast);
+    async function bookSelectedTable(tableId) {
+      if (isAcquiringHold) return;
+      const t = I18N[state.lang];
+
+      // Nếu bàn đã nằm trong phiên giữ 10 phút của chính mình -> mở thẳng cửa sổ thanh toán!
+      if (isTableHeldByMe(tableId)) {
+        if (!cartTables.includes(tableId)) cartTables.push(tableId);
+        closeMobileTableSheet();
+        const fbEnabled = state.allowFbOrdering !== false;
+        const targetStep = (!fbEnabled || quickRebookReturnStep === 2) ? 2 : 1;
+        if (quickRebookReturnStep === 2) {
+          quickRebookReturnStep = null;
+          document.getElementById('quickRebookMapBanner')?.classList.add('hidden');
+          document.getElementById('checkoutConflictBanner')?.classList.add('hidden');
+        }
+        openCartModal(targetStep);
+        return;
+      }
+
+      if (!cartTables.includes(tableId) && cartTables.length >= 5) {
+        showToast(t.maxTablesToast);
+        return;
+      }
+
+      isAcquiringHold = true;
+      try {
+        if (convexClient && convexApi) {
+          const existingToken =
+            activeCheckoutHold &&
+            activeCheckoutHold.date === state.selectedDate &&
+            activeCheckoutHold.holdUntil > Date.now()
+              ? activeCheckoutHold.holdToken
+              : undefined;
+
+          const res = await convexClient.mutation(convexApi.bookings.acquireTableHold, {
+            date: state.selectedDate,
+            tableCode: tableId,
+            holdToken: existingToken
+          });
+
+          activeCheckoutHold = {
+            holdToken: res.holdToken,
+            holdKey: res.holdKey,
+            date: res.date,
+            tables: [...res.tableCodes],
+            holdUntil: res.holdUntil
+          };
+          cartTables = [...res.tableCodes];
+          checkoutHoldExpiredBannerVisible = false;
+          res.tableCodes.forEach(code => setTableStatus(code, 'holding', res.date));
+          saveCheckoutHoldToStorage();
+          startCheckoutHoldCountdown();
+          subscribeActiveCheckoutHold();
+        } else {
+          // Fallback offline
+          if (!cartTables.includes(tableId)) cartTables.push(tableId);
+          const fallbackUntil = (activeCheckoutHold && activeCheckoutHold.holdUntil > Date.now())
+            ? activeCheckoutHold.holdUntil
+            : Date.now() + 10 * 60 * 1000;
+          activeCheckoutHold = {
+            holdToken: activeCheckoutHold?.holdToken || ('LOCAL-' + Date.now()),
+            holdKey: 'LOCAL',
+            date: state.selectedDate,
+            tables: [...cartTables],
+            holdUntil: fallbackUntil
+          };
+          setTableStatus(tableId, 'holding', state.selectedDate);
+          startCheckoutHoldCountdown();
+        }
+      } catch (err) {
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TABLE_UNAVAILABLE')) {
+          setTableStatus(tableId, 'holding', state.selectedDate);
+          renderZonePills();
+          renderMapMarkers();
+          renderSelectedTableCard();
+          showToast(t.tableConflictToast(tableId));
           return;
         }
-        cartTables.push(tableId);
+        if (msg.includes('INVALID_TABLE_COUNT')) {
+          showToast(t.maxTablesToast);
+          return;
+        }
+        console.warn('[Convex] acquireTableHold error:', err);
+        showToast(t.invalidBookingToast);
+        return;
+      } finally {
+        isAcquiringHold = false;
       }
+
       updateCartBadge();
+      renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
       closeMobileTableSheet();
@@ -3925,12 +4343,35 @@
       if (priv) priv.checked = false;
     }
 
-    function removeTableFromCart(tableId) {
+    async function removeTableFromCart(tableId) {
       const idx = cartTables.indexOf(tableId);
       if (idx < 0) return;
       cartTables.splice(idx, 1);
       checkoutIdempotencyKey = '';
+
+      if (activeCheckoutHold && activeCheckoutHold.tables) {
+        const token = activeCheckoutHold.holdToken;
+        const holdDate = activeCheckoutHold.date || state.selectedDate;
+        activeCheckoutHold.tables = activeCheckoutHold.tables.filter(id => id !== tableId);
+        if (getTableStatus(tableId, holdDate) === 'holding') {
+          setTableStatus(tableId, 'available', holdDate);
+        }
+        if (activeCheckoutHold.tables.length === 0) {
+          clearCheckoutHoldLocal(false);
+        } else {
+          saveCheckoutHoldToStorage();
+          renderCheckoutHoldUI();
+        }
+        if (token && convexClient && convexApi) {
+          convexClient.mutation(convexApi.bookings.releaseTableHold, {
+            holdToken: token,
+            tableCode: tableId
+          }).catch(() => {});
+        }
+      }
+
       updateCartBadge();
+      renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
@@ -4033,6 +4474,9 @@
 
     function confirmCalendarAndBook() {
       if (calSelectedDate < getTodayIso()) return;
+      if (activeCheckoutHold && activeCheckoutHold.date !== calSelectedDate) {
+        releaseAllCheckoutHold(true);
+      }
       state.selectedDate = calSelectedDate;
       dateStripStart = calSelectedDate;
       saveState();
@@ -4167,8 +4611,8 @@
         if (eInp && !eInp.value) eInp.value = u.email || '';
       }
       const effectiveStep = (state.allowFbOrdering === false && step === 1) ? 2 : step;
-      goCheckoutStep(effectiveStep);
       document.getElementById('cartModal')?.classList.remove('hidden');
+      goCheckoutStep(effectiveStep);
     }
 
     function goCheckoutStep(step) {
@@ -4193,6 +4637,7 @@
         renderCheckoutStep2();
         ensureCheckoutTurnstileWidget();
       }
+      renderCheckoutHoldUI();
     }
 
     function ensureCheckoutTurnstileWidget() {
@@ -4429,7 +4874,7 @@
       const w = activeOrderWatch;
       const st = w.status || 'PENDING';
       const isFbOnly = !Array.isArray(w.tables) || w.tables.length === 0;
-      const showHoldCountdown = !isFbOnly && st === 'PENDING' && Boolean(w.holdUntil);
+      const showPendingActions = !isFbOnly && st === 'PENDING' && Boolean(w.orderSecret);
 
       const qrTitleEl = document.getElementById('qrSuccessTitle');
       const qrSubEl = document.getElementById('qrSuccessSub');
@@ -4508,22 +4953,14 @@
           <div><span class="text-slate-400">${escHtml(paidLbl)}</span> <strong class="${st === 'PAID' ? 'text-emerald-600' : 'text-[#9E720C]'}">${escHtml(formatMoney(w.payable))}</strong></div>
           ${bookedAtStr ? `<div class="col-span-2 pt-1 border-t border-slate-100/90"><span class="text-slate-400">${escHtml(t.qrBookedAtLbl)}</span> <strong class="text-slate-800 font-mono text-[11px]">${escHtml(bookedAtStr)}</strong></div>` : ''}
         </div>
-        ${showHoldCountdown ? `
-          <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div class="text-[11px] font-bold text-amber-800">
-              <span>${escHtml(t.qrCountdownLbl)}</span>
-              <span id="liveHoldCountdown" class="font-mono font-black ml-1">${formatCountdownMs(remainMs)}</span>
-            </div>
-            ${w.orderSecret ? `
-              <div class="flex items-center gap-1.5">
-                <button id="btnCheckBankPay" type="button" onclick="checkActiveOrderBankPayment()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-[11px] transition">
-                  ${escHtml(t.qrCheckBankBtn)}
-                </button>
-                <button type="button" onclick="cancelActivePendingOrder()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
-                  ${escHtml(t.qrCancelHoldBtn)}
-                </button>
-              </div>
-            ` : ''}
+        ${showPendingActions ? `
+          <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-end gap-1.5">
+            <button id="btnCheckBankPay" type="button" onclick="checkActiveOrderBankPayment()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-[11px] transition">
+              ${escHtml(t.qrCheckBankBtn)}
+            </button>
+            <button type="button" onclick="cancelActivePendingOrder()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
+              ${escHtml(t.qrCancelHoldBtn)}
+            </button>
           </div>
         ` : ''}
       `;
@@ -4562,23 +4999,6 @@
       renderActiveOrderTicketCard();
 
       const isFbOnly = !Array.isArray(activeOrderWatch.tables) || activeOrderWatch.tables.length === 0;
-      if (!isFbOnly && activeOrderWatch.status === 'PENDING' && activeOrderWatch.holdUntil) {
-        activeOrderCountdownTimer = setInterval(() => {
-          if (!activeOrderWatch || activeOrderWatch.status !== 'PENDING') {
-            clearInterval(activeOrderCountdownTimer);
-            activeOrderCountdownTimer = null;
-            return;
-          }
-          const left = (activeOrderWatch.holdUntil || 0) - Date.now();
-          const cdEl = document.getElementById('liveHoldCountdown');
-          if (cdEl) cdEl.textContent = formatCountdownMs(left);
-          if (left <= 0) {
-            activeOrderWatch.status = 'EXPIRED';
-            renderActiveOrderTicketCard();
-          }
-        }, 1000);
-      }
-
       if (convexClient && convexApi && !isFbOnly && orderInfo.orderCode) {
         if (orderInfo.orderSecret) {
           activeOrderUnsub = convexClient.onUpdate(
@@ -4676,7 +5096,7 @@
       let { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
       let orderSecret = null;
-      let holdUntil = cartTables.length > 0 ? Date.now() + 10 * 60 * 1000 : 0;
+      let holdUntil = 0;
       let orderStatus = 'PENDING';
       let createdAtMs = Date.now();
 
@@ -4705,6 +5125,7 @@
             guestEmail: email,
             privacyConsentAt,
             idempotencyKey: checkoutIdempotencyKey,
+            holdToken: activeCheckoutHold?.holdToken || undefined,
             turnstileToken: turnstileToken || undefined
           });
           orderId = res.orderCode;
@@ -4808,6 +5229,7 @@
         createdAt: createdAtMs
       });
 
+      clearCheckoutHoldLocal(false);
       cartTables = [];
       cartAddons = {};
       appliedPromo = null;
@@ -5504,9 +5926,20 @@
 
     function syncCartConflictsWithLiveStatuses() {
       if (isSubmittingCheckout || !cartTables.length) return;
-      const taken = cartTables.filter(tid => getTableStatus(tid, state.selectedDate) !== 'available');
+      const taken = cartTables.filter(tid => {
+        const st = getTableStatus(tid, state.selectedDate);
+        if (st === 'available') return false;
+        // Không báo xung đột cho chính bàn đang nằm trong phiên tạm khóa 10 phút của chính khách!
+        if (st === 'holding' && isTableHeldByMe(tid, state.selectedDate)) return false;
+        return true;
+      });
       if (!taken.length) return;
       cartTables = cartTables.filter(tid => !taken.includes(tid));
+      if (activeCheckoutHold && activeCheckoutHold.tables) {
+        activeCheckoutHold.tables = activeCheckoutHold.tables.filter(tid => !taken.includes(tid));
+        if (activeCheckoutHold.tables.length === 0) clearCheckoutHoldLocal(false);
+        else { saveCheckoutHoldToStorage(); renderCheckoutHoldUI(); }
+      }
       checkoutIdempotencyKey = '';
       updateCartBadge();
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
@@ -5582,6 +6015,9 @@
 
         // 4. Real-time subscription for currently selected date
         subscribeConvexDateStatuses(state.selectedDate);
+
+        // 5. Restore active 10-minute checkout hold if page was reloaded
+        restoreCheckoutHoldOnLoad();
       } catch (err) {
         console.warn('[Convex] Không thể khởi tạo kết nối real-time:', err);
       }
@@ -5589,7 +6025,10 @@
 
     function closeModal(id) {
       document.getElementById(id)?.classList.add('hidden');
-      if (id === 'cartModal') stopActiveOrderWatch();
+      if (id === 'cartModal') {
+        stopActiveOrderWatch();
+        renderCheckoutHoldUI();
+      }
       closeCountryDropdowns();
       closeDobDatePicker();
     }

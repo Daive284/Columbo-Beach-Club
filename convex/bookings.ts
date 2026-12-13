@@ -92,6 +92,18 @@ async function writeBookingAudit(
   });
 }
 
+function isExpiredTableLock(
+  lk: { status: "holding" | "reserved"; holdUntil?: number },
+  now: number
+): boolean {
+  return (
+    lk.status === "holding" &&
+    typeof lk.holdUntil === "number" &&
+    lk.holdUntil > 0 &&
+    lk.holdUntil <= now
+  );
+}
+
 // ============================================================================
 // REAL-TIME QUERIES
 // ============================================================================
@@ -112,9 +124,7 @@ export const getTableStatusesByDate = query({
     const statuses: Record<string, "holding" | "reserved"> = {};
 
     for (const lk of locks) {
-      const isExpiredHold =
-        lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
-      if (isExpiredHold) continue;
+      if (isExpiredTableLock(lk, now)) continue;
       statuses[lk.tableCode] = lk.status;
     }
 
@@ -137,14 +147,261 @@ export const getAllTableStatuses = query({
     const byDate: Record<string, Record<string, "holding" | "reserved">> = {};
 
     for (const lk of locks) {
-      const isExpiredHold =
-        lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
-      if (isExpiredHold) continue;
+      if (isExpiredTableLock(lk, now)) continue;
       if (!byDate[lk.date]) byDate[lk.date] = {};
       byDate[lk.date][lk.tableCode] = lk.status;
     }
 
     return byDate;
+  },
+});
+
+/**
+ * Kiểm tra trạng thái phiên tạm giữ bàn 10 phút khi khách đang trong luồng thanh toán (Finns style).
+ */
+export const getCheckoutHoldStatus = query({
+  args: { holdToken: v.string() },
+  handler: async (ctx, { holdToken }) => {
+    const trimmed = holdToken.trim();
+    if (!trimmed) return { active: false };
+    const now = Date.now();
+    const hold = await ctx.db
+      .query("checkoutHolds")
+      .withIndex("by_holdToken", (q) => q.eq("holdToken", trimmed))
+      .unique();
+    if (!hold || hold.holdUntil <= now || hold.tableCodes.length === 0) {
+      return { active: false, serverNow: now };
+    }
+    const locks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_order", (q) => q.eq("orderCode", hold.holdKey))
+      .collect();
+    const aliveCodes = locks
+      .filter((lk) => lk.status === "holding" && !isExpiredTableLock(lk, now))
+      .map((lk) => lk.tableCode);
+    if (aliveCodes.length === 0) {
+      return { active: false, serverNow: now };
+    }
+    return {
+      active: true,
+      holdKey: hold.holdKey,
+      date: hold.date,
+      tableCodes: aliveCodes,
+      holdUntil: hold.holdUntil,
+      serverNow: now,
+    };
+  },
+});
+
+/**
+ * Khóa tạm bàn 10 phút ngay khi khách bấm "Đặt bàn này ngay" (Finns Beach Club checkout soft-lock).
+ */
+export const acquireTableHold = mutation({
+  args: {
+    date: v.string(),
+    tableCode: v.string(),
+    holdToken: v.optional(v.string()),
+  },
+  handler: async (ctx, { date, tableCode, holdToken }) => {
+    const now = Date.now();
+    const dateStr = date.trim();
+    const code = tableCode.trim().toUpperCase();
+    const todayVn = getVietnamTodayIso(now);
+    const maxDateVn = addDaysToIso(todayVn, MAX_BOOKING_DAYS_AHEAD);
+    if (!isValidIsoDate(dateStr) || dateStr < todayVn || dateStr > maxDateVn) {
+      throw new ConvexError("INVALID_BOOKING_DATE");
+    }
+
+    const tb = await ctx.db
+      .query("tables")
+      .withIndex("by_code", (q) => q.eq("tableCode", code))
+      .unique();
+    if (!tb) throw new ConvexError("TABLE_NOT_FOUND");
+
+    // Kiểm tra phiên giữ bàn hiện có của chính khách (nếu có)
+    let existingHold = null;
+    const cleanToken = (holdToken || "").trim();
+    if (cleanToken) {
+      const found = await ctx.db
+        .query("checkoutHolds")
+        .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanToken))
+        .unique();
+      if (found) {
+        if (found.holdUntil <= now || found.date !== dateStr) {
+          // Phiên cũ đã hết hạn hoặc khác ngày -> nhả sạch lock cũ
+          const oldLocks = await ctx.db
+            .query("tableLocks")
+            .withIndex("by_order", (q) => q.eq("orderCode", found.holdKey))
+            .collect();
+          for (const lk of oldLocks) await ctx.db.delete(lk._id);
+          await ctx.db.delete(found._id);
+        } else {
+          existingHold = found;
+        }
+      }
+    }
+
+    const activeHoldKey = existingHold?.holdKey || `HOLD-${now}-${randomHex(4).toUpperCase()}`;
+    const activeHoldToken = existingHold?.holdToken || randomHex(24);
+
+    // Nếu bàn đã nằm trong chính phiên giữ chỗ hiện tại của khách -> giữ nguyên, trả về luôn
+    if (existingHold && existingHold.tableCodes.includes(code)) {
+      const myLocks = await ctx.db
+        .query("tableLocks")
+        .withIndex("by_order", (q) => q.eq("orderCode", activeHoldKey))
+        .collect();
+      const hasMyLock = myLocks.some(
+        (lk) => lk.tableCode === code && lk.status === "holding" && !isExpiredTableLock(lk, now)
+      );
+      if (hasMyLock) {
+        return {
+          holdToken: activeHoldToken,
+          holdKey: activeHoldKey,
+          date: dateStr,
+          tableCodes: existingHold.tableCodes,
+          holdUntil: existingHold.holdUntil,
+          serverNow: now,
+        };
+      }
+    }
+
+    const currentCodes = existingHold ? [...existingHold.tableCodes] : [];
+    if (!currentCodes.includes(code) && currentCodes.length >= MAX_TABLES_PER_ORDER) {
+      throw new ConvexError("INVALID_TABLE_COUNT");
+    }
+
+    // Kiểm tra xung đột nguyên tử trên bàn vừa chọn
+    const existingLocks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_date_table", (q) =>
+        q.eq("date", dateStr).eq("tableCode", code)
+      )
+      .collect();
+    for (const lk of existingLocks) {
+      if (lk.orderCode === activeHoldKey) continue;
+      if (isExpiredTableLock(lk, now)) {
+        await ctx.db.delete(lk._id);
+      } else {
+        throw new ConvexError(`TABLE_UNAVAILABLE:${code}`);
+      }
+    }
+
+    const holdUntil = existingHold ? existingHold.holdUntil : now + HOLD_TTL_MS;
+    const alreadyHasLock = existingLocks.some((lk) => lk.orderCode === activeHoldKey);
+    if (!alreadyHasLock) {
+      await ctx.db.insert("tableLocks", {
+        date: dateStr,
+        tableCode: code,
+        status: "holding",
+        orderCode: activeHoldKey,
+        holdUntil,
+      });
+    }
+
+    const nextCodes = currentCodes.includes(code)
+      ? currentCodes
+      : [...currentCodes, code];
+
+    if (existingHold) {
+      await ctx.db.patch(existingHold._id, {
+        tableCodes: nextCodes,
+        holdUntil,
+      });
+    } else {
+      await ctx.db.insert("checkoutHolds", {
+        holdKey: activeHoldKey,
+        holdToken: activeHoldToken,
+        date: dateStr,
+        tableCodes: nextCodes,
+        holdUntil,
+        createdAt: now,
+      });
+      await ctx.scheduler.runAfter(
+        HOLD_TTL_MS,
+        internal.bookings.releaseExpiredCheckoutHold,
+        { holdKey: activeHoldKey }
+      );
+    }
+
+    return {
+      holdToken: activeHoldToken,
+      holdKey: activeHoldKey,
+      date: dateStr,
+      tableCodes: nextCodes,
+      holdUntil,
+      serverNow: now,
+    };
+  },
+});
+
+/**
+ * Nhả tạm giữ 1 bàn cụ thể hoặc toàn bộ bàn trong phiên checkout hiện tại của khách.
+ */
+export const releaseTableHold = mutation({
+  args: {
+    holdToken: v.string(),
+    tableCode: v.optional(v.string()),
+  },
+  handler: async (ctx, { holdToken, tableCode }) => {
+    const trimmed = holdToken.trim();
+    if (!trimmed) return { ok: true, tableCodes: [] as string[] };
+    const hold = await ctx.db
+      .query("checkoutHolds")
+      .withIndex("by_holdToken", (q) => q.eq("holdToken", trimmed))
+      .unique();
+    if (!hold) return { ok: true, tableCodes: [] as string[] };
+
+    const locks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_order", (q) => q.eq("orderCode", hold.holdKey))
+      .collect();
+
+    const targetCode = tableCode?.trim().toUpperCase();
+    if (targetCode) {
+      for (const lk of locks) {
+        if (lk.tableCode === targetCode && lk.status === "holding") {
+          await ctx.db.delete(lk._id);
+        }
+      }
+      const remaining = hold.tableCodes.filter((c) => c !== targetCode);
+      if (remaining.length === 0) {
+        await ctx.db.delete(hold._id);
+        return { ok: true, tableCodes: [] as string[], cleared: true };
+      }
+      await ctx.db.patch(hold._id, { tableCodes: remaining });
+      return { ok: true, tableCodes: remaining, holdUntil: hold.holdUntil };
+    }
+
+    for (const lk of locks) {
+      if (lk.status === "holding") await ctx.db.delete(lk._id);
+    }
+    await ctx.db.delete(hold._id);
+    return { ok: true, tableCodes: [] as string[], cleared: true };
+  },
+});
+
+/**
+ * Tự động nhả khóa tạm bàn sau đúng 10 phút nếu khách chưa hoàn tất đặt bàn.
+ */
+export const releaseExpiredCheckoutHold = internalMutation({
+  args: { holdKey: v.string() },
+  handler: async (ctx, { holdKey }) => {
+    const now = Date.now();
+    const hold = await ctx.db
+      .query("checkoutHolds")
+      .withIndex("by_holdKey", (q) => q.eq("holdKey", holdKey))
+      .unique();
+    if (!hold) return;
+    if (hold.holdUntil > now) return;
+
+    const locks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_order", (q) => q.eq("orderCode", holdKey))
+      .collect();
+    for (const lk of locks) {
+      if (lk.status === "holding") await ctx.db.delete(lk._id);
+    }
+    await ctx.db.delete(hold._id);
   },
 });
 
@@ -218,6 +475,7 @@ async function resolveEffectiveOrderStatus(
   if (
     order.status === "PENDING" &&
     order.tableCodes.length > 0 &&
+    order.holdUntil > 0 &&
     order.holdUntil <= now
   ) {
     return "EXPIRED";
@@ -353,10 +611,12 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     guestEmail: v.string(),
     privacyConsentAt: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
+    holdToken: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const holdUntil = now + HOLD_TTL_MS;
+    // Không áp dụng đếm ngược 10 phút chờ admin xác nhận sau khi khách đã hoàn tất đặt bàn
+    const postOrderHoldUntil = 0;
 
     // 0a. Idempotency Replay Check (prevents double-click / 4G retry duplicate orders & false conflicts)
     const idempKey = args.idempotencyKey?.trim();
@@ -444,8 +704,12 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     ]);
 
     const activePendingMap = new Map<string, (typeof pendingByPhone)[number]>();
+    const antiSpamCutoff = now - 24 * 60 * 60 * 1000;
     for (const o of [...pendingByPhone, ...pendingByEmail]) {
-      if (o.holdUntil > now) {
+      const isActivePending =
+        (o.holdUntil === 0 && o._creationTime > antiSpamCutoff) ||
+        o.holdUntil > now;
+      if (isActivePending) {
         activePendingMap.set(o.orderCode, o);
       }
     }
@@ -498,6 +762,20 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         ? (zonesCfgRow.value as Record<string, { depositPrice?: unknown }>)
         : {};
 
+    // Kiểm tra phiên tạm giữ 10 phút của chính khách (nếu có) để chuyển quyền sang đơn chính thức
+    let ownCheckoutHold = null;
+    const cleanHoldToken = args.holdToken?.trim();
+    if (cleanHoldToken) {
+      const foundHold = await ctx.db
+        .query("checkoutHolds")
+        .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanHoldToken))
+        .unique();
+      if (foundHold && foundHold.date === dateStr) {
+        ownCheckoutHold = foundHold;
+      }
+    }
+    const ownHoldKey = ownCheckoutHold?.holdKey || null;
+
     let tableDepositSubtotal = 0;
     for (const code of uniqueTableCodes) {
       const tb = await ctx.db
@@ -532,14 +810,27 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         .collect();
 
       for (const existingLock of existingLocks) {
-        const isExpiredHold =
-          existingLock.status === "holding" &&
-          (existingLock.holdUntil ?? 0) <= now;
-        if (!isExpiredHold) {
+        if (ownHoldKey && existingLock.orderCode === ownHoldKey) {
+          await ctx.db.delete(existingLock._id);
+          continue;
+        }
+        if (!isExpiredTableLock(existingLock, now)) {
           throw new ConvexError(`TABLE_UNAVAILABLE:${code}`);
         }
         await ctx.db.delete(existingLock._id);
       }
+    }
+
+    // Dọn dẹp phiên giữ chỗ checkout sau khi đã nhận toàn bộ bàn hợp lệ
+    if (ownCheckoutHold) {
+      const leftoverHoldLocks = await ctx.db
+        .query("tableLocks")
+        .withIndex("by_order", (q) => q.eq("orderCode", ownCheckoutHold.holdKey))
+        .collect();
+      for (const lk of leftoverHoldLocks) {
+        await ctx.db.delete(lk._id);
+      }
+      await ctx.db.delete(ownCheckoutHold._id);
     }
 
     // 2. Server-side Pricing Calculation (Lookup from siteConfig("fbAddons"))
@@ -628,14 +919,14 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     const orderCode = generateOrderCode(now);
     const orderSecret = randomHex(24);
 
-    // 3. Atomic Write Locks + Pending Order
+    // 3. Atomic Write Locks + Pending Order (KHÔNG gắn hẹn giờ tự hủy 10 phút sau khi khách đã đặt xong)
     for (const code of uniqueTableCodes) {
       await ctx.db.insert("tableLocks", {
         date: dateStr,
         tableCode: code,
         status: "holding",
         orderCode,
-        holdUntil,
+        holdUntil: undefined,
       });
     }
 
@@ -653,7 +944,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       netAmount,
       payableAmount,
       status: "PENDING",
-      holdUntil,
+      holdUntil: postOrderHoldUntil,
       privacyConsentAt: args.privacyConsentAt ?? now,
       idempotencyKey: idempKey || undefined,
       orderSecret,
@@ -667,18 +958,11 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       details: `tables=${uniqueTableCodes.join(",")}; payable=${payableAmount}`,
     });
 
-    // 4. Schedule Exact 10-Minute TTL Auto-Release
-    await ctx.scheduler.runAfter(
-      HOLD_TTL_MS,
-      internal.bookings.releaseExpiredOrder,
-      { orderCode }
-    );
-
     return {
       orderCode,
       payableAmount,
       netAmount,
-      holdUntil,
+      holdUntil: postOrderHoldUntil,
       status: "PENDING",
       orderSecret,
       createdAt: now,
@@ -710,6 +994,7 @@ export const createVerifiedOrder = action({
     guestEmail: v.string(),
     privacyConsentAt: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
+    holdToken: v.optional(v.string()),
     turnstileToken: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{
@@ -956,9 +1241,7 @@ export const markOrderPaid = internalMutation({
         .collect();
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
-          const isExpiredHold =
-            existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
-          if (isExpiredHold) {
+          if (isExpiredTableLock(existing, now)) {
             expiredLocksToDelete.push(existing._id);
           } else if (!conflictTables.includes(code)) {
             conflictTables.push(code);
@@ -1050,10 +1333,12 @@ export const getPendingOrdersForBankCheck = internalQuery({
       .query("orders")
       .withIndex("by_status", (q) => q.eq("status", "PENDING"))
       .collect();
+    const bankCheckCutoff = now - 48 * 60 * 60 * 1000;
     const eligible = pending
       .filter(
         (o) =>
-          o.holdUntil + 5 * 60 * 1000 > now &&
+          ((o.holdUntil === 0 && o._creationTime > bankCheckCutoff) ||
+            o.holdUntil + 5 * 60 * 1000 > now) &&
           o.paymentIssue !== "AWAITING_MANUAL_APPROVAL"
       )
       .slice(0, 50)
@@ -1396,10 +1681,11 @@ export const cleanupExpiredHolds = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
+    // Chỉ dọn các phiên tạm giữ có hẹn giờ holdUntil > 0 đã quá hạn (không đụng đơn đã đặt có holdUntil = undefined)
     const expiredLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_status_expiry", (q) =>
-        q.eq("status", "holding").lte("holdUntil", now)
+        q.eq("status", "holding").gt("holdUntil", 0).lte("holdUntil", now)
       )
       .collect();
 
@@ -1409,17 +1695,42 @@ export const cleanupExpiredHolds = internalMutation({
       await ctx.db.delete(lk._id);
     }
 
+    // Dọn các checkoutHolds đã hết hạn 10 phút
+    const expiredCheckoutHolds = await ctx.db
+      .query("checkoutHolds")
+      .withIndex("by_holdUntil", (q) => q.lte("holdUntil", now))
+      .collect();
+    for (const h of expiredCheckoutHolds) {
+      const holdLocks = await ctx.db
+        .query("tableLocks")
+        .withIndex("by_order", (q) => q.eq("orderCode", h.holdKey))
+        .collect();
+      for (const lk of holdLocks) {
+        if (lk.status === "holding") await ctx.db.delete(lk._id);
+      }
+      await ctx.db.delete(h._id);
+    }
+
     for (const orderCode of affectedOrders) {
+      if (orderCode.startsWith("HOLD-")) continue;
       const order = await ctx.db
         .query("orders")
         .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
         .unique();
-      if (order && order.status === "PENDING") {
+      if (
+        order &&
+        order.status === "PENDING" &&
+        order.holdUntil > 0 &&
+        order.paymentIssue !== "AWAITING_MANUAL_APPROVAL"
+      ) {
         await ctx.db.patch(order._id, { status: "EXPIRED" });
       }
     }
 
-    return { cleanedLocks: expiredLocks.length };
+    return {
+      cleanedLocks: expiredLocks.length,
+      cleanedCheckoutHolds: expiredCheckoutHolds.length,
+    };
   },
 });
 

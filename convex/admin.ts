@@ -457,7 +457,10 @@ async function syncConvexTablesFromConfig(
     for (const lk of futureLocks) {
       if (!removedSet.has(lk.tableCode)) continue;
       const isExpiredHold =
-        lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
+        lk.status === "holding" &&
+        typeof lk.holdUntil === "number" &&
+        lk.holdUntil > 0 &&
+        lk.holdUntil <= now;
       if (!isExpiredHold) {
         throw new ConvexError(
           `TABLE_HAS_FUTURE_BOOKINGS:${lk.tableCode}:${lk.date}`
@@ -1290,7 +1293,10 @@ export const getDashboardSnapshot = query({
     > = {};
     for (const lk of scopedLocks) {
       const isExpiredHold =
-        lk.status === "holding" && (lk.holdUntil ?? 0) <= now;
+        lk.status === "holding" &&
+        typeof lk.holdUntil === "number" &&
+        lk.holdUntil > 0 &&
+        lk.holdUntil <= now;
       if (isExpiredHold) continue;
       if (!statusesByDate[lk.date]) statusesByDate[lk.date] = {};
       statusesByDate[lk.date][lk.tableCode] = lk.status;
@@ -1657,7 +1663,10 @@ export const updateOrderStatus = mutation({
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
           const isExpiredHold =
-            existing.status === "holding" && (existing.holdUntil ?? 0) <= now;
+            existing.status === "holding" &&
+            typeof existing.holdUntil === "number" &&
+            existing.holdUntil > 0 &&
+            existing.holdUntil <= now;
           if (isExpiredHold) {
             expiredLocksToDelete.push(existing._id);
           } else {
