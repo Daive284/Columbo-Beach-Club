@@ -3103,8 +3103,8 @@
                   <h3 class="text-base font-extrabold text-stone-900">Chống Bot giữ chỗ (Cloudflare Turnstile)</h3>
                   <p class="text-[11px] text-stone-500">Xác minh người thật vô hình tại bước xác nhận đặt bàn, kiểm tra chữ ký phía server Convex (fail-closed)</p>
                 </div>
-                <span class="px-3 py-1 rounded-full text-[11px] font-extrabold border ${tsSecretOn && tsSiteKey ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-100 text-stone-600 border-stone-200'}">
-                  ${tsSecretOn && tsSiteKey ? '✓ ĐANG BẢO VỆ' : tsSecretOn ? '⚠ Thiếu Site Key' : 'Chưa gắn Secret trên Convex'}
+                <span class="px-3 py-1 rounded-full text-[11px] font-extrabold border bg-stone-100 text-stone-600 border-stone-200">
+                  Đã tạm tắt
                 </span>
               </div>
               <form onsubmit="handleSaveTurnstileSiteKey(event)" class="flex flex-wrap gap-2.5 items-end">

@@ -525,6 +525,8 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
  * When TURNSTILE_SECRET is configured in Convex Environment Variables, every booking
  * request must pass canonical Turnstile verification (fail-closed) before holding tables.
  */
+const TURNSTILE_ENFORCEMENT_ENABLED = false; // Temporarily disabled per user request
+
 export const createVerifiedOrder = action({
   args: {
     date: v.string(),
@@ -554,7 +556,7 @@ export const createVerifiedOrder = action({
     idempotentReplay?: boolean;
   }> => {
     const turnstileSecret = (process.env.TURNSTILE_SECRET || "").trim();
-    if (turnstileSecret) {
+    if (TURNSTILE_ENFORCEMENT_ENABLED && turnstileSecret) {
       const token = (args.turnstileToken || "").trim();
       if (!token || token.length > 2048) {
         throw new ConvexError("TURNSTILE_VERIFICATION_FAILED");

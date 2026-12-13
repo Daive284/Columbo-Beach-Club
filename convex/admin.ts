@@ -528,7 +528,7 @@ export const getPublicSiteConfig = query({
     return {
       hasConfig: rows.length > 0,
       updatedAt: latestUpdatedAt,
-      turnstileRequired: Boolean((process.env.TURNSTILE_SECRET || "").trim()),
+      turnstileRequired: false, // Temporarily disabled per user request
       sections,
     };
   },

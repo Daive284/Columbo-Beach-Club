@@ -6,7 +6,6 @@
   <title>Columbo Beach Club — Đặt Bàn Trực Tuyến & Sơ Đồ Tương Tác</title>
   <link rel="stylesheet" href="./vendor/tailwind.css" />
   <script src="./vendor/convex.bundle.js"></script>
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet" />
@@ -3537,40 +3536,8 @@
 
     function ensureCheckoutTurnstileWidget() {
       const wrap = document.getElementById('checkoutTurnstileWrap');
-      const box = document.getElementById('checkoutTurnstileBox');
-      if (!wrap || !box) return;
-      if (!turnstileSiteKey) {
-        wrap.classList.add('hidden');
-        return;
-      }
-      wrap.classList.remove('hidden');
-      if (!window.turnstile) {
-        setTimeout(() => {
-          if (checkoutStep === 2 && turnstileSiteKey && turnstileWidgetId === null) {
-            ensureCheckoutTurnstileWidget();
-          }
-        }, 400);
-        return;
-      }
-      if (turnstileWidgetId !== null) {
-        try { window.turnstile.reset(turnstileWidgetId); } catch (_) {}
-        turnstileToken = '';
-        return;
-      }
-      box.innerHTML = '';
+      if (wrap) wrap.classList.add('hidden');
       turnstileToken = '';
-      try {
-        turnstileWidgetId = window.turnstile.render(box, {
-          sitekey: turnstileSiteKey,
-          action: 'booking_checkout',
-          theme: 'light',
-          callback: (token) => { turnstileToken = token || ''; },
-          'expired-callback': () => { turnstileToken = ''; },
-          'error-callback': () => { turnstileToken = ''; }
-        });
-      } catch (err) {
-        console.warn('[Turnstile] render error:', err);
-      }
     }
 
     function resetCheckoutTurnstile() {
@@ -3926,10 +3893,6 @@
 
       try {
         if (convexClient && convexApi && cartTables.length) {
-          if ((turnstileRequired || turnstileSiteKey) && !turnstileToken) {
-            showToast(t.turnstileNeedVerifyToast);
-            return;
-          }
           if (!checkoutIdempotencyKey) {
             checkoutIdempotencyKey = 'IDEMP-' + Date.now() + '-' + randomLocalSalt().slice(0, 12);
           }
@@ -4527,9 +4490,9 @@
         }
         if (typeof st.customMapBg === 'string') state.customMapBg = st.customMapBg;
         if (typeof st.customMapOpacity === 'number') state.customMapOpacity = st.customMapOpacity;
-        turnstileSiteKey = typeof st.turnstileSiteKey === 'string' ? st.turnstileSiteKey.trim() : '';
+        turnstileSiteKey = '';
       }
-      turnstileRequired = Boolean(payload.turnstileRequired);
+      turnstileRequired = false;
 
       saveState();
       syncSidebarPromoUI();
