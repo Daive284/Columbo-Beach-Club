@@ -616,6 +616,50 @@
       border-color: #C59B27;
       color: #9E720C;
     }
+
+    /* Mobile GPU & Smooth 60fps Optimizations (Touch / Small Viewports) */
+    @media (max-width: 1023px), (hover: none) {
+      .table-hover-cutout,
+      .ting-tooltip {
+        display: none !important;
+      }
+      #clubFloorplanSvg [filter] {
+        filter: none !important;
+      }
+      .pool-shimmer,
+      .pool-shimmer-slow,
+      .ting-sheen,
+      .ting-sonar-ring {
+        animation: none !important;
+      }
+      .ting-sheen,
+      .ting-sonar-ring {
+        display: none !important;
+      }
+      .ting-float-card {
+        animation-duration: 6s;
+      }
+      .table-marker {
+        box-shadow: 0 1.5px 0 var(--chip-edge), 0 2px 5px rgba(15, 23, 42, 0.16);
+        transition: transform 0.12s ease, opacity 0.12s ease;
+        text-shadow: none;
+      }
+      .table-marker.is-selected {
+        animation: none !important;
+        box-shadow: 0 0 0 2.5px #F5C451, 0 6px 14px rgba(15, 23, 42, 0.34) !important;
+      }
+      .glass-modal-light,
+      .ting-float-card,
+      header,
+      .backdrop-blur-sm,
+      .backdrop-blur-md {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      .glass-modal-light {
+        background: #FFFFFF;
+      }
+    }
   </style>
 </head>
 <body class="h-[100dvh] w-screen flex flex-col bg-[#FAF7F2] text-slate-900 overflow-hidden">
@@ -688,6 +732,15 @@
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-emerald-600 shadow-xs"></span><span id="legAvail" class="lang-fade">Trống</span></span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-amber-400 border border-amber-500"></span><span id="legHold" class="lang-fade">Đang giữ</span></span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-slate-300 border border-slate-400"></span><span id="legRes" class="lang-fade">Đã đặt</span></span>
+      </div>
+
+      <!-- Quick Re-Book Map Banner (Shown after table conflict for 1-tap return to Checkout Step 2) -->
+      <div id="quickRebookMapBanner" class="hidden absolute top-14 sm:top-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 max-w-lg bg-slate-900 text-amber-100 border border-[#D4AF37]/70 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3">
+        <div class="text-[11px] sm:text-xs font-semibold leading-snug min-w-0">
+          <span id="quickRebookBannerTitle" class="font-extrabold text-[#FDE68A]">Chọn lại bàn nhanh:</span>
+          <span id="quickRebookBannerDesc"> Chọn 1 bàn còn trống rồi bấm "Đặt bàn này" để quay thẳng về bước thanh toán.</span>
+        </div>
+        <button id="btnCancelQuickRebook" type="button" onclick="cancelQuickRebookMode()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[10px] whitespace-nowrap shrink-0 transition">Hủy</button>
       </div>
 
       <!-- Map Viewport -->
@@ -1101,6 +1154,17 @@
 
       <!-- STEP 2: 2-COLUMN CHECKOUT -->
       <div id="checkoutStep2" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/70">
+        <!-- Table Conflict Recovery Banner (Clear notice + 1-tap return to map & straight back to Step 2) -->
+        <div id="checkoutConflictBanner" class="hidden mb-4 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div id="checkoutConflictTitle" class="font-outfit font-extrabold text-sm text-rose-800">⚠ Bàn này vừa đã có người đặt trước!</div>
+            <p id="checkoutConflictDesc" class="text-xs text-rose-700 font-medium leading-relaxed">Thông tin khách hàng &amp; món F&amp;B bạn đã nhập vẫn được giữ nguyên. Hãy chọn nhanh bàn trống khác để quay thẳng về bước thanh toán này.</p>
+          </div>
+          <button id="btnConflictPickTable" type="button" onclick="startQuickRebookTablePick()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs whitespace-nowrap shrink-0 shadow-sm transition">
+            ← Chọn bàn khác ngay
+          </button>
+        </div>
+
         <form id="checkoutForm" onsubmit="submitCheckout(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- Left: Guest Info + Payment Method -->
           <div class="lg:col-span-7 space-y-4">
@@ -1460,28 +1524,32 @@
     </div>
   </div>
 
-  <!-- Modern Synchronized DOB Date Picker Backdrop & Panel (Mobile + Desktop Safe) -->
-  <div id="dobDatePickerBackdrop" onclick="closeDobDatePicker()" class="hidden fixed inset-0 z-[97] bg-slate-900/35 sm:bg-transparent"></div>
-  <div id="dobDatePickerPanel" onclick="event.stopPropagation()" style="touch-action: manipulation;" class="hidden custom-dd-panel fixed w-[312px] max-w-[92vw] max-h-[85dvh] overflow-y-auto bg-white rounded-[22px] z-[98] border border-slate-200 p-3.5 space-y-3">
-    <div class="flex items-center justify-between gap-1.5">
-      <button type="button" onclick="shiftDobDpNav(-1)" class="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">←</button>
-      <div class="flex items-center gap-1.5 min-w-0">
-        <button type="button" id="dobDpMonthBtn" onclick="setDobDpMode('month')" class="px-2.5 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-xs text-slate-900 transition flex items-center gap-1">
-          <span id="dobDpMonthBtnText">Tháng 1</span>
-          <svg class="w-3 h-3 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+  <!-- Modern Synchronized DOB Date Picker Backdrop & Panel (Mobile + Desktop Centered) -->
+  <div id="dobDatePickerBackdrop" onclick="closeDobDatePicker()" class="hidden fixed inset-0 z-[97] bg-slate-900/35"></div>
+  <div id="dobDatePickerPanel" onclick="event.stopPropagation()" style="touch-action: manipulation;" class="hidden custom-dd-panel fixed w-[328px] max-w-[92vw] max-h-[86dvh] overflow-y-auto bg-white rounded-[22px] z-[98] border border-slate-200 p-3.5 space-y-3">
+    <div class="flex items-center justify-between gap-1">
+      <button type="button" onclick="shiftDobDpNav(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">←</button>
+      <div class="flex items-center gap-1 min-w-0 flex-1 justify-center">
+        <button type="button" id="dobDpDayBtn" onclick="setDobDpMode('day')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-slate-900 transition flex items-center gap-0.5 whitespace-nowrap">
+          <span id="dobDpDayBtnText">Ngày 01</span>
+          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button type="button" id="dobDpYearBtn" onclick="setDobDpMode('year')" class="px-2.5 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-xs text-[#9E720C] transition flex items-center gap-1">
+        <button type="button" id="dobDpMonthBtn" onclick="setDobDpMode('month')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-slate-900 transition flex items-center gap-0.5 whitespace-nowrap">
+          <span id="dobDpMonthBtnText">Tháng 1</span>
+          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button type="button" id="dobDpYearBtn" onclick="setDobDpMode('year')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-[#9E720C] transition flex items-center gap-0.5 whitespace-nowrap">
           <span id="dobDpYearBtnText">1998</span>
-          <svg class="w-3 h-3 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
-      <button type="button" onclick="shiftDobDpNav(1)" class="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">→</button>
+      <button type="button" onclick="shiftDobDpNav(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">→</button>
     </div>
     <div id="dobDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
     <div id="dobDpBodyGrid"></div>
     <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-      <button type="button" id="btnDobDpClear" onclick="clearDobDate()" class="px-3 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Xóa</button>
-      <button type="button" id="btnDobDpClose" onclick="closeDobDatePicker()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[11px] transition">Đóng</button>
+      <button type="button" id="btnDobDpClear" onclick="clearDobDate()" class="px-3.5 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Xóa</button>
+      <button type="button" id="btnDobDpConfirm" onclick="confirmDobDate()" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FDE68A] font-extrabold text-[11px] shadow-xs transition">Xác nhận</button>
     </div>
   </div>
 
@@ -1629,6 +1697,13 @@
         profDobPh: 'Chọn ngày / tháng / năm sinh',
         profDobRequired: 'Vui lòng chọn ngày sinh của bạn!',
         dobClearBtn: 'Xóa',
+        dobConfirmBtn: 'Xác nhận',
+        conflictBannerTitle: (code) => `⚠ Bàn ${code} vừa đã có người đặt trước!`,
+        conflictBannerDesc: 'Thông tin khách hàng & món F&B của bạn vẫn được giữ nguyên. Bấm nút bên cạnh để chọn bàn trống khác và quay thẳng về bước thanh toán này.',
+        conflictPickBtn: '← Chọn bàn khác ngay',
+        quickRebookTitle: 'Chọn lại bàn nhanh:',
+        quickRebookDesc: ' Chọn 1 bàn còn trống rồi bấm "Đặt bàn này" để quay thẳng về bước thanh toán.',
+        quickRebookCancel: 'Hủy',
         profEmail: 'Email',
         profPhone: 'Số điện thoại',
         profPhonePh: 'Nhập số điện thoại',
@@ -1821,6 +1896,13 @@
         profDobPh: 'Select date of birth',
         profDobRequired: 'Please select your date of birth!',
         dobClearBtn: 'Clear',
+        dobConfirmBtn: 'Confirm',
+        conflictBannerTitle: (code) => `⚠ Table ${code} has already been booked by another guest!`,
+        conflictBannerDesc: 'Your guest info & F&B selections are saved. Tap the button to pick another available table and return straight to Checkout.',
+        conflictPickBtn: '← Pick Another Table',
+        quickRebookTitle: 'Quick Re-book Mode:',
+        quickRebookDesc: ' Select any available table and tap "Book This Table" to return straight to Checkout.',
+        quickRebookCancel: 'Cancel',
         profEmail: 'Email',
         profPhone: 'Phone Number',
         profPhonePh: 'Enter Phone Number',
@@ -2172,8 +2254,16 @@
     let globalDpMonth = new Date().getMonth();
     let dobDpYear = 1998;
     let dobDpMonth = 0;
+    let dobDpDay = 1;
     let dobDpMode = 'day'; // 'day' | 'month' | 'year'
     let dobDpYearPageStart = 1992;
+    let quickRebookReturnStep = null;
+    let lastConflictTables = [];
+    let mapRafPending = false;
+    let cachedVpW = 0;
+    let cachedVpH = 0;
+    let cachedVpRect = null;
+    let mapResizeTimer = null;
     let cartTables = [];
     let cartAddons = {};
     let checkoutStep = 1;
@@ -2727,38 +2817,25 @@
       const curVal = document.getElementById('profDob')?.value || '';
       const todayY = new Date().getFullYear();
       if (curVal && /^\d{4}-\d{2}-\d{2}$/.test(curVal)) {
-        const [y, m] = curVal.split('-').map(Number);
+        const [y, m, d] = curVal.split('-').map(Number);
         dobDpYear = y;
         dobDpMonth = Math.max(0, Math.min(11, m - 1));
+        dobDpDay = Math.max(1, Math.min(31, d || 1));
         dobDpMode = 'day';
       } else {
         dobDpYear = Math.min(todayY - 22, 2000);
         dobDpMonth = 0;
-        dobDpMode = 'year'; // Start on Year grid when empty for instant 1-tap birth year picking!
+        dobDpDay = 1;
+        dobDpMode = 'day';
       }
       dobDpYearPageStart = Math.floor(dobDpYear / 12) * 12;
       renderDobDpBody();
 
       const backdrop = document.getElementById('dobDatePickerBackdrop');
-      if (window.innerWidth < 640) {
-        panel.style.left = '50%';
-        panel.style.top = '50%';
-        panel.style.transform = 'translate(-50%, -50%)';
-        backdrop?.classList.remove('hidden');
-      } else {
-        panel.style.transform = '';
-        const rect = trigger.getBoundingClientRect();
-        const panelW = Math.min(312, window.innerWidth - 24);
-        const leftPos = Math.max(12, Math.min(window.innerWidth - panelW - 12, rect.left + rect.width / 2 - panelW / 2));
-        panel.style.left = leftPos + 'px';
-        const estHeight = 340;
-        const spaceBelow = window.innerHeight - rect.bottom - 12;
-        const topPos = spaceBelow >= estHeight
-          ? rect.bottom + 8
-          : Math.max(12, Math.min(window.innerHeight - estHeight - 12, rect.top - estHeight - 8));
-        panel.style.top = topPos + 'px';
-        backdrop?.classList.add('hidden');
-      }
+      panel.style.left = '50%';
+      panel.style.top = '50%';
+      panel.style.transform = 'translate(-50%, -50%)';
+      backdrop?.classList.remove('hidden');
       panel.classList.remove('hidden');
     }
 
@@ -2768,7 +2845,7 @@
     }
 
     function setDobDpMode(mode) {
-      dobDpMode = dobDpMode === mode ? 'day' : mode;
+      dobDpMode = mode;
       if (dobDpMode === 'year') {
         dobDpYearPageStart = Math.floor(dobDpYear / 12) * 12;
       }
@@ -2791,23 +2868,42 @@
         dobDpYear = d.getFullYear();
         dobDpMonth = d.getMonth();
       }
+      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      if (dobDpDay > maxD) dobDpDay = maxD;
       renderDobDpBody();
     }
 
     function selectDobYear(y) {
       dobDpYear = Number(y);
+      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      if (dobDpDay > maxD) dobDpDay = maxD;
       dobDpMode = 'month';
       renderDobDpBody();
     }
 
     function selectDobMonth(m) {
       dobDpMonth = Number(m);
+      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      if (dobDpDay > maxD) dobDpDay = maxD;
       dobDpMode = 'day';
       renderDobDpBody();
     }
 
-    function selectDobDate(iso) {
-      if (!iso || iso > getTodayIso()) return;
+    function selectDobDayDraft(dayNum) {
+      const d = Number(dayNum);
+      if (!d) return;
+      const iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (iso > getTodayIso()) return;
+      dobDpDay = d;
+      renderDobDpBody();
+    }
+
+    function confirmDobDate() {
+      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      const safeDay = Math.max(1, Math.min(maxD, dobDpDay || 1));
+      let iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+      const todayIso = getTodayIso();
+      if (iso > todayIso) iso = todayIso;
       syncDobDisplay(iso);
       closeDobDatePicker();
     }
@@ -2819,32 +2915,40 @@
 
     function renderDobDpBody() {
       const t = I18N[state.lang];
+      const dBtn = document.getElementById('dobDpDayBtn');
       const mBtn = document.getElementById('dobDpMonthBtn');
       const yBtn = document.getElementById('dobDpYearBtn');
+      const dTxt = document.getElementById('dobDpDayBtnText');
       const mTxt = document.getElementById('dobDpMonthBtnText');
       const yTxt = document.getElementById('dobDpYearBtnText');
       const wdRow = document.getElementById('dobDpWeekdays');
       const grid = document.getElementById('dobDpBodyGrid');
       const clearBtn = document.getElementById('btnDobDpClear');
-      const closeBtn = document.getElementById('btnDobDpClose');
+      const confirmBtn = document.getElementById('btnDobDpConfirm');
       if (!grid) return;
 
+      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      if (dobDpDay > maxD) dobDpDay = maxD;
+
       const enShortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      if (mTxt) mTxt.textContent = state.lang === 'en' ? enShortMonths[dobDpMonth] : `Tháng ${dobDpMonth + 1}`;
+      if (dTxt) dTxt.textContent = state.lang === 'en' ? `Day ${String(dobDpDay).padStart(2, '0')}` : `Ngày ${String(dobDpDay).padStart(2, '0')}`;
+      if (mTxt) mTxt.textContent = state.lang === 'en' ? enShortMonths[dobDpMonth] : `Thg ${dobDpMonth + 1}`;
       if (yTxt) yTxt.textContent = String(dobDpYear);
+      if (dBtn) {
+        dBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'day' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-slate-900'}`;
+      }
       if (mBtn) {
-        mBtn.className = `px-2.5 py-1.5 rounded-xl border font-outfit font-extrabold text-xs transition flex items-center gap-1 ${dobDpMode === 'month' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-slate-900'}`;
+        mBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'month' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-slate-900'}`;
       }
       if (yBtn) {
-        yBtn.className = `px-2.5 py-1.5 rounded-xl border font-outfit font-extrabold text-xs transition flex items-center gap-1 ${dobDpMode === 'year' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-[#9E720C]'}`;
+        yBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'year' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-[#9E720C]'}`;
       }
       if (clearBtn) clearBtn.textContent = t.dobClearBtn;
-      if (closeBtn) closeBtn.textContent = t.menuClose;
+      if (confirmBtn) confirmBtn.textContent = t.dobConfirmBtn;
 
       const todayIso = getTodayIso();
       const todayY = new Date().getFullYear();
       const todayM = new Date().getMonth();
-      const curSelected = document.getElementById('profDob')?.value || '';
 
       if (dobDpMode === 'year') {
         if (wdRow) wdRow.classList.add('hidden');
@@ -2891,16 +2995,16 @@
       grid.className = 'grid grid-cols-7 gap-1';
       const firstDay = new Date(dobDpYear, dobDpMonth, 1).getDay();
       const offset = (firstDay + 6) % 7;
-      const daysInMonth = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
+      const daysInMonth = maxD;
       let html = '';
       for (let i = 0; i < offset; i++) html += `<div></div>`;
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isFuture = iso > todayIso;
-        const isSel = iso === curSelected;
+        const isSel = d === dobDpDay;
         const isToday = iso === todayIso;
         html += `
-          <button type="button" ${isFuture ? 'disabled' : `data-dob-iso="${iso}" onclick="selectDobDate(this.dataset.dobIso)"`}
+          <button type="button" ${isFuture ? 'disabled' : `onclick="selectDobDayDraft(${d})"`}
             class="dp-day-btn h-9 rounded-xl border border-transparent font-outfit font-extrabold text-xs flex items-center justify-center ${isFuture ? 'opacity-25 cursor-not-allowed text-slate-400' : 'text-slate-800'} ${isSel ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}">
             ${d}
           </button>
@@ -3062,6 +3166,11 @@
         btnProfSave: t.profSaveBtn,
         btnEditProfile: t.profEditBtn,
         btnViewMyPassesFromOnboard: t.myPassesShortcut,
+        quickRebookBannerTitle: t.quickRebookTitle,
+        quickRebookBannerDesc: t.quickRebookDesc,
+        btnCancelQuickRebook: t.quickRebookCancel,
+        btnConflictPickTable: t.conflictPickBtn,
+        checkoutConflictDesc: t.conflictBannerDesc,
         menuExternalLink: t.menuPdfBtn,
         optOccRelax: t.occRelax,
         optOccBirthday: t.occBirthday,
@@ -3185,6 +3294,7 @@
       }
 
       const t = I18N[state.lang];
+      const includeHoverCutout = window.innerWidth >= 1024 && !window.matchMedia('(hover: none)').matches;
       layer.innerHTML = state.tables.map(tb => {
         const status = getTableStatus(tb.id);
         const zone = state.zones[tb.zone] || state.zones.vip;
@@ -3197,7 +3307,7 @@
         const isSel = tb.id === selectedTableId;
         const isInCart = cartTables.includes(tb.id);
         const isDimmed = activeZoneFilter !== 'all' && tb.zone !== activeZoneFilter;
-        const hoverPng = safeUrl(tb.hoverImg || zone.hoverImg, '');
+        const hoverPng = includeHoverCutout ? safeUrl(tb.hoverImg || zone.hoverImg, '') : '';
         const safeId = escHtml(tb.id);
         const safeZoneClass = String(tb.zone || 'vip').replace(/[^a-zA-Z0-9_-]/g, '');
         const posX = Number(tb.x) || 0;
@@ -3214,10 +3324,12 @@
                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTableClick(event,this.dataset.tableId);}"
                style="left:${posX}px; top:${posY}px;"
                class="table-marker status-${status} zone-${safeZoneClass} ${isSel ? 'is-selected' : ''} ${isInCart ? 'is-in-cart' : ''} ${isDimmed ? 'is-dimmed' : ''}">
-            <div class="table-hover-cutout">
-              <img src="${escHtml(hoverPng)}" alt="" />
-              <div class="table-hover-pill"><span>${safeId} · ${capNum}p</span><strong>${escHtml(shortPrice)}</strong></div>
-            </div>
+            ${includeHoverCutout ? `
+              <div class="table-hover-cutout">
+                <img src="${escHtml(hoverPng)}" alt="" loading="lazy" />
+                <div class="table-hover-pill"><span>${safeId} · ${capNum}p</span><strong>${escHtml(shortPrice)}</strong></div>
+              </div>
+            ` : ''}
             <span>${safeId}</span>
             ${isInCart ? `<span class="table-cart-dot" aria-hidden="true"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg></span>` : ''}
             ${status === 'holding' && !isInCart ? `<span class="table-hold-dot" aria-hidden="true"></span>` : ''}
@@ -3258,10 +3370,24 @@
 
     function handleTableClick(ev, tableId) {
       ev.stopPropagation();
+      const prevId = selectedTableId;
       selectedTableId = tableId;
       galleryIdx = 0;
       dateStripStart = state.selectedDate;
-      renderMapMarkers();
+      // Fast O(1) DOM class toggle instead of rebuilding all 123 table nodes on every tap
+      const layer = document.getElementById('tablesLayer');
+      if (layer && prevId !== tableId) {
+        const prevEl = layer.querySelector('.table-marker.is-selected');
+        if (prevEl) {
+          prevEl.classList.remove('is-selected');
+          prevEl.setAttribute('aria-pressed', 'false');
+        }
+        const nextEl = Array.from(layer.children).find(el => el.dataset && el.dataset.tableId === tableId);
+        if (nextEl) {
+          nextEl.classList.add('is-selected');
+          nextEl.setAttribute('aria-pressed', 'true');
+        }
+      }
       renderSelectedTableCard();
 
       if (window.innerWidth < 1024) {
@@ -3273,13 +3399,32 @@
       document.getElementById('mobileTableSheet')?.classList.add('hidden');
     }
 
-    // Map Pan & Centered Zoom (Locked minScale = fitScale)
+    function refreshViewportMetrics() {
+      const vp = document.getElementById('mapViewport');
+      if (!vp) return;
+      cachedVpW = vp.clientWidth || 800;
+      cachedVpH = vp.clientHeight || 600;
+      cachedVpRect = vp.getBoundingClientRect();
+    }
+
+    function scheduleMapTransform() {
+      if (mapRafPending) return;
+      mapRafPending = true;
+      requestAnimationFrame(() => {
+        mapRafPending = false;
+        applyMapTransform();
+      });
+    }
+
+    // Map Pan & Centered Zoom (Locked minScale = fitScale, rAF-batched for 60fps mobile)
     function initMapInteractions() {
       const vp = document.getElementById('mapViewport');
       if (!vp) return;
+      refreshViewportMetrics();
 
       vp.addEventListener('mousedown', (e) => {
         if (e.target.closest('.table-marker') || e.target.closest('.map-promo-pin')) return;
+        refreshViewportMetrics();
         isPanningMap = true;
         panStartX = e.clientX;
         panStartY = e.clientY;
@@ -3291,7 +3436,7 @@
         if (!isPanningMap) return;
         mapTx = panOriginTx + (e.clientX - panStartX);
         mapTy = panOriginTy + (e.clientY - panStartY);
-        applyMapTransform();
+        scheduleMapTransform();
       });
 
       window.addEventListener('mouseup', () => {
@@ -3300,13 +3445,15 @@
 
       vp.addEventListener('wheel', (e) => {
         e.preventDefault();
+        refreshViewportMetrics();
         const factor = e.deltaY < 0 ? 1.12 : 0.89;
-        const rect = vp.getBoundingClientRect();
+        const rect = cachedVpRect || vp.getBoundingClientRect();
         zoomMapAt(factor, e.clientX - rect.left, e.clientY - rect.top);
       }, { passive: false });
 
-      // Touch pan & pinch zoom
+      // Touch pan & pinch zoom (zero layout thrash during touchmove)
       vp.addEventListener('touchstart', (e) => {
+        refreshViewportMetrics();
         if (e.touches.length === 1) {
           isPanningMap = true;
           panStartX = e.touches[0].clientX;
@@ -3326,7 +3473,7 @@
         if (e.touches.length === 1 && isPanningMap) {
           mapTx = panOriginTx + (e.touches[0].clientX - panStartX);
           mapTy = panOriginTy + (e.touches[0].clientY - panStartY);
-          applyMapTransform();
+          scheduleMapTransform();
         } else if (e.touches.length === 2 && lastPinchDist) {
           const dist = Math.hypot(
             e.touches[0].clientX - e.touches[1].clientX,
@@ -3334,26 +3481,33 @@
           );
           const factor = dist / lastPinchDist;
           lastPinchDist = dist;
-          const rect = vp.getBoundingClientRect();
+          const rect = cachedVpRect || vp.getBoundingClientRect();
           const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
           const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-          zoomMapAt(factor, cx, cy);
+          zoomMapAt(factor, cx, cy, true);
         }
       }, { passive: true });
 
       vp.addEventListener('touchend', () => {
         isPanningMap = false;
         lastPinchDist = null;
-      });
+      }, { passive: true });
 
-      window.addEventListener('resize', () => resetMapView());
+      window.addEventListener('resize', () => {
+        // Ignore mobile virtual keyboard resizes while typing inside forms
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        clearTimeout(mapResizeTimer);
+        mapResizeTimer = setTimeout(() => resetMapView(), 140);
+      });
     }
 
     function resetMapView() {
       const vp = document.getElementById('mapViewport');
       if (!vp) return;
-      const vw = vp.clientWidth || 800;
-      const vh = vp.clientHeight || 600;
+      refreshViewportMetrics();
+      const vw = cachedVpW || 800;
+      const vh = cachedVpH || 600;
       const fitScale = Math.min(vw / 1200, vh / 850) * 0.97;
       mapMinScale = fitScale;
       mapScale = fitScale;
@@ -3363,16 +3517,13 @@
     }
 
     function zoomMapBy(factor) {
-      const vp = document.getElementById('mapViewport');
-      if (!vp) return;
-      zoomMapAt(factor, vp.clientWidth / 2, vp.clientHeight / 2);
+      refreshViewportMetrics();
+      zoomMapAt(factor, (cachedVpW || 800) / 2, (cachedVpH || 600) / 2);
     }
 
-    function zoomMapAt(factor, cx, cy) {
-      const vp = document.getElementById('mapViewport');
-      if (!vp) return;
-      const vw = vp.clientWidth;
-      const vh = vp.clientHeight;
+    function zoomMapAt(factor, cx, cy, useRaf = false) {
+      const vw = cachedVpW || document.getElementById('mapViewport')?.clientWidth || 800;
+      const vh = cachedVpH || document.getElementById('mapViewport')?.clientHeight || 600;
       const nextScale = Math.max(mapMinScale, Math.min(mapMaxScale, mapScale * factor));
       if (nextScale <= mapMinScale + 0.001) {
         mapScale = mapMinScale;
@@ -3384,15 +3535,15 @@
         mapTy = cy - (cy - mapTy) * ratio;
         mapScale = nextScale;
       }
-      applyMapTransform();
+      if (useRaf) scheduleMapTransform();
+      else applyMapTransform();
     }
 
     function applyMapTransform() {
       const stage = document.getElementById('mapStage');
-      const vp = document.getElementById('mapViewport');
-      if (!stage || !vp) return;
-      const vw = vp.clientWidth;
-      const vh = vp.clientHeight;
+      if (!stage) return;
+      const vw = cachedVpW || document.getElementById('mapViewport')?.clientWidth || 800;
+      const vh = cachedVpH || document.getElementById('mapViewport')?.clientHeight || 600;
       const sw = 1200 * mapScale;
       const sh = 850 * mapScale;
 
@@ -3583,7 +3734,60 @@
       renderMapMarkers();
       renderSelectedTableCard();
       closeMobileTableSheet();
-      openCartModal(1);
+      const targetStep = quickRebookReturnStep === 2 ? 2 : 1;
+      if (quickRebookReturnStep === 2) {
+        quickRebookReturnStep = null;
+        document.getElementById('quickRebookMapBanner')?.classList.add('hidden');
+        document.getElementById('checkoutConflictBanner')?.classList.add('hidden');
+      }
+      openCartModal(targetStep);
+    }
+
+    function showCheckoutConflictBanner(tableCodes) {
+      const t = I18N[state.lang];
+      const codesStr = (Array.isArray(tableCodes) ? tableCodes : [tableCodes]).filter(Boolean).join(', ') || '';
+      lastConflictTables = Array.isArray(tableCodes) ? [...tableCodes] : (codesStr ? [codesStr] : []);
+      const banner = document.getElementById('checkoutConflictBanner');
+      const titleEl = document.getElementById('checkoutConflictTitle');
+      const descEl = document.getElementById('checkoutConflictDesc');
+      const btnEl = document.getElementById('btnConflictPickTable');
+      if (titleEl) titleEl.textContent = t.conflictBannerTitle(codesStr || '...');
+      if (descEl) descEl.textContent = t.conflictBannerDesc;
+      if (btnEl) btnEl.textContent = t.conflictPickBtn;
+      if (banner) banner.classList.remove('hidden');
+      const step2 = document.getElementById('checkoutStep2');
+      if (step2) step2.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideCheckoutConflictBanner() {
+      lastConflictTables = [];
+      document.getElementById('checkoutConflictBanner')?.classList.add('hidden');
+    }
+
+    function startQuickRebookTablePick() {
+      quickRebookReturnStep = 2;
+      closeModal('cartModal');
+      const t = I18N[state.lang];
+      const titleEl = document.getElementById('quickRebookBannerTitle');
+      const descEl = document.getElementById('quickRebookBannerDesc');
+      const btnEl = document.getElementById('btnCancelQuickRebook');
+      if (titleEl) titleEl.textContent = t.quickRebookTitle;
+      if (descEl) descEl.textContent = t.quickRebookDesc;
+      if (btnEl) btnEl.textContent = t.quickRebookCancel;
+      document.getElementById('quickRebookMapBanner')?.classList.remove('hidden');
+      renderMapMarkers();
+    }
+
+    function cancelQuickRebookMode() {
+      quickRebookReturnStep = null;
+      document.getElementById('quickRebookMapBanner')?.classList.add('hidden');
+    }
+
+    function resetBookingPolicyCheckboxes() {
+      const terms = document.getElementById('ckAgreeTerms');
+      const priv = document.getElementById('ckAgreePrivacy');
+      if (terms) terms.checked = false;
+      if (priv) priv.checked = false;
     }
 
     function removeTableFromCart(tableId) {
@@ -3799,6 +4003,8 @@
 
     function openCartModal(step = 1) {
       checkoutIdempotencyKey = '';
+      resetBookingPolicyCheckboxes();
+      hideCheckoutConflictBanner();
       if (state.currentUser) {
         const u = state.currentUser;
         const nInp = document.getElementById('ckName');
@@ -4278,6 +4484,7 @@
             renderSelectedTableCard();
             renderCheckoutStep2();
           }
+          showCheckoutConflictBanner(code ? [code] : []);
           showToast(t.tableConflictToast(code));
           return;
         }
@@ -4342,6 +4549,10 @@
       cartTables = [];
       cartAddons = {};
       appliedPromo = null;
+      quickRebookReturnStep = null;
+      hideCheckoutConflictBanner();
+      document.getElementById('quickRebookMapBanner')?.classList.add('hidden');
+      resetBookingPolicyCheckboxes();
       saveState();
       updateCartBadge();
       renderZonePills();
@@ -4959,7 +5170,10 @@
       updateCartBadge();
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
         if (checkoutStep === 1) renderCheckoutStep1();
-        else if (checkoutStep === 2) renderCheckoutStep2();
+        else if (checkoutStep === 2) {
+          renderCheckoutStep2();
+          showCheckoutConflictBanner(taken);
+        }
       }
       showToast(I18N[state.lang].tableConflictToast(taken.join(', ')));
     }
