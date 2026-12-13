@@ -10,6 +10,12 @@ crons.interval(
 );
 
 crons.interval(
+  "poll bank transfers for auto-confirm",
+  { minutes: 1 },
+  internal.bookings.pollPendingBankTransfers
+);
+
+crons.interval(
   "cleanup expired admin sessions",
   { hours: 6 },
   internal.admin.cleanupExpiredSessions

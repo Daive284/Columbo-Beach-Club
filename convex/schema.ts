@@ -53,10 +53,12 @@ export default defineSchema({
     orderSecret: v.optional(v.string()),
     paidAmount: v.optional(v.number()),
     paymentIssue: v.optional(v.string()),
+    bankVerifiedAt: v.optional(v.number()),
     cancelledAt: v.optional(v.number()),
   })
     .index("by_orderCode", ["orderCode"])
     .index("by_date", ["date"])
+    .index("by_status", ["status"])
     .index("by_idempotencyKey", ["idempotencyKey"])
     .index("by_gatewayTxnRef", ["gatewayTxnRef"])
     .index("by_status_phone", ["status", "guestPhone"])

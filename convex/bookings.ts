@@ -2,13 +2,17 @@ import {
   query,
   mutation,
   action,
+  internalQuery,
   internalMutation,
+  internalAction,
   MutationCtx,
+  QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v, ConvexError } from "convex/values";
 
 const HOLD_TTL_MS = 10 * 60 * 1000; // 10 minutes Atomic Soft-Lock
+const DEFAULT_MIN_DEPOSIT_PER_TABLE = 500000; // 500,000 VND / bàn mặc định
 const MAX_TABLES_PER_ORDER = 5;
 const MAX_ADDON_ITEMS = 30;
 const MAX_ADDON_QTY = 50;
@@ -154,6 +158,73 @@ export const getAllTables = query({
   },
 });
 
+async function readPublicBookingSettings(ctx: QueryCtx | MutationCtx): Promise<{
+  allowFbOrdering: boolean;
+  minDepositPerTable: number;
+  autoConfirmPayment: boolean;
+}> {
+  const settingsRow = await ctx.db
+    .query("siteConfig")
+    .withIndex("by_key", (q) => q.eq("key", "settings"))
+    .unique();
+  const raw =
+    settingsRow &&
+    typeof settingsRow.value === "object" &&
+    settingsRow.value !== null
+      ? (settingsRow.value as {
+          allowFbOrdering?: unknown;
+          minDepositPerTable?: unknown;
+          autoConfirmPayment?: unknown;
+        })
+      : {};
+  const allowFbOrdering = raw.allowFbOrdering !== false;
+  const parsedMin = Number(raw.minDepositPerTable);
+  const minDepositPerTable =
+    raw.minDepositPerTable !== undefined &&
+    raw.minDepositPerTable !== null &&
+    Number.isFinite(parsedMin) &&
+    parsedMin >= 0
+      ? Math.round(parsedMin)
+      : DEFAULT_MIN_DEPOSIT_PER_TABLE;
+  const autoConfirmPayment = raw.autoConfirmPayment === true;
+  return { allowFbOrdering, minDepositPerTable, autoConfirmPayment };
+}
+
+async function resolveEffectiveOrderStatus(
+  ctx: QueryCtx,
+  order: {
+    orderCode: string;
+    status: "PENDING" | "PAID" | "EXPIRED" | "CANCELLED";
+    tableCodes: string[];
+    holdUntil: number;
+  },
+  now: number
+): Promise<"PENDING" | "PAID" | "EXPIRED" | "CANCELLED"> {
+  if (order.status === "PAID") return "PAID";
+  if (order.tableCodes.length > 0) {
+    const orderLocks = await ctx.db
+      .query("tableLocks")
+      .withIndex("by_order", (q) => q.eq("orderCode", order.orderCode))
+      .collect();
+    const reservedCodes = new Set(
+      orderLocks
+        .filter((lk) => lk.status === "reserved")
+        .map((lk) => lk.tableCode)
+    );
+    if (order.tableCodes.every((code) => reservedCodes.has(code))) {
+      return "PAID";
+    }
+  }
+  if (
+    order.status === "PENDING" &&
+    order.tableCodes.length > 0 &&
+    order.holdUntil <= now
+  ) {
+    return "EXPIRED";
+  }
+  return order.status;
+}
+
 /**
  * Theo dõi trạng thái đơn đặt bàn real-time dành riêng cho khách tạo đơn (xác thực bằng orderSecret).
  */
@@ -175,10 +246,7 @@ export const getGuestOrderStatus = query({
     if (!constantTimeEqual(trimmedSecret, order.orderSecret)) return null;
 
     const now = Date.now();
-    const effectiveStatus =
-      order.status === "PENDING" && order.holdUntil <= now
-        ? "EXPIRED"
-        : order.status;
+    const effectiveStatus = await resolveEffectiveOrderStatus(ctx, order, now);
 
     return {
       orderCode: order.orderCode,
@@ -188,6 +256,45 @@ export const getGuestOrderStatus = query({
       payableAmount: order.payableAmount,
       netAmount: order.netAmount,
       holdUntil: order.holdUntil,
+      createdAt: order._creationTime,
+      bankVerifiedAt: order.bankVerifiedAt,
+      paymentIssue: order.paymentIssue,
+      serverNow: now,
+    };
+  },
+});
+
+/**
+ * Tra cứu trạng thái tối giản (không chứa dữ liệu cá nhân PII) dành cho các đơn cũ chưa lưu orderSecret cục bộ.
+ * Yêu cầu khớp đồng thời orderCode và ngày đặt (date).
+ */
+export const getOrderBasicStatus = query({
+  args: {
+    orderCode: v.string(),
+    date: v.string(),
+  },
+  handler: async (ctx, { orderCode, date }) => {
+    const trimmedCode = orderCode.trim();
+    const trimmedDate = date.trim();
+    if (!trimmedCode || !trimmedDate) return null;
+
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_orderCode", (q) => q.eq("orderCode", trimmedCode))
+      .unique();
+    if (!order || order.date !== trimmedDate) return null;
+
+    const now = Date.now();
+    const effectiveStatus = await resolveEffectiveOrderStatus(ctx, order, now);
+
+    return {
+      orderCode: order.orderCode,
+      date: order.date,
+      status: effectiveStatus,
+      payableAmount: order.payableAmount,
+      holdUntil: order.holdUntil,
+      createdAt: order._creationTime,
+      bankVerifiedAt: order.bankVerifiedAt,
       paymentIssue: order.paymentIssue,
       serverNow: now,
     };
@@ -266,9 +373,15 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
           holdUntil: existingOrder.holdUntil,
           status: existingOrder.status,
           orderSecret: existingOrder.orderSecret,
+          createdAt: existingOrder._creationTime,
           idempotentReplay: true,
         };
       }
+    }
+
+    const bookingSettings = await readPublicBookingSettings(ctx);
+    if (!bookingSettings.allowFbOrdering && args.addons.length > 0) {
+      throw new ConvexError("FB_ORDERING_DISABLED");
     }
 
     // 0b. Strict Input & Business Logic Validation
@@ -458,7 +571,15 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     discountPct = Math.max(0, Math.min(100, discountPct));
     const discountAmount = Math.round(grossAmount * (discountPct / 100));
     const netAmount = Math.max(0, grossAmount - discountAmount);
-    const payableAmount = Math.round(netAmount * (args.depositPercent / 100));
+    const percentPayable = Math.round(netAmount * (args.depositPercent / 100));
+    const minDepositFloor =
+      uniqueTableCodes.length > 0 && bookingSettings.minDepositPerTable > 0
+        ? Math.min(
+            netAmount,
+            uniqueTableCodes.length * bookingSettings.minDepositPerTable
+          )
+        : 0;
+    const payableAmount = Math.max(percentPayable, minDepositFloor);
 
     const orderCode = generateOrderCode(now);
     const orderSecret = randomHex(24);
@@ -516,6 +637,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       holdUntil,
       status: "PENDING",
       orderSecret,
+      createdAt: now,
     };
   },
 });
@@ -553,6 +675,7 @@ export const createVerifiedOrder = action({
     holdUntil: number;
     status: string;
     orderSecret?: string;
+    createdAt?: number;
     idempotentReplay?: boolean;
   }> => {
     const turnstileSecret = (process.env.TURNSTILE_SECRET || "").trim();
@@ -682,9 +805,11 @@ export const markOrderPaid = internalMutation({
     orderCode: v.string(),
     gatewayTxnRef: v.optional(v.string()),
     paidAmount: v.optional(v.number()),
+    source: v.optional(v.string()),
   },
-  handler: async (ctx, { orderCode, gatewayTxnRef, paidAmount }) => {
+  handler: async (ctx, { orderCode, gatewayTxnRef, paidAmount, source }) => {
     const now = Date.now();
+    const actor = source || "webhook:payment-ipn";
     const order = await ctx.db
       .query("orders")
       .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
@@ -706,29 +831,41 @@ export const markOrderPaid = internalMutation({
           action: "IPN_DUPLICATE_TXN_REF",
           orderCode,
           date: order.date,
-          actor: "webhook:payment-ipn",
+          actor,
           details: `txn=${cleanTxn} already used by ${dupTxnOrder.orderCode}`,
         });
         return { ok: false, reason: "DUPLICATE_TXN_REF" };
       }
     }
 
-    // 1. Verify paidAmount if gateway provided it
+    // 1. Strict Real-Money Inflow Verification: require verified amount >= payableAmount
     if (
-      typeof paidAmount === "number" &&
-      Number.isFinite(paidAmount) &&
-      paidAmount < order.payableAmount
+      typeof paidAmount !== "number" ||
+      !Number.isFinite(paidAmount) ||
+      paidAmount <= 0
     ) {
+      await writeBookingAudit(ctx, {
+        action: "PAYMENT_UNVERIFIED_AMOUNT",
+        orderCode,
+        date: order.date,
+        actor,
+        details: `missingOrInvalidAmount; txn=${txnRef}`,
+      });
+      return { ok: false, reason: "MISSING_VERIFIED_AMOUNT" };
+    }
+
+    if (paidAmount < order.payableAmount) {
       await ctx.db.patch(order._id, {
         paidAmount,
         gatewayTxnRef: txnRef,
+        bankVerifiedAt: now,
         paymentIssue: "UNDERPAID",
       });
       await writeBookingAudit(ctx, {
         action: "IPN_UNDERPAID",
         orderCode,
         date: order.date,
-        actor: "webhook:payment-ipn",
+        actor,
         details: `received=${paidAmount}; expected=${order.payableAmount}; txn=${txnRef}`,
       });
       return {
@@ -736,6 +873,30 @@ export const markOrderPaid = internalMutation({
         reason: "UNDERPAID",
         received: paidAmount,
         expected: order.payableAmount,
+      };
+    }
+
+    // 1b. Check Admin Toggle `settings.autoConfirmPayment`
+    const bookingSettings = await readPublicBookingSettings(ctx);
+    if (!bookingSettings.autoConfirmPayment) {
+      await ctx.db.patch(order._id, {
+        paidAmount,
+        gatewayTxnRef: txnRef,
+        bankVerifiedAt: now,
+        paymentIssue: "AWAITING_MANUAL_APPROVAL",
+      });
+      await writeBookingAudit(ctx, {
+        action: "BANK_PAYMENT_RECEIVED_AWAITING_ADMIN",
+        orderCode,
+        date: order.date,
+        actor,
+        details: `received=${paidAmount}; txn=${txnRef}; autoConfirm=OFF`,
+      });
+      return {
+        ok: true,
+        awaitingManualApproval: true,
+        orderCode,
+        paidAmount,
       };
     }
 
@@ -764,15 +925,16 @@ export const markOrderPaid = internalMutation({
 
     if (conflictTables.length > 0) {
       await ctx.db.patch(order._id, {
-        paidAmount: paidAmount ?? order.payableAmount,
+        paidAmount,
         gatewayTxnRef: txnRef,
+        bankVerifiedAt: now,
         paymentIssue: "LATE_PAID_CONFLICT",
       });
       await writeBookingAudit(ctx, {
         action: "IPN_LATE_PAYMENT_CONFLICT",
         orderCode,
         date: order.date,
-        actor: "webhook:payment-ipn",
+        actor,
         details: `conflictTables=${conflictTables.join(",")}; txn=${txnRef}`,
       });
       return { ok: false, reason: "LATE_PAID_CONFLICT", conflictTables };
@@ -788,7 +950,8 @@ export const markOrderPaid = internalMutation({
     await ctx.db.patch(order._id, {
       status: "PAID",
       gatewayTxnRef: txnRef,
-      paidAmount: paidAmount ?? order.payableAmount,
+      paidAmount,
+      bankVerifiedAt: now,
       paymentIssue: undefined,
     });
 
@@ -817,14 +980,334 @@ export const markOrderPaid = internalMutation({
     }
 
     await writeBookingAudit(ctx, {
-      action: wasLateRecovery ? "IPN_LATE_PAYMENT_RECOVERED" : "IPN_ORDER_PAID",
+      action: wasLateRecovery
+        ? "AUTO_PAYMENT_LATE_RECOVERED"
+        : "AUTO_PAYMENT_CONFIRMED_BY_BANK",
       orderCode,
       date: order.date,
-      actor: "webhook:payment-ipn",
-      details: `paidAmount=${paidAmount ?? order.payableAmount}; txn=${txnRef}`,
+      actor,
+      details: `paidAmount=${paidAmount}; txn=${txnRef}`,
     });
 
-    return { ok: true, orderCode, recovered: wasLateRecovery };
+    return { ok: true, orderCode, recovered: wasLateRecovery, autoConfirmed: true };
+  },
+});
+
+// ============================================================================
+// REAL-TIME BANK TRANSFER VERIFICATION PIPELINE (POLLING + ON-DEMAND CHECK)
+// ============================================================================
+
+export const getPendingOrdersForBankCheck = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const settings = await readPublicBookingSettings(ctx);
+    const now = Date.now();
+    const pending = await ctx.db
+      .query("orders")
+      .withIndex("by_status", (q) => q.eq("status", "PENDING"))
+      .collect();
+    const eligible = pending
+      .filter(
+        (o) =>
+          o.holdUntil + 5 * 60 * 1000 > now &&
+          o.paymentIssue !== "AWAITING_MANUAL_APPROVAL"
+      )
+      .slice(0, 50)
+      .map((o) => ({
+        orderCode: o.orderCode,
+        payableAmount: o.payableAmount,
+        date: o.date,
+      }));
+    return {
+      autoConfirmPayment: settings.autoConfirmPayment,
+      orders: eligible,
+    };
+  },
+});
+
+export const getGuestOrderForBankCheck = internalQuery({
+  args: {
+    orderCode: v.string(),
+    orderSecret: v.string(),
+  },
+  handler: async (ctx, { orderCode, orderSecret }) => {
+    const trimmedCode = orderCode.trim();
+    const trimmedSecret = orderSecret.trim();
+    if (!trimmedCode || !trimmedSecret) return null;
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_orderCode", (q) => q.eq("orderCode", trimmedCode))
+      .unique();
+    if (!order || !order.orderSecret) return null;
+    if (!constantTimeEqual(trimmedSecret, order.orderSecret)) return null;
+    const settings = await readPublicBookingSettings(ctx);
+    const effectiveStatus = await resolveEffectiveOrderStatus(
+      ctx,
+      order,
+      Date.now()
+    );
+    return {
+      orderCode: order.orderCode,
+      status: effectiveStatus,
+      payableAmount: order.payableAmount,
+      autoConfirmPayment: settings.autoConfirmPayment,
+      paymentIssue: order.paymentIssue,
+    };
+  },
+});
+
+type NormalizedBankTxn = {
+  content: string;
+  amountIn: number;
+  txnRef: string;
+};
+
+async function fetchRecentBankTransactions(): Promise<{
+  configured: boolean;
+  error?: string;
+  transactions: NormalizedBankTxn[];
+}> {
+  const apiUrl = (process.env.BANK_CHECK_API_URL || "").trim();
+  const apiKey = (process.env.BANK_CHECK_API_KEY || "").trim();
+  if (!apiUrl || !apiKey) {
+    return { configured: false, transactions: [] };
+  }
+  const authScheme = (process.env.BANK_CHECK_API_AUTH_SCHEME || "Bearer").trim();
+  try {
+    const res = await fetch(apiUrl, {
+      method: "GET",
+      headers: {
+        Authorization: `${authScheme} ${apiKey}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      return { configured: true, error: `HTTP_${res.status}`, transactions: [] };
+    }
+    const json = (await res.json()) as Record<string, unknown>;
+    const rawList: unknown[] = Array.isArray(json)
+      ? json
+      : Array.isArray(json.transactions)
+        ? json.transactions
+        : Array.isArray((json.data as Record<string, unknown> | undefined)?.records)
+          ? ((json.data as Record<string, unknown>).records as unknown[])
+          : Array.isArray(json.data)
+            ? json.data
+            : Array.isArray(json.items)
+              ? json.items
+              : [];
+
+    const transactions: NormalizedBankTxn[] = [];
+    for (const raw of rawList) {
+      if (!raw || typeof raw !== "object") continue;
+      const rec = raw as Record<string, unknown>;
+      const transferType = String(rec.transferType ?? rec.type ?? "").toLowerCase();
+      if (transferType === "out" || transferType === "debit") continue;
+
+      const amountInRaw =
+        rec.amount_in ??
+        rec.transferAmount ??
+        rec.creditAmount ??
+        rec.amount ??
+        0;
+      const amountIn = Number(amountInRaw);
+      if (!Number.isFinite(amountIn) || amountIn <= 0) continue;
+
+      const content = String(
+        rec.transaction_content ??
+          rec.content ??
+          rec.description ??
+          rec.memo ??
+          ""
+      ).trim();
+      if (!content) continue;
+
+      const txnRef =
+        String(
+          rec.reference_number ??
+            rec.referenceCode ??
+            rec.tid ??
+            rec.transactionId ??
+            rec.id ??
+            ""
+        ).trim() || `BANK-${Date.now()}`;
+
+      transactions.push({ content, amountIn, txnRef });
+    }
+    return { configured: true, transactions };
+  } catch (err) {
+    return {
+      configured: true,
+      error: String(err instanceof Error ? err.message : err),
+      transactions: [],
+    };
+  }
+}
+
+function findMatchingIncomingTransfer(
+  transactions: NormalizedBankTxn[],
+  orderCode: string
+): NormalizedBankTxn | null {
+  const upperCode = orderCode.trim().toUpperCase();
+  const compactCode = upperCode.replace(/[^A-Z0-9]/g, "");
+  if (compactCode.length < 10) return null;
+
+  let best: NormalizedBankTxn | null = null;
+  for (const tx of transactions) {
+    const upperContent = tx.content.toUpperCase();
+    const compactContent = upperContent.replace(/[^A-Z0-9]/g, "");
+    if (
+      upperContent.includes(upperCode) ||
+      compactContent.includes(compactCode)
+    ) {
+      if (!best || tx.amountIn > best.amountIn) {
+        best = tx;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Cron chạy mỗi 1 phút: chỉ khi Admin bật `autoConfirmPayment` VÀ đã cấu hình
+ * `BANK_CHECK_API_URL` + `BANK_CHECK_API_KEY`, hệ thống mới gọi API sao kê ngân hàng
+ * đối soát tiền về thực tế (đúng mã đơn + đủ tiền cọc) rồi mới tự động khóa bàn PAID.
+ */
+export const pollPendingBankTransfers = internalAction({
+  args: {},
+  handler: async (
+    ctx
+  ): Promise<{ checked: number; confirmed: number; skipped?: boolean }> => {
+    const state = await ctx.runQuery(
+      internal.bookings.getPendingOrdersForBankCheck,
+      {}
+    );
+    if (!state.autoConfirmPayment || state.orders.length === 0) {
+      return { checked: 0, confirmed: 0, skipped: true };
+    }
+
+    const bankRes = await fetchRecentBankTransactions();
+    if (!bankRes.configured || bankRes.transactions.length === 0) {
+      return { checked: state.orders.length, confirmed: 0, skipped: !bankRes.configured };
+    }
+
+    let confirmed = 0;
+    for (const order of state.orders) {
+      const matched = findMatchingIncomingTransfer(
+        bankRes.transactions,
+        order.orderCode
+      );
+      if (!matched) continue;
+      const res = await ctx.runMutation(internal.bookings.markOrderPaid, {
+        orderCode: order.orderCode,
+        gatewayTxnRef: matched.txnRef,
+        paidAmount: matched.amountIn,
+        source: "bank-api-poll",
+      });
+      if (res && (res as { autoConfirmed?: boolean }).autoConfirmed) {
+        confirmed++;
+      }
+    }
+    return { checked: state.orders.length, confirmed };
+  },
+});
+
+/**
+ * Khách bấm "Kiểm tra tiền về" trên vé QR: xác thực bằng orderCode + orderSecret,
+ * kiểm tra trực tiếp sao kê ngân hàng thực tế trước khi xác nhận & khóa bàn.
+ */
+export const checkMyOrderPayment = action({
+  args: {
+    orderCode: v.string(),
+    orderSecret: v.string(),
+  },
+  handler: async (
+    ctx,
+    { orderCode, orderSecret }
+  ): Promise<{
+    paid: boolean;
+    status: string;
+    reason?: string;
+    autoConfirmEnabled?: boolean;
+  }> => {
+    const info = await ctx.runQuery(
+      internal.bookings.getGuestOrderForBankCheck,
+      { orderCode, orderSecret }
+    );
+    if (!info) throw new ConvexError("UNAUTHORIZED");
+    if (info.status === "PAID") {
+      return {
+        paid: true,
+        status: "PAID",
+        autoConfirmEnabled: info.autoConfirmPayment,
+      };
+    }
+
+    const bankRes = await fetchRecentBankTransactions();
+    if (!bankRes.configured) {
+      return {
+        paid: false,
+        status: info.status,
+        reason: "BANK_API_NOT_CONFIGURED",
+        autoConfirmEnabled: info.autoConfirmPayment,
+      };
+    }
+    if (bankRes.error) {
+      return {
+        paid: false,
+        status: info.status,
+        reason: "BANK_API_UNAVAILABLE",
+        autoConfirmEnabled: info.autoConfirmPayment,
+      };
+    }
+
+    const matched = findMatchingIncomingTransfer(
+      bankRes.transactions,
+      info.orderCode
+    );
+    if (!matched) {
+      return {
+        paid: false,
+        status: info.status,
+        reason: "TRANSFER_NOT_RECEIVED_YET",
+        autoConfirmEnabled: info.autoConfirmPayment,
+      };
+    }
+
+    const res = (await ctx.runMutation(internal.bookings.markOrderPaid, {
+      orderCode: info.orderCode,
+      gatewayTxnRef: matched.txnRef,
+      paidAmount: matched.amountIn,
+      source: "bank-api-guest-check",
+    })) as {
+      ok?: boolean;
+      autoConfirmed?: boolean;
+      awaitingManualApproval?: boolean;
+      reason?: string;
+    };
+
+    if (res.autoConfirmed) {
+      return {
+        paid: true,
+        status: "PAID",
+        autoConfirmEnabled: true,
+      };
+    }
+    if (res.awaitingManualApproval) {
+      return {
+        paid: false,
+        status: info.status,
+        reason: "AWAITING_MANUAL_APPROVAL",
+        autoConfirmEnabled: false,
+      };
+    }
+    return {
+      paid: false,
+      status: info.status,
+      reason: res.reason || "TRANSFER_NOT_CONFIRMED",
+      autoConfirmEnabled: info.autoConfirmPayment,
+    };
   },
 });
 
@@ -835,7 +1318,13 @@ export const releaseExpiredOrder = internalMutation({
       .query("orders")
       .withIndex("by_orderCode", (q) => q.eq("orderCode", orderCode))
       .unique();
-    if (!order || order.status !== "PENDING") return;
+    if (
+      !order ||
+      order.status !== "PENDING" ||
+      order.paymentIssue === "AWAITING_MANUAL_APPROVAL"
+    ) {
+      return;
+    }
 
     await ctx.db.patch(order._id, { status: "EXPIRED" });
     const locks = await ctx.db

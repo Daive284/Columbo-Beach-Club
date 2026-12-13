@@ -47,15 +47,34 @@ http.route({
   }),
 });
 
+function constantTimeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function extractOrderCodeFromMemo(memo: string): string | null {
+  const upper = memo.toUpperCase();
+  const hyphenated = upper.match(/CLB-\d{10,16}-[A-F0-9]{6,12}/);
+  if (hyphenated) return hyphenated[0];
+  const compact = upper.match(/CLB(\d{13})([A-F0-9]{8})/);
+  if (compact) return `CLB-${compact[1]}-${compact[2]}`;
+  return null;
+}
+
 http.route({
   path: "/webhooks/payment-ipn",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
     const rawBody = await request.text();
-    const secret = process.env.PAYMENT_WEBHOOK_SECRET;
+    const secret = (process.env.PAYMENT_WEBHOOK_SECRET || "").trim();
+    const sepayApiKey = (process.env.SEPAY_WEBHOOK_API_KEY || "").trim();
 
-    // Fail-closed: refuse webhook processing until secret is configured on Convex
-    if (!secret || !secret.trim()) {
+    // Fail-closed: refuse webhook processing until at least one webhook secret is configured
+    if (!secret && !sepayApiKey) {
       return new Response(
         JSON.stringify({ error: "WEBHOOK_SECRET_NOT_CONFIGURED" }),
         {
@@ -65,46 +84,66 @@ http.route({
       );
     }
 
-    const signature = (
-      request.headers.get("x-columbo-signature") || ""
-    )
-      .trim()
-      .toLowerCase();
-    if (!signature || !/^[0-9a-f]{64}$/.test(signature)) {
-      return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    const authHeader = (request.headers.get("authorization") || "").trim();
+    const isSepayApikeyMode =
+      Boolean(sepayApiKey) && /^Apikey\s+/i.test(authHeader);
 
-    // Optional/enforced timestamp replay window (±5 minutes)
-    const tsHeader = (request.headers.get("x-columbo-timestamp") || "").trim();
-    const requireTs = process.env.WEBHOOK_REQUIRE_TIMESTAMP === "true";
-    if (requireTs && !tsHeader) {
-      return new Response(JSON.stringify({ error: "MISSING_TIMESTAMP" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    let signingInput = rawBody;
-    if (tsHeader) {
-      const tsNum = Number(tsHeader);
-      const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
-      if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
-        return new Response(JSON.stringify({ error: "TIMESTAMP_EXPIRED" }), {
+    if (isSepayApikeyMode) {
+      const providedKey = authHeader.replace(/^Apikey\s+/i, "").trim();
+      if (!providedKey || !constantTimeEqualStr(providedKey, sepayApiKey)) {
+        return new Response(JSON.stringify({ error: "INVALID_API_KEY" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
         });
       }
-      signingInput = `${tsHeader}.${rawBody}`;
-    }
+    } else {
+      if (!secret) {
+        return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const signature = (
+        request.headers.get("x-columbo-signature") || ""
+      )
+        .trim()
+        .toLowerCase();
+      if (!signature || !/^[0-9a-f]{64}$/.test(signature)) {
+        return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
 
-    const valid = await verifyHmacSha256(secret, signingInput, signature);
-    if (!valid) {
-      return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      // Optional/enforced timestamp replay window (±5 minutes)
+      const tsHeader = (request.headers.get("x-columbo-timestamp") || "").trim();
+      const requireTs = process.env.WEBHOOK_REQUIRE_TIMESTAMP === "true";
+      if (requireTs && !tsHeader) {
+        return new Response(JSON.stringify({ error: "MISSING_TIMESTAMP" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      let signingInput = rawBody;
+      if (tsHeader) {
+        const tsNum = Number(tsHeader);
+        const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+        if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+          return new Response(JSON.stringify({ error: "TIMESTAMP_EXPIRED" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        signingInput = `${tsHeader}.${rawBody}`;
+      }
+
+      const valid = await verifyHmacSha256(secret, signingInput, signature);
+      if (!valid) {
+        return new Response(JSON.stringify({ error: "INVALID_SIGNATURE" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     }
 
     let payload: {
@@ -113,6 +152,12 @@ http.route({
       status?: string;
       amount?: number;
       paidAmount?: number;
+      transferType?: string;
+      transferAmount?: number;
+      content?: string;
+      description?: string;
+      referenceCode?: string;
+      id?: string | number;
     };
     try {
       payload = JSON.parse(rawBody);
@@ -121,6 +166,38 @@ http.route({
         status: 400,
         headers: { "Content-Type": "application/json" },
       });
+    }
+
+    // Native SePay bank transfer IPN payload handling
+    if (isSepayApikeyMode || payload.transferType !== undefined) {
+      if (String(payload.transferType || "").toLowerCase() !== "in") {
+        return new Response(
+          JSON.stringify({ received: true, skipped: true, reason: "NOT_INCOMING_TRANSFER" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      const memo = String(payload.content || payload.description || "");
+      const matchedCode = payload.orderCode || extractOrderCodeFromMemo(memo);
+      const numericAmount = Number(payload.transferAmount ?? payload.amount ?? payload.paidAmount);
+      if (!matchedCode || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+        return new Response(
+          JSON.stringify({ received: true, skipped: true, reason: "NO_MATCHING_ORDER_CODE" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      const txnRef =
+        String(payload.referenceCode || payload.gatewayTxnRef || "").trim() ||
+        (payload.id != null ? `SEPAY-${payload.id}` : `SEPAY-${Date.now()}`);
+      const result = await ctx.runMutation(internal.bookings.markOrderPaid, {
+        orderCode: matchedCode,
+        gatewayTxnRef: txnRef,
+        paidAmount: numericAmount,
+        source: "webhook:sepay-bank-ipn",
+      });
+      return new Response(
+        JSON.stringify({ received: true, orderCode: matchedCode, result }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
     }
 
     if (!payload.orderCode) {
@@ -141,6 +218,7 @@ http.route({
         orderCode: payload.orderCode,
         gatewayTxnRef: payload.gatewayTxnRef,
         paidAmount: numericAmount,
+        source: "webhook:payment-ipn",
       });
     }
 

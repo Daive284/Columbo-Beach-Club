@@ -898,11 +898,9 @@
             <!-- Crystal Turquoise Lagoon Water -->
             <path d="M 545 307 C 614 307, 670 320, 718 345 C 766 371, 809 415, 822 475 C 834 531, 830 587, 811 636 C 794 677, 772 699, 738 701 L 476 701 C 440 701, 414 668, 397 616 C 369 533, 365 440, 390 383 C 412 332, 474 307, 545 307 Z"
                   fill="url(#poolGrad)" stroke="#D8F3FC" stroke-width="3.2" />
-            <!-- Shallow Water Contour & Animated Caustic Ripples -->
+            <!-- Shallow Water Contour -->
             <path d="M 545 322 C 608 322, 661 334, 706 357 C 750 381, 791 422, 803 478 C 814 530, 810 582, 793 628 C 777 666, 757 685, 728 687 L 485 687 C 452 687, 429 656, 413 608 C 387 531, 383 445, 406 392 C 427 345, 480 322, 545 322 Z"
                   fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.22" />
-            <ellipse cx="595" cy="512" rx="164" ry="114" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-dasharray="12 16" class="pool-shimmer" />
-            <ellipse cx="595" cy="512" rx="108" ry="70" fill="none" stroke="#E0F2FE" stroke-width="1.1" stroke-dasharray="8 12" class="pool-shimmer-slow" />
             <!-- Submerged Pool Floor Club Logo Watermark -->
             <image href="./assets/columbo-logo-white.png" x="477" y="424" width="236" height="168" preserveAspectRatio="xMidYMid meet" opacity="0.4" />
 
@@ -1119,7 +1117,7 @@
           <h3 id="cartModalTitle" class="font-outfit font-extrabold text-base sm:text-lg text-slate-900">Đặt Bàn &amp; Chọn Đồ Ăn Thức Uống</h3>
           <div class="flex items-center gap-2 mt-1 text-[11px] font-bold">
             <span id="stepper1" class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300">1. Đồ ăn &amp; Nước</span>
-            <span class="text-slate-300">→</span>
+            <span id="stepper1Arrow" class="text-slate-300">→</span>
             <span id="stepper2" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">2. Thanh toán</span>
             <span class="text-slate-300">→</span>
             <span id="stepper3" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">3. Vé QR</span>
@@ -1205,6 +1203,7 @@
                 <button type="button" id="depBtn50" onclick="setDepositPercent(50)" class="py-2.5 rounded-xl border text-xs font-extrabold transition">Cọc 50%</button>
                 <button type="button" id="depBtn100" onclick="setDepositPercent(100)" class="py-2.5 rounded-xl border text-xs font-extrabold transition">Thanh toán 100%</button>
               </div>
+              <div id="depositCapNotice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/90 text-[11px] font-bold text-[#854D0E] flex items-center gap-2"></div>
             </div>
 
             <!-- Payment Method -->
@@ -1620,9 +1619,13 @@
         weekdays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
         menuTitle: 'Thực Đơn Columbo Beach Club',
         menuSub: 'Chọn trước đồ ăn & thức uống đồng bộ với giỏ hàng của bạn',
+        menuSubViewOnly: 'Tham khảo thực đơn đồ ăn & thức uống phục vụ tại Columbo Beach Club',
         menuClose: 'Đóng',
         menuSelectedSummary: (n, amt) => `Đã chọn ${n} món • ${amt}`,
         menuEmptySummary: 'Chưa chọn món nào • Bấm + Thêm để đặt trước',
+        menuViewOnlyFooter: 'Thực đơn tham khảo • Gọi đồ ăn & thức uống trực tiếp tại bàn',
+        fbOrderingDisabledToast: 'Tính năng đặt đồ ăn trước trên web hiện đang tạm tắt.',
+        emptyTableOnlyToast: 'Vui lòng chọn ít nhất 1 bàn trước khi thanh toán!',
         catAll: 'Tất cả',
         catCocktails: 'Cocktails',
         catBottles: 'Champagne & Chai',
@@ -1631,9 +1634,17 @@
         catVip: 'Shisha & Decor',
         addItemBtn: '+ Thêm',
         cartTitle: 'Đặt Bàn & Chọn Đồ Ăn Thức Uống',
+        cartTitleTableOnly: 'Đặt Bàn Columbo Beach',
         step1Lbl: '1. Đồ ăn & Nước',
         step2Lbl: '2. Thanh toán',
         step3Lbl: '3. Vé QR',
+        step2LblOnly: '1. Thanh toán',
+        step3LblOnly: '2. Vé QR',
+        minDepositNotice: (perTable, count, totalFloor) => count > 1
+          ? `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn (${count} bàn = tối thiểu ${totalFloor}).`
+          : `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn.`,
+        minDepositAppliedNote: (perTable) => `Áp dụng hạn mức cọc tối thiểu ${perTable}/bàn`,
+        pricingMinDepositLine: (perTable) => `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn`,
         minSpendTracker: 'Mức chi tiêu tối thiểu (Minimum Spend)',
         step1Skip: 'Bỏ qua, gọi tại bàn',
         step1Next: 'Tiếp tục thanh toán →',
@@ -1742,14 +1753,30 @@
         sumTotal: 'Tổng giá trị đơn',
         sumDueNow: 'Thanh toán ngay',
         qrCodeLbl: 'Mã đặt bàn (QR Pass)',
+        qrFbCodeLbl: 'Mã đơn F&B (QR Pass)',
         qrStatusConfirmed: 'ĐÃ XÁC NHẬN',
         qrStatusPending: 'GIỮ BÀN 10 PHÚT • CHỜ XÁC NHẬN CỌC',
+        qrFbStatusPending: 'ĐƠN ĐỒ ĂN & NƯỚC • CHỜ XÁC NHẬN',
         qrPendingTitle: 'Đã Giữ Bàn Thành Công (10 Phút)!',
         qrPendingSub: 'Đơn đặt bàn đang ở trạng thái chờ xác nhận thanh toán tự động hoặc từ bộ phận lễ tân Columbo.',
+        qrFbPendingTitle: 'Đặt Đồ Ăn & Thức Uống Thành Công!',
+        qrFbPendingSub: 'Đơn món của bạn đã được ghi nhận. Vui lòng xuất trình mã QR tại quầy lễ tân hoặc quầy Bar để xác nhận & phục vụ.',
+        qrFbConfirmedTitle: 'Đơn Đồ Ăn & Thức Uống Đã Xác Nhận!',
+        qrFbConfirmedSub: 'Thanh toán đã được xác thực. Vui lòng xuất trình mã QR tại quầy lễ tân hoặc quầy Bar.',
         qrGuestLbl: 'Khách hàng:',
         qrDateLbl: 'Ngày:',
+        qrBookedAtLbl: 'Giờ đặt:',
         qrTableLbl: 'Bàn:',
         qrPaidLbl: 'Tiền cọc cần xác nhận:',
+        qrPaidConfirmedLbl: 'Tiền cọc đã xác nhận:',
+        qrFbPaidLbl: 'Thanh toán đơn món:',
+        qrCheckBankBtn: 'Kiểm tra tiền về',
+        qrCheckingBankBtn: 'Đang đối soát...',
+        qrBankNotReceivedToast: 'Chưa ghi nhận tiền về tài khoản. Vui lòng chờ vài giây sau khi chuyển khoản rồi thử lại.',
+        qrBankAwaitingAdminToast: 'Tiền đã về tài khoản! Đơn đang chờ lễ tân Columbo duyệt xác nhận.',
+        qrBankNotConfiguredToast: 'Hệ thống đang xác nhận thủ công qua lễ tân Columbo.',
+        qrBankVerifiedPaidToast: 'Đã xác nhận tiền về tài khoản & khóa bàn thành công!',
+        bookedAtShort: 'Đặt lúc',
         fbOrderFallback: 'Đặt món F&B',
         paidBadge: 'ĐÃ XÁC NHẬN',
         pendingBadge: 'CHỜ XÁC NHẬN',
@@ -1819,9 +1846,13 @@
         weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
         menuTitle: 'Columbo Beach Club Menu',
         menuSub: 'Pre-order signature food & drinks synced directly with your cart',
+        menuSubViewOnly: 'Browse signature food & drinks served at Columbo Beach Club',
         menuClose: 'Close',
         menuSelectedSummary: (n, amt) => `${n} items selected • ${amt}`,
         menuEmptySummary: 'No items selected yet • Tap + Add to pre-order',
+        menuViewOnlyFooter: 'Reference menu • Order food & drinks directly at your table',
+        fbOrderingDisabledToast: 'Online food & drink ordering is currently turned off.',
+        emptyTableOnlyToast: 'Please select at least 1 table before checkout!',
         catAll: 'All',
         catCocktails: 'Cocktails',
         catBottles: 'Champagne & Bottles',
@@ -1830,9 +1861,17 @@
         catVip: 'Shisha & Decor',
         addItemBtn: '+ Add',
         cartTitle: 'Reserve Table & Pre-Order Food & Drinks',
+        cartTitleTableOnly: 'Columbo Beach Table Reservation',
         step1Lbl: '1. Food & Drinks',
         step2Lbl: '2. Checkout',
         step3Lbl: '3. QR Pass',
+        step2LblOnly: '1. Checkout',
+        step3LblOnly: '2. QR Pass',
+        minDepositNotice: (perTable, count, totalFloor) => count > 1
+          ? `Minimum table deposit: ${perTable} / table (${count} tables = min ${totalFloor}).`
+          : `Minimum table deposit: ${perTable} / table.`,
+        minDepositAppliedNote: (perTable) => `Minimum deposit applied (${perTable}/table)`,
+        pricingMinDepositLine: (perTable) => `Minimum table deposit: ${perTable} / table`,
         minSpendTracker: 'Minimum Spend Progress',
         step1Skip: 'Skip, Order at Table',
         step1Next: 'Continue to Checkout →',
@@ -1941,14 +1980,30 @@
         sumTotal: 'Order Total',
         sumDueNow: 'Due Now',
         qrCodeLbl: 'Reservation Code (QR Pass)',
+        qrFbCodeLbl: 'F&B Order Code (QR Pass)',
         qrStatusConfirmed: 'CONFIRMED',
         qrStatusPending: 'HELD 10M • AWAITING PAYMENT',
+        qrFbStatusPending: 'F&B ORDER • AWAITING CONFIRMATION',
         qrPendingTitle: 'Table Held Successfully (10 Mins)!',
         qrPendingSub: 'Your table is locked for 10 minutes awaiting payment confirmation via payment gateway or Columbo reception.',
+        qrFbPendingTitle: 'Food & Drink Order Received!',
+        qrFbPendingSub: 'Your F&B order has been recorded. Please present this QR code at reception or the Bar for confirmation & service.',
+        qrFbConfirmedTitle: 'Food & Drink Order Confirmed!',
+        qrFbConfirmedSub: 'Your payment has been verified. Please present this QR code at reception or the Bar.',
         qrGuestLbl: 'Guest:',
         qrDateLbl: 'Date:',
+        qrBookedAtLbl: 'Booked at:',
         qrTableLbl: 'Table(s):',
         qrPaidLbl: 'Deposit Due:',
+        qrPaidConfirmedLbl: 'Confirmed Deposit:',
+        qrFbPaidLbl: 'Order Amount:',
+        qrCheckBankBtn: 'Verify Payment',
+        qrCheckingBankBtn: 'Checking...',
+        qrBankNotReceivedToast: 'Incoming transfer not detected yet. Please wait a few seconds after paying and try again.',
+        qrBankAwaitingAdminToast: 'Payment received! Waiting for Columbo reception to approve.',
+        qrBankNotConfiguredToast: 'Manual payment confirmation is active via Columbo reception.',
+        qrBankVerifiedPaidToast: 'Payment verified & your table is now locked!',
+        bookedAtShort: 'Booked',
         fbOrderFallback: 'F&B Order',
         paidBadge: 'CONFIRMED',
         pendingBadge: 'PENDING',
@@ -2084,6 +2139,9 @@
         selectedDate: today,
         customMapBg: '',
         customMapOpacity: 0.35,
+        allowFbOrdering: true,
+        minDepositPerTable: 500000,
+        autoConfirmPayment: false,
         menuUrls: {
           external: 'https://drive.google.com/drive/mobile/folders/1V3mUPUKt-TByjavQe0nC8s3xzlWoH7mW?usp=sharing'
         },
@@ -2313,6 +2371,25 @@
       if (!iso) return '';
       const [y, m, d] = iso.split('-');
       return `${d}/${m}/${y}`;
+    }
+
+    function formatDateTimeDisplay(val) {
+      if (!val) return '';
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return '';
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = d.getFullYear();
+      return `${hh}:${mm} • ${dd}/${mo}/${yy}`;
+    }
+
+    function formatTimeOnly(val) {
+      if (!val) return '';
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
     function formatMoney(vnd) {
@@ -3060,6 +3137,7 @@
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
         if (checkoutStep === 1) renderCheckoutStep1();
         if (checkoutStep === 2) renderCheckoutStep2();
+        if (checkoutStep === 3) renderActiveOrderTicketCard();
       }
       if (!document.getElementById('calendarModal')?.classList.contains('hidden')) renderCalendarModal();
       if (!document.getElementById('privacyModal')?.classList.contains('hidden')) openPrivacyModal();
@@ -3212,6 +3290,39 @@
       syncDobDisplay();
       if (!document.getElementById('dobDatePickerPanel')?.classList.contains('hidden')) {
         renderDobDpBody();
+      }
+      applyFbOrderingPolicyUI();
+    }
+
+    function applyFbOrderingPolicyUI() {
+      const t = I18N[state.lang];
+      const fbEnabled = state.allowFbOrdering !== false;
+
+      if (!fbEnabled && Object.keys(cartAddons).length > 0) {
+        cartAddons = {};
+        updateCartBadge();
+      }
+
+      const s1 = document.getElementById('stepper1');
+      const s1Arr = document.getElementById('stepper1Arrow');
+      const s2 = document.getElementById('stepper2');
+      const s3 = document.getElementById('stepper3');
+      const cTitle = document.getElementById('cartModalTitle');
+      const btnBack = document.getElementById('btnStep2Back');
+      const menuSub = document.getElementById('menuModalSub');
+      const btnMenuCk = document.getElementById('btnMenuCheckout');
+
+      if (s1) s1.classList.toggle('hidden', !fbEnabled);
+      if (s1Arr) s1Arr.classList.toggle('hidden', !fbEnabled);
+      if (s2) s2.textContent = fbEnabled ? t.step2Lbl : t.step2LblOnly;
+      if (s3) s3.textContent = fbEnabled ? t.step3Lbl : t.step3LblOnly;
+      if (cTitle) cTitle.textContent = fbEnabled ? t.cartTitle : t.cartTitleTableOnly;
+      if (btnBack) btnBack.classList.toggle('hidden', !fbEnabled);
+      if (menuSub) menuSub.textContent = fbEnabled ? t.menuSub : t.menuSubViewOnly;
+      if (btnMenuCk) btnMenuCk.classList.toggle('hidden', !fbEnabled);
+
+      if (!fbEnabled && !document.getElementById('cartModal')?.classList.contains('hidden') && checkoutStep === 1) {
+        goCheckoutStep(2);
       }
     }
 
@@ -3734,7 +3845,8 @@
       renderMapMarkers();
       renderSelectedTableCard();
       closeMobileTableSheet();
-      const targetStep = quickRebookReturnStep === 2 ? 2 : 1;
+      const fbEnabled = state.allowFbOrdering !== false;
+      const targetStep = (!fbEnabled || quickRebookReturnStep === 2) ? 2 : 1;
       if (quickRebookReturnStep === 2) {
         quickRebookReturnStep = null;
         document.getElementById('quickRebookMapBanner')?.classList.add('hidden');
@@ -3921,6 +4033,12 @@
     }
 
     function changeAddonQty(id, delta) {
+      if (state.allowFbOrdering === false) {
+        cartAddons = {};
+        updateCartBadge();
+        showToast(I18N[state.lang].fbOrderingDisabledToast);
+        return;
+      }
       const next = Math.max(0, (cartAddons[id] || 0) + delta);
       if (next === 0) delete cartAddons[id];
       else cartAddons[id] = next;
@@ -3934,16 +4052,21 @@
       selectedFbCategory = cat;
       const ext = document.getElementById('menuExternalLink');
       if (ext && state.menuUrls) ext.href = safeUrl(state.menuUrls.external, '#');
+      applyFbOrderingPolicyUI();
       renderMenuModalContent();
       document.getElementById('menuModal')?.classList.remove('hidden');
     }
 
     function renderMenuModalContent() {
       const t = I18N[state.lang];
+      const fbEnabled = state.allowFbOrdering !== false;
       const strip = document.getElementById('menuCategoryStrip');
       const grid = document.getElementById('menuItemsGrid');
       const sumEl = document.getElementById('menuFooterSummary');
+      const btnMenuCk = document.getElementById('btnMenuCheckout');
       if (!strip || !grid) return;
+
+      if (btnMenuCk) btnMenuCk.classList.toggle('hidden', !fbEnabled);
 
       const cats = [
         { id: 'all', lbl: t.catAll },
@@ -3961,7 +4084,7 @@
 
       const items = (state.fbAddons || []).filter(it => it.active !== false && (selectedFbCategory === 'all' || it.category === selectedFbCategory));
       grid.innerHTML = items.map(it => {
-        const qty = cartAddons[it.id] || 0;
+        const qty = fbEnabled ? (cartAddons[it.id] || 0) : 0;
         const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
         const desc = state.lang === 'en' ? (it.descEn || it.desc) : it.desc;
         const safeImg = safeUrl(it.img, '');
@@ -3976,7 +4099,7 @@
               <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escHtml(desc || '')}</p>
               <div class="flex items-center justify-between gap-2 mt-2">
                 <span class="font-outfit font-black text-xs text-[#9E720C]">${escHtml(formatMoney(it.price))}</span>
-                ${qty === 0 ? `
+                ${!fbEnabled ? '' : (qty === 0 ? `
                   <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition">${escHtml(t.addItemBtn)}</button>
                 ` : `
                   <div class="flex items-center gap-1.5 bg-[#FEF9EC] border border-[#C59B27]/50 rounded-xl px-1.5 py-0.5">
@@ -3984,12 +4107,17 @@
                     <span class="font-outfit font-extrabold text-xs px-1">${qty}</span>
                     <button type="button" data-addon-id="${safeId}" onclick="changeAddonQty(this.dataset.addonId, 1)" class="w-6 h-6 rounded-lg bg-gold-lux text-white font-black">+</button>
                   </div>
-                `}
+                `)}
               </div>
             </div>
           </div>
         `;
       }).join('');
+
+      if (!fbEnabled) {
+        if (sumEl) sumEl.textContent = t.menuViewOnlyFooter;
+        return;
+      }
 
       const totalQty = Object.values(cartAddons).reduce((a, b) => a + (Number(b) || 0), 0);
       const totalAmt = Object.entries(cartAddons).reduce((sum, [id, q]) => {
@@ -4005,6 +4133,7 @@
       checkoutIdempotencyKey = '';
       resetBookingPolicyCheckboxes();
       hideCheckoutConflictBanner();
+      applyFbOrderingPolicyUI();
       if (state.currentUser) {
         const u = state.currentUser;
         const nInp = document.getElementById('ckName');
@@ -4014,26 +4143,30 @@
         if (pInp && !pInp.value) pInp.value = u.phone || '';
         if (eInp && !eInp.value) eInp.value = u.email || '';
       }
-      goCheckoutStep(step);
+      const effectiveStep = (state.allowFbOrdering === false && step === 1) ? 2 : step;
+      goCheckoutStep(effectiveStep);
       document.getElementById('cartModal')?.classList.remove('hidden');
     }
 
     function goCheckoutStep(step) {
-      checkoutStep = step;
-      document.getElementById('checkoutStep1')?.classList.toggle('hidden', step !== 1);
-      document.getElementById('checkoutStep2')?.classList.toggle('hidden', step !== 2);
-      document.getElementById('checkoutStep3')?.classList.toggle('hidden', step !== 3);
+      const fbEnabled = state.allowFbOrdering !== false;
+      const effectiveStep = (!fbEnabled && step === 1) ? 2 : step;
+      checkoutStep = effectiveStep;
+      applyFbOrderingPolicyUI();
+      document.getElementById('checkoutStep1')?.classList.toggle('hidden', effectiveStep !== 1);
+      document.getElementById('checkoutStep2')?.classList.toggle('hidden', effectiveStep !== 2);
+      document.getElementById('checkoutStep3')?.classList.toggle('hidden', effectiveStep !== 3);
 
       [1, 2, 3].forEach(i => {
         const el = document.getElementById(`stepper${i}`);
         if (!el) return;
-        el.className = i === step
+        el.className = i === effectiveStep
           ? 'px-2 py-0.5 rounded-full bg-slate-900 text-amber-300'
           : 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
       });
 
-      if (step === 1) renderCheckoutStep1();
-      if (step === 2) {
+      if (effectiveStep === 1) renderCheckoutStep1();
+      if (effectiveStep === 2) {
         renderCheckoutStep2();
         ensureCheckoutTurnstileWidget();
       }
@@ -4188,15 +4321,21 @@
         const tb = state.tables.find(x => x.id === tid);
         return sum + (tb ? getEffectiveTablePricing(tb).minSpend : 0);
       }, 0);
-      const fbSubtotal = Object.entries(cartAddons).reduce((sum, [id, q]) => {
+      const fbSubtotal = state.allowFbOrdering === false ? 0 : Object.entries(cartAddons).reduce((sum, [id, q]) => {
         const it = state.fbAddons.find(x => x.id === id);
         return sum + (it ? it.price * q : 0);
       }, 0);
-      const gross = Math.max(tableSubtotal, fbSubtotal) + (tableSubtotal === 0 ? 0 : Math.max(0, fbSubtotal - tableSubtotal));
+      const gross = tableSubtotal === 0 ? fbSubtotal : Math.max(tableSubtotal, fbSubtotal);
       const discount = appliedPromo ? Math.round(gross * (appliedPromo.discountPercent / 100)) : 0;
       const net = Math.max(0, gross - discount);
-      const payable = Math.round(net * (depositPercent / 100));
-      return { tableSubtotal, fbSubtotal, gross, discount, net, payable };
+      const minDepPerTable = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
+      const rawPayable = Math.round(net * (depositPercent / 100));
+      const minDepositFloor = cartTables.length > 0 && minDepPerTable > 0
+        ? Math.min(net, cartTables.length * minDepPerTable)
+        : 0;
+      const payable = Math.max(rawPayable, minDepositFloor);
+      const minDepositApplied = minDepositFloor > rawPayable;
+      return { tableSubtotal, fbSubtotal, gross, discount, net, payable, minDepPerTable, minDepositFloor, minDepositApplied };
     }
 
     function renderCheckoutStep2() {
@@ -4228,20 +4367,33 @@
           </div>
         `;
       });
-      Object.entries(cartAddons).forEach(([id, q]) => {
-        const it = state.fbAddons.find(x => x.id === id);
-        if (!it) return;
-        const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
-        rows.push(`<div class="flex justify-between text-slate-600"><span>${escHtml(name)} ×${Number(q) || 0}</span><span class="font-bold">${escHtml(formatMoney(it.price * q))}</span></div>`);
-      });
+      if (state.allowFbOrdering !== false) {
+        Object.entries(cartAddons).forEach(([id, q]) => {
+          const it = state.fbAddons.find(x => x.id === id);
+          if (!it) return;
+          const name = state.lang === 'en' ? (it.nameEn || it.nameVi) : it.nameVi;
+          rows.push(`<div class="flex justify-between text-slate-600"><span>${escHtml(name)} ×${Number(q) || 0}</span><span class="font-bold">${escHtml(formatMoney(it.price * q))}</span></div>`);
+        });
+      }
       itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${escHtml(t.sumEmpty)}</div>`;
 
-      const { gross, discount, net, payable } = computeOrderTotals();
+      const { gross, discount, net, payable, minDepPerTable, minDepositFloor, minDepositApplied } = computeOrderTotals();
+      const depNoticeEl = document.getElementById('depositCapNotice');
+      if (depNoticeEl) {
+        if (minDepPerTable > 0) {
+          depNoticeEl.classList.remove('hidden');
+          depNoticeEl.innerHTML = `<span class="shrink-0">ℹ️</span><span>${escHtml(t.minDepositNotice(formatMoney(minDepPerTable), cartTables.length, formatMoney(minDepositFloor || minDepPerTable * Math.max(1, cartTables.length))))}</span>`;
+        } else {
+          depNoticeEl.classList.add('hidden');
+        }
+      }
+
       totBox.innerHTML = `
         <div class="flex justify-between text-slate-500"><span>${escHtml(t.sumSubtotal)}</span><span class="font-bold">${escHtml(formatMoney(gross))}</span></div>
         ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>${escHtml(t.sumDiscount)} (${escHtml(appliedPromo.code)})</span><span>-${escHtml(formatMoney(discount))}</span></div>` : ''}
         <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>${escHtml(t.sumTotal)}</span><span>${escHtml(formatMoney(net))}</span></div>
         <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${escHtml(t.sumDueNow)} (${depositPercent}%)</span><span>${escHtml(formatMoney(payable))}</span></div>
+        ${minDepositApplied ? `<div class="text-[10.5px] font-bold text-[#854D0E] text-right">${escHtml(t.minDepositAppliedNote(formatMoney(minDepPerTable)))}</div>` : ''}
       `;
     }
 
@@ -4268,22 +4420,38 @@
       const t = I18N[state.lang];
       const w = activeOrderWatch;
       const st = w.status || 'PENDING';
+      const isFbOnly = !Array.isArray(w.tables) || w.tables.length === 0;
+      const showHoldCountdown = !isFbOnly && st === 'PENDING' && Boolean(w.holdUntil);
 
       const qrTitleEl = document.getElementById('qrSuccessTitle');
       const qrSubEl = document.getElementById('qrSuccessSub');
       if (qrTitleEl) {
-        qrTitleEl.textContent =
-          st === 'PAID' ? t.qrConfirmedTitle
-          : st === 'CANCELLED' ? t.qrCancelledTitle
-          : st === 'EXPIRED' ? t.qrExpiredTitle
-          : t.qrPendingTitle;
+        if (isFbOnly) {
+          qrTitleEl.textContent =
+            st === 'PAID' ? t.qrFbConfirmedTitle
+            : st === 'CANCELLED' ? t.qrCancelledTitle
+            : t.qrFbPendingTitle;
+        } else {
+          qrTitleEl.textContent =
+            st === 'PAID' ? t.qrConfirmedTitle
+            : st === 'CANCELLED' ? t.qrCancelledTitle
+            : st === 'EXPIRED' ? t.qrExpiredTitle
+            : t.qrPendingTitle;
+        }
       }
       if (qrSubEl) {
-        qrSubEl.textContent =
-          st === 'PAID' ? t.qrConfirmedSub
-          : st === 'CANCELLED' ? t.qrCancelledSub
-          : st === 'EXPIRED' ? t.qrExpiredSub
-          : t.qrPendingSub;
+        if (isFbOnly) {
+          qrSubEl.textContent =
+            st === 'PAID' ? t.qrFbConfirmedSub
+            : st === 'CANCELLED' ? t.qrCancelledSub
+            : t.qrFbPendingSub;
+        } else {
+          qrSubEl.textContent =
+            st === 'PAID' ? t.qrConfirmedSub
+            : st === 'CANCELLED' ? t.qrCancelledSub
+            : st === 'EXPIRED' ? t.qrExpiredSub
+            : t.qrPendingSub;
+        }
       }
 
       const badgeCls =
@@ -4292,9 +4460,13 @@
         : 'bg-slate-200 text-slate-600';
       const badgeTxt =
         st === 'PAID' ? t.qrStatusConfirmed
-        : st === 'PENDING' ? t.qrStatusPending
+        : st === 'PENDING' ? (isFbOnly ? t.qrFbStatusPending : t.qrStatusPending)
         : st === 'CANCELLED' ? t.cancelledBadge
         : t.expiredBadge;
+
+      const codeLbl = isFbOnly ? t.qrFbCodeLbl : t.qrCodeLbl;
+      const paidLbl = isFbOnly ? t.qrFbPaidLbl : (st === 'PAID' ? t.qrPaidConfirmedLbl : t.qrPaidLbl);
+      const bookedAtStr = formatDateTimeDisplay(w.createdAt);
 
       const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
       let qrSvgHtml = '';
@@ -4311,7 +4483,7 @@
       qrCard.innerHTML = `
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div class="min-w-0">
-            <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(t.qrCodeLbl)}</div>
+            <div class="text-[10px] font-extrabold uppercase text-[#9E720C]">${escHtml(codeLbl)}</div>
             <div class="font-outfit font-black text-base sm:text-lg text-slate-900 break-all">${escHtml(w.orderCode)}</div>
           </div>
           <span class="inline-flex items-center justify-center text-center shrink-0 px-3 py-1.5 rounded-full ${badgeCls} font-extrabold text-[10px] leading-tight ${st === 'PENDING' ? 'max-w-[165px]' : 'whitespace-nowrap'}">${escHtml(badgeTxt)}</span>
@@ -4325,22 +4497,55 @@
           <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(w.guestName)}</strong></div>
           <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(w.date))}</strong></div>
           <div><span class="text-slate-400">${escHtml(t.qrTableLbl)}</span> <strong class="text-[#9E720C]">${escHtml((w.tables || []).join(', ') || t.fbOrderFallback)}</strong></div>
-          <div><span class="text-slate-400">${escHtml(t.qrPaidLbl)}</span> <strong class="${st === 'PAID' ? 'text-emerald-600' : 'text-[#9E720C]'}">${escHtml(formatMoney(w.payable))}</strong></div>
+          <div><span class="text-slate-400">${escHtml(paidLbl)}</span> <strong class="${st === 'PAID' ? 'text-emerald-600' : 'text-[#9E720C]'}">${escHtml(formatMoney(w.payable))}</strong></div>
+          ${bookedAtStr ? `<div class="col-span-2 pt-1 border-t border-slate-100/90"><span class="text-slate-400">${escHtml(t.qrBookedAtLbl)}</span> <strong class="text-slate-800 font-mono text-[11px]">${escHtml(bookedAtStr)}</strong></div>` : ''}
         </div>
-        ${st === 'PENDING' && w.holdUntil ? `
-          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+        ${showHoldCountdown ? `
+          <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-bold text-amber-800">
               <span>${escHtml(t.qrCountdownLbl)}</span>
               <span id="liveHoldCountdown" class="font-mono font-black ml-1">${formatCountdownMs(remainMs)}</span>
             </div>
             ${w.orderSecret ? `
-              <button type="button" onclick="cancelActivePendingOrder()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
-                ${escHtml(t.qrCancelHoldBtn)}
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="btnCheckBankPay" type="button" onclick="checkActiveOrderBankPayment()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-[11px] transition">
+                  ${escHtml(t.qrCheckBankBtn)}
+                </button>
+                <button type="button" onclick="cancelActivePendingOrder()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
+                  ${escHtml(t.qrCancelHoldBtn)}
+                </button>
+              </div>
             ` : ''}
           </div>
         ` : ''}
       `;
+    }
+
+    function applyLiveOrderUpdateToWatch(live) {
+      if (!live || !activeOrderWatch || activeOrderWatch.orderCode !== live.orderCode) return;
+      activeOrderWatch.status = live.status;
+      activeOrderWatch.holdUntil = live.holdUntil;
+      if (typeof live.payableAmount === 'number') activeOrderWatch.payable = live.payableAmount;
+      if (live.createdAt && !activeOrderWatch.createdAt) activeOrderWatch.createdAt = live.createdAt;
+
+      if (activeOrderWatch.status !== 'PENDING' && activeOrderCountdownTimer) {
+        clearInterval(activeOrderCountdownTimer);
+        activeOrderCountdownTimer = null;
+      }
+
+      const localRec = (state.bookings || []).find(b => b.id === live.orderCode);
+      if (localRec) {
+        let dirty = false;
+        if (live.status && localRec.status !== live.status) { localRec.status = live.status; dirty = true; }
+        if (live.holdUntil != null && localRec.holdUntil !== live.holdUntil) { localRec.holdUntil = live.holdUntil; dirty = true; }
+        if (typeof live.payableAmount === 'number' && localRec.paid !== live.payableAmount) { localRec.paid = live.payableAmount; dirty = true; }
+        if (live.createdAt && !localRec.createdAt) { localRec.createdAt = new Date(live.createdAt).toISOString(); dirty = true; }
+        if (dirty) {
+          saveState();
+          renderProfileBookingsList();
+        }
+      }
+      renderActiveOrderTicketCard();
     }
 
     function startActiveOrderWatch(orderInfo) {
@@ -4348,7 +4553,8 @@
       activeOrderWatch = { ...orderInfo };
       renderActiveOrderTicketCard();
 
-      if (activeOrderWatch.status === 'PENDING' && activeOrderWatch.holdUntil) {
+      const isFbOnly = !Array.isArray(activeOrderWatch.tables) || activeOrderWatch.tables.length === 0;
+      if (!isFbOnly && activeOrderWatch.status === 'PENDING' && activeOrderWatch.holdUntil) {
         activeOrderCountdownTimer = setInterval(() => {
           if (!activeOrderWatch || activeOrderWatch.status !== 'PENDING') {
             clearInterval(activeOrderCountdownTimer);
@@ -4365,24 +4571,54 @@
         }, 1000);
       }
 
-      if (convexClient && convexApi && orderInfo.orderSecret) {
-        activeOrderUnsub = convexClient.onUpdate(
-          convexApi.bookings.getGuestOrderStatus,
-          { orderCode: orderInfo.orderCode, orderSecret: orderInfo.orderSecret },
-          (live) => {
-            if (!live || !activeOrderWatch || activeOrderWatch.orderCode !== live.orderCode) return;
-            activeOrderWatch.status = live.status;
-            activeOrderWatch.holdUntil = live.holdUntil;
-            activeOrderWatch.payable = live.payableAmount;
-            const localRec = (state.bookings || []).find(b => b.id === live.orderCode);
-            if (localRec && localRec.status !== live.status) {
-              localRec.status = live.status;
-              saveState();
-            }
-            renderActiveOrderTicketCard();
-          },
-          (err) => console.warn('[Convex] Guest order watch error:', err)
-        );
+      if (convexClient && convexApi && !isFbOnly && orderInfo.orderCode) {
+        if (orderInfo.orderSecret) {
+          activeOrderUnsub = convexClient.onUpdate(
+            convexApi.bookings.getGuestOrderStatus,
+            { orderCode: orderInfo.orderCode, orderSecret: orderInfo.orderSecret },
+            (live) => applyLiveOrderUpdateToWatch(live),
+            (err) => console.warn('[Convex] Guest order watch error:', err)
+          );
+        } else if (orderInfo.date) {
+          activeOrderUnsub = convexClient.onUpdate(
+            convexApi.bookings.getOrderBasicStatus,
+            { orderCode: orderInfo.orderCode, date: orderInfo.date },
+            (live) => applyLiveOrderUpdateToWatch(live),
+            (err) => console.warn('[Convex] Order basic status watch error:', err)
+          );
+        }
+      }
+    }
+
+    async function checkActiveOrderBankPayment() {
+      if (!activeOrderWatch || !activeOrderWatch.orderSecret || !convexClient || !convexApi) return;
+      const t = I18N[state.lang];
+      const btn = document.getElementById('btnCheckBankPay');
+      if (btn) { btn.disabled = true; btn.textContent = t.qrCheckingBankBtn; }
+      try {
+        const res = await convexClient.action(convexApi.bookings.checkMyOrderPayment, {
+          orderCode: activeOrderWatch.orderCode,
+          orderSecret: activeOrderWatch.orderSecret
+        });
+        if (res && res.paid) {
+          activeOrderWatch.status = 'PAID';
+          const localRec = (state.bookings || []).find(b => b.id === activeOrderWatch.orderCode);
+          if (localRec) { localRec.status = 'PAID'; saveState(); renderProfileBookingsList(); }
+          renderActiveOrderTicketCard();
+          showToast(t.qrBankVerifiedPaidToast);
+        } else if (res && res.reason === 'AWAITING_MANUAL_APPROVAL') {
+          showToast(t.qrBankAwaitingAdminToast);
+        } else if (res && res.reason === 'BANK_API_NOT_CONFIGURED') {
+          showToast(t.qrBankNotConfiguredToast);
+        } else {
+          showToast(t.qrBankNotReceivedToast);
+        }
+      } catch (err) {
+        console.warn('[Convex] checkMyOrderPayment error:', err);
+        showToast(t.qrBankNotReceivedToast);
+      } finally {
+        const b = document.getElementById('btnCheckBankPay');
+        if (b) { b.disabled = false; b.textContent = t.qrCheckBankBtn; }
       }
     }
 
@@ -4410,6 +4646,11 @@
       e.preventDefault();
       if (isSubmittingCheckout) return;
       const t = I18N[state.lang];
+      const fbEnabled = state.allowFbOrdering !== false;
+      if (!fbEnabled && !cartTables.length) {
+        showToast(t.emptyTableOnlyToast);
+        return;
+      }
       if (!cartTables.length && !Object.keys(cartAddons).length) {
         showToast(t.emptyCartToast);
         return;
@@ -4427,8 +4668,9 @@
       let { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
       let orderSecret = null;
-      let holdUntil = Date.now() + 10 * 60 * 1000;
+      let holdUntil = cartTables.length > 0 ? Date.now() + 10 * 60 * 1000 : 0;
       let orderStatus = 'PENDING';
+      let createdAtMs = Date.now();
 
       const submitBtn = e.target?.querySelector('button[type="submit"]');
       isSubmittingCheckout = true;
@@ -4439,9 +4681,11 @@
           if (!checkoutIdempotencyKey) {
             checkoutIdempotencyKey = 'IDEMP-' + Date.now() + '-' + randomLocalSalt().slice(0, 12);
           }
-          const addonList = Object.entries(cartAddons)
-            .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
-            .filter(a => a.qty >= 1);
+          const addonList = fbEnabled
+            ? Object.entries(cartAddons)
+                .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
+                .filter(a => a.qty >= 1)
+            : [];
           const res = await convexClient.action(convexApi.bookings.createVerifiedOrder, {
             date: state.selectedDate,
             tableCodes: [...cartTables],
@@ -4459,6 +4703,7 @@
           if (typeof res.netAmount === 'number') net = res.netAmount;
           if (typeof res.payableAmount === 'number') payable = res.payableAmount;
           if (typeof res.holdUntil === 'number') holdUntil = res.holdUntil;
+          if (typeof res.createdAt === 'number') createdAtMs = res.createdAt;
           if (res.orderSecret) orderSecret = res.orderSecret;
           if (res.status) orderStatus = res.status;
           checkoutIdempotencyKey = '';
@@ -4467,6 +4712,14 @@
       } catch (err) {
         resetCheckoutTurnstile();
         const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('FB_ORDERING_DISABLED')) {
+          cartAddons = {};
+          state.allowFbOrdering = false;
+          applyFbOrderingPolicyUI();
+          renderCheckoutStep2();
+          showToast(t.fbOrderingDisabledToast);
+          return;
+        }
         if (msg.includes('TURNSTILE_VERIFICATION_FAILED')) {
           showToast(t.turnstileFailedToast);
           return;
@@ -4531,7 +4784,7 @@
         total: net,
         paid: payable,
         status: orderStatus,
-        createdAt: new Date().toISOString()
+        createdAt: new Date(createdAtMs).toISOString()
       };
       state.bookings.unshift(booking);
 
@@ -4543,7 +4796,8 @@
         guestName: name,
         date: state.selectedDate,
         tables: bookedTables,
-        payable
+        payable,
+        createdAt: createdAtMs
       });
 
       cartTables = [];
@@ -4843,13 +5097,14 @@
           : st === 'PENDING' ? t.pendingBadge
           : st === 'CANCELLED' ? t.cancelledBadge
           : t.expiredBadge;
+        const bookedTime = formatTimeOnly(b.createdAt);
         return `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-outfit font-extrabold text-slate-900 text-xs truncate">${escHtml(b.id)}</div>
                 <div class="text-[11px] font-bold text-[#9E720C] mt-0.5">${escHtml(t.qrTableLbl)} ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}</div>
-                <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))} • ${escHtml(formatMoney(b.paid))}</div>
+                <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))}${bookedTime ? ` • ${escHtml(t.bookedAtShort)} ${escHtml(bookedTime)}` : ''} • ${escHtml(formatMoney(b.paid))}</div>
               </div>
               <span class="inline-flex items-center justify-center text-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${badgeCls} font-extrabold text-[10px]">${escHtml(badgeTxt)}</span>
             </div>
@@ -4866,20 +5121,38 @@
 
     async function syncProfileBookingsFromConvex() {
       if (!convexClient || !convexApi) return;
-      const mine = getAccountBookings().filter(b => b.orderSecret).slice(0, 10);
+      const mine = getAccountBookings().slice(0, 15);
       if (!mine.length) return;
       let changed = false;
       await Promise.all(mine.map(async (b) => {
+        if (!b.tables || b.tables.length === 0) return;
         try {
-          const live = await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
-            orderCode: b.id,
-            orderSecret: b.orderSecret
-          });
-          if (live && live.status && live.status !== b.status) {
-            b.status = live.status;
-            b.holdUntil = live.holdUntil;
-            b.paid = live.payableAmount;
-            changed = true;
+          const live = b.orderSecret
+            ? await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
+                orderCode: b.id,
+                orderSecret: b.orderSecret
+              })
+            : await convexClient.query(convexApi.bookings.getOrderBasicStatus, {
+                orderCode: b.id,
+                date: b.date || ''
+              });
+          if (live) {
+            if (live.status && live.status !== b.status) {
+              b.status = live.status;
+              changed = true;
+            }
+            if (live.holdUntil != null && live.holdUntil !== b.holdUntil) {
+              b.holdUntil = live.holdUntil;
+              changed = true;
+            }
+            if (typeof live.payableAmount === 'number' && live.payableAmount !== b.paid) {
+              b.paid = live.payableAmount;
+              changed = true;
+            }
+            if (live.createdAt && !b.createdAt) {
+              b.createdAt = new Date(live.createdAt).toISOString();
+              changed = true;
+            }
           }
         } catch (_) {}
       }));
@@ -4889,19 +5162,53 @@
       }
     }
 
-    function openSavedBookingTicket(orderId) {
+    async function openSavedBookingTicket(orderId) {
       const b = (state.bookings || []).find(x => x.id === orderId);
       if (!b) return;
       closeModal('authModal');
+
+      // Kiểm tra tức thì trạng thái mới nhất từ Convex trước khi hiển thị để tránh hiện nhầm "giữ bàn 10 phút"
+      let resolvedStatus = b.status || 'PENDING';
+      let resolvedHoldUntil = b.holdUntil || 0;
+      let resolvedPaid = b.paid || 0;
+      let resolvedCreatedAt = b.createdAt || null;
+
+      if (convexClient && convexApi && Array.isArray(b.tables) && b.tables.length > 0) {
+        try {
+          const live = b.orderSecret
+            ? await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
+                orderCode: b.id,
+                orderSecret: b.orderSecret
+              })
+            : await convexClient.query(convexApi.bookings.getOrderBasicStatus, {
+                orderCode: b.id,
+                date: b.date || ''
+              });
+          if (live) {
+            if (live.status) resolvedStatus = live.status;
+            if (live.holdUntil != null) resolvedHoldUntil = live.holdUntil;
+            if (typeof live.payableAmount === 'number') resolvedPaid = live.payableAmount;
+            if (live.createdAt && !resolvedCreatedAt) resolvedCreatedAt = new Date(live.createdAt).toISOString();
+            b.status = resolvedStatus;
+            b.holdUntil = resolvedHoldUntil;
+            b.paid = resolvedPaid;
+            if (resolvedCreatedAt && !b.createdAt) b.createdAt = resolvedCreatedAt;
+            saveState();
+            renderProfileBookingsList();
+          }
+        } catch (_) {}
+      }
+
       startActiveOrderWatch({
         orderCode: b.id,
         orderSecret: b.orderSecret || null,
-        holdUntil: b.holdUntil || 0,
-        status: b.status || 'PAID',
+        holdUntil: resolvedHoldUntil,
+        status: resolvedStatus,
         guestName: b.name || (state.currentUser?.name || ''),
         date: b.date,
         tables: b.tables || [],
-        payable: b.paid || 0
+        payable: resolvedPaid,
+        createdAt: resolvedCreatedAt
       });
       goCheckoutStep(3);
       document.getElementById('cartModal')?.classList.remove('hidden');
@@ -4993,8 +5300,15 @@
         </div>
       `).join('');
       const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${escHtml(state.lang === 'en' ? localizeDynamicText(r, 'en') : r)}</span></li>`).join('');
+      const minDepPerTable = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
       document.getElementById('infoModalBody').innerHTML = `
         <div class="space-y-2">${zonesHtml}</div>
+        ${minDepPerTable > 0 ? `
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 text-xs font-extrabold text-[#854D0E] flex items-center gap-2 mt-3">
+            <span>ℹ️</span>
+            <span>${escHtml(t.pricingMinDepositLine(formatMoney(minDepPerTable)))}</span>
+          </div>
+        ` : ''}
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mt-3">
           <div class="font-outfit font-extrabold text-xs uppercase text-slate-800">${escHtml(t.generalRulesHead)}</div>
           <ul class="space-y-1.5 text-slate-600">${rulesHtml}</ul>
@@ -5143,10 +5457,18 @@
         }
         if (typeof st.customMapBg === 'string') state.customMapBg = st.customMapBg;
         if (typeof st.customMapOpacity === 'number') state.customMapOpacity = st.customMapOpacity;
+        state.allowFbOrdering = st.allowFbOrdering !== false;
+        if (st.minDepositPerTable != null && !Number.isNaN(Number(st.minDepositPerTable))) {
+          state.minDepositPerTable = Math.max(0, Math.round(Number(st.minDepositPerTable)));
+        } else {
+          state.minDepositPerTable = 500000;
+        }
+        state.autoConfirmPayment = st.autoConfirmPayment === true;
         turnstileSiteKey = '';
       }
       turnstileRequired = false;
 
+      applyFbOrderingPolicyUI();
       saveState();
       syncSidebarPromoUI();
       updateCartBadge();
@@ -5154,10 +5476,12 @@
       renderMapMarkers();
       renderSelectedTableCard();
       if (!document.getElementById('menuModal')?.classList.contains('hidden')) {
-        renderMenuModalGrid();
+        renderMenuModalContent();
       }
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
-        renderCartModalContent();
+        if (checkoutStep === 1) renderCheckoutStep1();
+        else if (checkoutStep === 2) renderCheckoutStep2();
+        else if (checkoutStep === 3) renderActiveOrderTicketCard();
       }
     }
 

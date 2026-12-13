@@ -1290,6 +1290,7 @@ export const getDashboardSnapshot = query({
         payableAmount: o.payableAmount,
         paidAmount: o.paidAmount,
         paymentIssue: o.paymentIssue,
+        bankVerifiedAt: o.bankVerifiedAt,
         status: o.status,
         gatewayTxnRef: o.gatewayTxnRef,
         holdUntil: o.holdUntil,
@@ -1325,6 +1326,17 @@ export const getDashboardSnapshot = query({
           : 0,
         turnstileSecretConfigured: Boolean(
           (process.env.TURNSTILE_SECRET || "").trim()
+        ),
+        paymentWebhookConfigured: Boolean(
+          (
+            process.env.PAYMENT_WEBHOOK_SECRET ||
+            process.env.SEPAY_WEBHOOK_API_KEY ||
+            ""
+          ).trim()
+        ),
+        bankCheckApiConfigured: Boolean(
+          (process.env.BANK_CHECK_API_URL || "").trim() &&
+            (process.env.BANK_CHECK_API_KEY || "").trim()
         ),
       },
       sections,
@@ -1467,8 +1479,28 @@ export const setTableStatusAdmin = mutation({
       .collect();
     const existing = existingLocks[0];
 
+    const now = Date.now();
     if (status === "available") {
       for (const lk of existingLocks) await ctx.db.delete(lk._id);
+      // Nếu bàn vừa mở lại thuộc về một đơn khách PENDING không còn bàn giữ nào, đồng bộ đơn sang CANCELLED
+      if (existing?.orderCode) {
+        const linkedOrder = await ctx.db
+          .query("orders")
+          .withIndex("by_orderCode", (q) => q.eq("orderCode", existing.orderCode))
+          .unique();
+        if (linkedOrder && linkedOrder.status === "PENDING") {
+          const remainingLocks = await ctx.db
+            .query("tableLocks")
+            .withIndex("by_order", (q) => q.eq("orderCode", existing.orderCode))
+            .collect();
+          if (remainingLocks.length === 0) {
+            await ctx.db.patch(linkedOrder._id, {
+              status: "CANCELLED",
+              cancelledAt: now,
+            });
+          }
+        }
+      }
       await writeAdminAudit(ctx, {
         action: "ADMIN_TABLE_STATUS_CHANGED",
         tableCode: code,
@@ -1480,7 +1512,6 @@ export const setTableStatusAdmin = mutation({
       return { date: dateStr, tableCode: code, status: "available" };
     }
 
-    const now = Date.now();
     const holdUntil = status === "holding" ? now + HOLD_TTL_MS : undefined;
 
     if (existing) {
@@ -1489,6 +1520,43 @@ export const setTableStatusAdmin = mutation({
         status,
         holdUntil,
       });
+
+      // Đồng bộ trạng thái đơn khách sang PAID khi Admin xác nhận khóa bàn ("Đã đặt") trực tiếp trên Sơ đồ!
+      if (status === "reserved" && existing.orderCode) {
+        const linkedOrder = await ctx.db
+          .query("orders")
+          .withIndex("by_orderCode", (q) => q.eq("orderCode", existing.orderCode))
+          .unique();
+        if (linkedOrder && linkedOrder.status !== "PAID") {
+          const orderLocks = await ctx.db
+            .query("tableLocks")
+            .withIndex("by_order", (q) => q.eq("orderCode", existing.orderCode))
+            .collect();
+          const allReserved = linkedOrder.tableCodes.every((tCode) =>
+            orderLocks.some(
+              (lk) => lk.tableCode === tCode && lk.status === "reserved"
+            )
+          );
+          if (allReserved) {
+            await ctx.db.patch(linkedOrder._id, {
+              status: "PAID",
+              paidAmount: linkedOrder.paidAmount ?? linkedOrder.payableAmount,
+              paymentIssue: undefined,
+              gatewayTxnRef:
+                linkedOrder.gatewayTxnRef ||
+                `ADMIN-MAP-${session.username}-${now}`,
+            });
+            await writeAdminAudit(ctx, {
+              action: "ADMIN_MAP_CONFIRMED_ORDER",
+              orderCode: linkedOrder.orderCode,
+              tableCode: code,
+              date: dateStr,
+              actor: `admin:${session.username}`,
+              details: `syncedOrderPaid=true; tables=${linkedOrder.tableCodes.join(",")}`,
+            });
+          }
+        }
+      }
     } else {
       await ctx.db.insert("tableLocks", {
         date: dateStr,
