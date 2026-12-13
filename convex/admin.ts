@@ -415,7 +415,10 @@ async function syncConvexTablesFromConfig(
   if (!Array.isArray(tablesValue)) return;
   const zonesObj =
     zonesValue && typeof zonesValue === "object"
-      ? (zonesValue as Record<string, { minSpend?: number }>)
+      ? (zonesValue as Record<
+          string,
+          { minSpend?: number; depositPrice?: number }
+        >)
       : {};
 
   const existingRows = await ctx.db.query("tables").collect();
@@ -428,6 +431,7 @@ async function syncConvexTablesFromConfig(
       id?: string;
       zone?: string;
       minSpend?: number;
+      depositPrice?: number;
       capacity?: number;
     };
     const code = typeof tb.id === "string" ? tb.id.trim().toUpperCase() : "";
@@ -468,17 +472,33 @@ async function syncConvexTablesFromConfig(
       id?: string;
       zone?: string;
       minSpend?: number;
+      depositPrice?: number;
       capacity?: number;
     };
     const code = typeof tb.id === "string" ? tb.id.trim().toUpperCase() : "";
     if (!code) continue;
 
     const zoneId = typeof tb.zone === "string" ? tb.zone : "vip";
-    const zoneDefaultMinSpend = Number(zonesObj[zoneId]?.minSpend) || 2000000;
+    const zoneRawMinSpend = zonesObj[zoneId]?.minSpend;
+    const zoneDefaultMinSpend =
+      zoneRawMinSpend != null &&
+      !Number.isNaN(Number(zoneRawMinSpend)) &&
+      Number(zoneRawMinSpend) > 0
+        ? Math.round(Number(zoneRawMinSpend))
+        : 0;
     const effectiveMinSpend =
       tb.minSpend != null && !Number.isNaN(Number(tb.minSpend))
-        ? Math.max(0, Number(tb.minSpend))
+        ? Math.max(0, Math.round(Number(tb.minSpend)))
         : zoneDefaultMinSpend;
+
+    const zoneRawDeposit = zonesObj[zoneId]?.depositPrice;
+    const effectiveDepositPrice =
+      tb.depositPrice != null && !Number.isNaN(Number(tb.depositPrice))
+        ? Math.max(0, Math.round(Number(tb.depositPrice)))
+        : zoneRawDeposit != null && !Number.isNaN(Number(zoneRawDeposit))
+          ? Math.max(0, Math.round(Number(zoneRawDeposit)))
+          : undefined;
+
     const capacity = Math.max(1, Number(tb.capacity) || 4);
 
     const existing = existingByCode.get(code);
@@ -486,11 +506,13 @@ async function syncConvexTablesFromConfig(
       if (
         existing.zone !== zoneId ||
         existing.minSpend !== effectiveMinSpend ||
+        existing.depositPrice !== effectiveDepositPrice ||
         existing.capacity !== capacity
       ) {
         await ctx.db.patch(existing._id, {
           zone: zoneId,
           minSpend: effectiveMinSpend,
+          depositPrice: effectiveDepositPrice,
           capacity,
         });
       }
@@ -499,6 +521,7 @@ async function syncConvexTablesFromConfig(
         tableCode: code,
         zone: zoneId,
         minSpend: effectiveMinSpend,
+        depositPrice: effectiveDepositPrice,
         capacity,
       });
     }

@@ -6,6 +6,7 @@ export default defineSchema({
     tableCode: v.string(),
     zone: v.string(),
     minSpend: v.number(),
+    depositPrice: v.optional(v.number()),
     capacity: v.number(),
   }).index("by_code", ["tableCode"]),
 

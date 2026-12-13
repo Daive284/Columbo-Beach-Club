@@ -569,11 +569,11 @@
       return withSeconds ? `${hh}:${mm}:${ss} • ${dd}/${mo}/${yy}` : `${hh}:${mm} • ${dd}/${mo}/${yy}`;
     }
 
-    function formatTimeHM(ts) {
+    function formatTimeHMS(ts) {
       if (!ts) return '';
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return '';
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
     }
 
     function formatMoney(v) {
@@ -1945,7 +1945,7 @@
                           <span class="w-9 h-9 rounded-full bg-[#1A150D] text-[#FDE68A] text-[11px] font-extrabold flex items-center justify-center shrink-0">${escHtml(initials)}</span>
                           <div class="min-w-0">
                             <div class="text-xs font-extrabold text-stone-900 truncate">${escHtml(o.guestName || 'Khách hàng')}${o.paymentIssue === 'AWAITING_MANUAL_APPROVAL' ? ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-extrabold">Tiền về</span>' : ''}</div>
-                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHM(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
+                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHMS(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
                           </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -2021,7 +2021,7 @@
                           ${(o.addons || []).length ? `<div class="text-[10px] text-stone-500 mt-1">+ ${o.addons.length} món F&B đặt trước</div>` : ''}
                         </td>
                         <td class="px-4 py-3">
-                          <div class="font-extrabold text-[#9A6E08]">${formatMoney(o.payableAmount)} <span class="text-[10px] font-semibold text-stone-400">(${o.depositPercent}%)</span></div>
+                          <div class="font-extrabold text-[#9A6E08]">${formatMoney(o.payableAmount)} <span class="text-[10px] font-semibold text-stone-400">${o.depositPercent === 100 ? '(Cọc bàn)' : `(${o.depositPercent}%)`}</span></div>
                           <div class="text-[10px] text-stone-500">Tổng Net: ${formatMoney(o.netAmount)}</div>
                         </td>
                         <td class="px-4 py-3">
@@ -2265,6 +2265,8 @@
       const editZone = config.zones[editTb.zone] || config.zones.vip;
       const editStatus = dateStatuses[editTb.id] || 'available';
       const isConfirmDel = confirmDeleteTableId === editTb.id;
+      const globalDefaultDep = Math.max(0, Number(config.settings?.minDepositPerTable ?? 500000) || 0);
+      const inheritedDeposit = editZone.depositPrice != null ? Number(editZone.depositPrice) : globalDefaultDep;
 
       wrap.innerHTML = `
         <!-- Header & Quick Jump Select -->
@@ -2309,8 +2311,12 @@
               <input id="inpTbCap" type="number" min="1" max="50" required value="${editTb.capacity || 4}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
             </div>
             <div>
-              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Giá riêng (VNĐ)</label>
-              <input id="inpTbMinSpend" type="number" min="0" step="50000" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="${editZone.minSpend}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Giá cọc bàn (VNĐ)</label>
+              <input id="inpTbDepositPrice" type="number" min="0" step="50000" value="${editTb.depositPrice != null ? editTb.depositPrice : ''}" placeholder="${inheritedDeposit} (mặc định)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-extrabold text-[#9A6E08]" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Minimum Spend (VNĐ — để trống nếu không có)</label>
+              <input id="inpTbMinSpend" type="number" min="0" step="50000" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="${editZone.minSpend > 0 ? `${editZone.minSpend} (theo khu)` : 'Không hiện nếu để trống'}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Tọa độ X</label>
@@ -2569,8 +2575,11 @@
       updated.x = Math.round(Math.max(20, Math.min(1180, Number(document.getElementById('inpTbX').value) || updated.x)));
       updated.y = Math.round(Math.max(20, Math.min(830, Number(document.getElementById('inpTbY').value) || updated.y)));
 
+      const rawDep = document.getElementById('inpTbDepositPrice').value.trim();
+      if (rawDep === '') delete updated.depositPrice; else updated.depositPrice = Math.max(0, Math.round(Number(rawDep) || 0));
+
       const rawPrice = document.getElementById('inpTbMinSpend').value.trim();
-      if (rawPrice === '') delete updated.minSpend; else updated.minSpend = Math.max(0, Number(rawPrice) || 0);
+      if (rawPrice === '') delete updated.minSpend; else updated.minSpend = Math.max(0, Math.round(Number(rawPrice) || 0));
 
       const rawLbl = document.getElementById('inpTbPriceLabel').value.trim();
       if (!rawLbl) delete updated.priceLabel; else updated.priceLabel = rawLbl;
@@ -2628,21 +2637,21 @@
             </button>
           </div>
 
-          <!-- CUSTOMIZABLE MINIMUM DEPOSIT CAP PER TABLE -->
+          <!-- CUSTOMIZABLE DEFAULT DEPOSIT PRICE PER TABLE -->
           <div class="bento-card rounded-[24px] p-5 border border-amber-300/80 bg-gradient-to-r from-[#FFFDF7] to-[#FEF7E4] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2">
-                  <h3 class="text-sm sm:text-base font-extrabold text-stone-900">Hạn mức thanh toán cọc bàn tối thiểu</h3>
-                  <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#9A6E08] border border-amber-300/70 text-[11px] font-extrabold">${minDep > 0 ? `${formatMoney(minDep)} / bàn` : 'Không giới hạn'}</span>
+                  <h3 class="text-sm sm:text-base font-extrabold text-stone-900">Giá cọc bàn mặc định (Hạn mức cọc)</h3>
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#9A6E08] border border-amber-300/70 text-[11px] font-extrabold">${formatMoney(minDep)} / bàn</span>
                 </div>
-                <p class="text-[11px] text-stone-500 mt-0.5">Mặc định 500.000đ / bàn. Thông báo &amp; quy tắc tính tiền cọc ở trang khách và Convex Backend tự động áp dụng theo mức này.</p>
+                <p class="text-[11px] text-stone-500 mt-0.5">Mặc định 500.000đ / bàn. Áp dụng cho mọi khu vực và bàn chưa nhập giá cọc riêng.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <input id="inpMinDepositPerTable" type="number" step="50000" min="0" value="${minDep}"
                        class="w-40 px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-extrabold text-[#9A6E08] focus:outline-none focus:border-[#B8860B]" />
                 <button type="button" onclick="saveMinDepositPerTable()" class="px-4 py-2 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] font-extrabold text-xs transition shadow-sm">
-                  Lưu hạn mức cọc
+                  Lưu giá cọc mặc định
                 </button>
               </div>
             </div>
@@ -2650,7 +2659,7 @@
               <span class="text-stone-500 font-bold mr-1">Chọn nhanh:</span>
               ${[300000, 500000, 1000000, 0].map(v => `
                 <button type="button" onclick="setMinDepositPreset(${v})" class="px-2.5 py-1 rounded-full border font-extrabold transition ${minDep === v ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D]' : 'bg-white hover:bg-amber-50 text-stone-700 border-amber-200/80'}">
-                  ${v === 0 ? 'Tắt (0đ)' : formatMoney(v) + '/bàn'}
+                  ${v === 0 ? '0đ' : formatMoney(v) + '/bàn'}
                 </button>
               `).join('')}
             </div>
@@ -2660,6 +2669,8 @@
             ${zonesList.map(z => {
               const count = config.tables.filter(t => t.zone === z.id).length;
               const imgUrl = (z.gallery && z.gallery[0]?.url) || '';
+              const effZoneDep = z.depositPrice != null ? Number(z.depositPrice) : minDep;
+              const hasMinSpend = Number(z.minSpend) > 0;
               return `
                 <div class="bento-card rounded-[24px] p-5 space-y-3" data-zone-card="${z.id}">
                   <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-100">
@@ -2668,7 +2679,10 @@
                       <span class="font-extrabold text-sm text-stone-900">${escHtml(z.nameVi)}</span>
                       <span class="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-bold text-[#9A6E08]">${count} bàn</span>
                     </div>
-                    <span class="font-extrabold text-xs text-[#9A6E08]">${formatMoney(z.minSpend)}</span>
+                    <div class="text-right">
+                      <div class="font-extrabold text-xs text-[#9A6E08]">Cọc: ${formatMoney(effZoneDep)}</div>
+                      ${hasMinSpend ? `<div class="text-[10px] font-bold text-stone-500">Min Spend: ${formatMoney(z.minSpend)}</div>` : ''}
+                    </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2.5">
                     <div>
@@ -2682,13 +2696,17 @@
                   </div>
                   <div class="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Minimum Spend (VNĐ)</label>
-                      <input type="number" step="100000" min="0" data-zfield="minSpend" value="${z.minSpend}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Giá cọc bàn (VNĐ)</label>
+                      <input type="number" step="50000" min="0" data-zfield="depositPrice" value="${z.depositPrice != null ? z.depositPrice : ''}" placeholder="${minDep} (mặc định)" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
                     </div>
                     <div>
-                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Ghi chú quy đổi</label>
-                      <input type="text" data-zfield="priceNoteVi" value="${escHtml(z.priceNoteVi || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
+                      <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Minimum Spend (tùy chọn)</label>
+                      <input type="number" step="100000" min="0" data-zfield="minSpend" value="${hasMinSpend ? z.minSpend : ''}" placeholder="Để trống nếu không có" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold text-stone-800" />
                     </div>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Ghi chú Minimum Spend (nếu có)</label>
+                    <input type="text" data-zfield="priceNoteVi" value="${escHtml(z.priceNoteVi || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-semibold" />
                   </div>
                   <div>
                     <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Ưu đãi đi kèm (VI)</label>
@@ -2713,7 +2731,11 @@
         if (!nextZones[zId]) return;
         nextZones[zId].nameVi = card.querySelector('[data-zfield="nameVi"]').value.trim() || nextZones[zId].nameVi;
         nextZones[zId].nameEn = card.querySelector('[data-zfield="nameEn"]').value.trim() || nextZones[zId].nameEn;
-        nextZones[zId].minSpend = Math.max(0, Number(card.querySelector('[data-zfield="minSpend"]').value) || 0);
+        const rawDep = card.querySelector('[data-zfield="depositPrice"]').value.trim();
+        if (rawDep === '') delete nextZones[zId].depositPrice;
+        else nextZones[zId].depositPrice = Math.max(0, Math.round(Number(rawDep) || 0));
+        const rawMs = card.querySelector('[data-zfield="minSpend"]').value.trim();
+        nextZones[zId].minSpend = rawMs === '' ? 0 : Math.max(0, Math.round(Number(rawMs) || 0));
         nextZones[zId].priceNoteVi = card.querySelector('[data-zfield="priceNoteVi"]').value.trim();
         nextZones[zId].perkVi = card.querySelector('[data-zfield="perkVi"]').value.trim();
         const url = card.querySelector('[data-zfield="photoUrl"]').value.trim();
@@ -2722,7 +2744,7 @@
           nextZones[zId].gallery = [{ type: 'image', url }, ...rest];
         }
       });
-      await saveSectionToConvex('zones', nextZones, 'Đã đồng bộ bảng giá 8 khu vực lên trang khách!');
+      await saveSectionToConvex('zones', nextZones, 'Đã đồng bộ giá cọc bàn & bảng giá 8 khu vực lên trang khách!');
     }
 
     function setMinDepositPreset(val) {

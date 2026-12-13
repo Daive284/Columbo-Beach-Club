@@ -1195,20 +1195,9 @@
               </div>
             </div>
 
-            <!-- Deposit Percentage -->
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
-              <div id="lblDepositHead" class="font-outfit font-extrabold text-sm text-slate-900">2. Chọn mức thanh toán giữ bàn</div>
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" id="depBtn30" onclick="setDepositPercent(30)" class="py-2.5 rounded-xl border text-xs font-extrabold transition">Cọc 30%</button>
-                <button type="button" id="depBtn50" onclick="setDepositPercent(50)" class="py-2.5 rounded-xl border text-xs font-extrabold transition">Cọc 50%</button>
-                <button type="button" id="depBtn100" onclick="setDepositPercent(100)" class="py-2.5 rounded-xl border text-xs font-extrabold transition">Thanh toán 100%</button>
-              </div>
-              <div id="depositCapNotice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/90 text-[11px] font-bold text-[#854D0E] flex items-center gap-2"></div>
-            </div>
-
             <!-- Payment Method -->
             <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-              <div id="lblPayMethodHead" class="font-outfit font-extrabold text-sm text-slate-900">3. Phương thức thanh toán bảo mật</div>
+              <div id="lblPayMethodHead" class="font-outfit font-extrabold text-sm text-slate-900">2. Phương thức thanh toán bảo mật</div>
               <div class="grid grid-cols-3 gap-2">
                 <button type="button" id="pmBtnCard" onclick="setPaymentMethod('card')" class="py-2.5 px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg><span>Credit Card</span></button>
                 <button type="button" id="pmBtnQr" onclick="setPaymentMethod('qr')" class="py-2.5 px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg><span>VietQR</span></button>
@@ -1269,6 +1258,9 @@
                 <input type="text" id="promoCodeInput" placeholder="Mã giảm giá (VD: COLUMBO10)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:border-[#C59B27]" />
                 <button id="btnApplyPromo" type="button" onclick="applyPromoCode()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-xs">Áp dụng</button>
               </div>
+
+              <!-- Deposit Notice -->
+              <div id="depositCapNotice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/90 text-[11px] font-bold text-[#854D0E] flex items-center gap-2"></div>
 
               <!-- Totals -->
               <div id="checkoutTotalsBox" class="space-y-1.5 pt-2 border-t border-slate-100 text-xs"></div>
@@ -1641,10 +1633,12 @@
         step2LblOnly: '1. Thanh toán',
         step3LblOnly: '2. Vé QR',
         minDepositNotice: (perTable, count, totalFloor) => count > 1
-          ? `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn (${count} bàn = tối thiểu ${totalFloor}).`
-          : `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn.`,
-        minDepositAppliedNote: (perTable) => `Áp dụng hạn mức cọc tối thiểu ${perTable}/bàn`,
-        pricingMinDepositLine: (perTable) => `Hạn mức thanh toán cọc bàn tối thiểu: ${perTable} / bàn`,
+          ? `Giá cọc bàn mặc định: ${perTable} / bàn (Tổng cọc ${count} bàn: ${totalFloor}).`
+          : `Giá cọc bàn áp dụng: ${perTable} / bàn.`,
+        minDepositAppliedNote: (perTable) => `Giá cọc bàn ${perTable}/bàn`,
+        pricingMinDepositLine: (perTable) => `Giá cọc bàn mặc định: ${perTable} / bàn`,
+        tableDepositLbl: 'Giá cọc bàn',
+        sumDepositTag: 'Cọc bàn',
         minSpendTracker: 'Mức chi tiêu tối thiểu (Minimum Spend)',
         step1Skip: 'Bỏ qua, gọi tại bàn',
         step1Next: 'Tiếp tục thanh toán →',
@@ -1654,11 +1648,7 @@
         ckPhone: 'Số điện thoại *',
         ckEmail: 'Email nhận vé QR *',
         ckOccasion: 'Dịp đặc biệt',
-        depositHead: '2. Chọn mức thanh toán giữ bàn',
-        dep30: 'Cọc 30%',
-        dep50: 'Cọc 50%',
-        dep100: 'Thanh toán 100%',
-        payMethodHead: '3. Phương thức thanh toán bảo mật',
+        payMethodHead: '2. Phương thức thanh toán bảo mật',
         cardGatewayNote: 'Visa / Mastercard / JCB (PCI-DSS Sandbox)',
         fillTestCard: 'Điền thẻ test',
         qrGuide: 'Quét mã VietQR bằng ứng dụng ngân hàng để thanh toán tức thì.',
@@ -1868,10 +1858,12 @@
         step2LblOnly: '1. Checkout',
         step3LblOnly: '2. QR Pass',
         minDepositNotice: (perTable, count, totalFloor) => count > 1
-          ? `Minimum table deposit: ${perTable} / table (${count} tables = min ${totalFloor}).`
-          : `Minimum table deposit: ${perTable} / table.`,
-        minDepositAppliedNote: (perTable) => `Minimum deposit applied (${perTable}/table)`,
-        pricingMinDepositLine: (perTable) => `Minimum table deposit: ${perTable} / table`,
+          ? `Default table deposit: ${perTable} / table (${count} tables total: ${totalFloor}).`
+          : `Table deposit rate: ${perTable} / table.`,
+        minDepositAppliedNote: (perTable) => `Table deposit ${perTable}/table`,
+        pricingMinDepositLine: (perTable) => `Default table deposit: ${perTable} / table`,
+        tableDepositLbl: 'Table Deposit',
+        sumDepositTag: 'Deposit',
         minSpendTracker: 'Minimum Spend Progress',
         step1Skip: 'Skip, Order at Table',
         step1Next: 'Continue to Checkout →',
@@ -1881,11 +1873,7 @@
         ckPhone: 'Phone Number *',
         ckEmail: 'Email for QR Pass *',
         ckOccasion: 'Special Occasion',
-        depositHead: '2. Choose Deposit Option',
-        dep30: '30% Deposit',
-        dep50: '50% Deposit',
-        dep100: 'Pay 100%',
-        payMethodHead: '3. Secure Payment Method',
+        payMethodHead: '2. Secure Payment Method',
         cardGatewayNote: 'Visa / Mastercard / JCB (PCI-DSS Sandbox)',
         fillTestCard: 'Fill Test Card',
         qrGuide: 'Scan VietQR with your banking app for instant confirmation.',
@@ -2335,7 +2323,7 @@
     let activeOrderUnsub = null;
     let activeOrderCountdownTimer = null;
     let selectedFbCategory = 'all';
-    let depositPercent = 50;
+    let depositPercent = 100;
     let paymentMethod = 'card';
     let appliedPromo = null;
     let authMode = 'login';
@@ -2373,23 +2361,39 @@
       return `${d}/${m}/${y}`;
     }
 
-    function formatDateTimeDisplay(val) {
-      if (!val) return '';
-      const d = new Date(val);
-      if (Number.isNaN(d.getTime())) return '';
+    function resolveOrderTimestamp(val, orderCode) {
+      if (val) {
+        const d = new Date(val);
+        if (!Number.isNaN(d.getTime())) return d.getTime();
+      }
+      if (typeof orderCode === 'string') {
+        const m = orderCode.match(/^CLB-(\d{13})-/);
+        if (m) {
+          const ms = Number(m[1]);
+          if (Number.isFinite(ms) && ms > 1e12) return ms;
+        }
+      }
+      return null;
+    }
+
+    function formatDateTimeDisplay(val, orderCode) {
+      const ts = resolveOrderTimestamp(val, orderCode);
+      if (!ts) return '';
+      const d = new Date(ts);
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
       const dd = String(d.getDate()).padStart(2, '0');
       const mo = String(d.getMonth() + 1).padStart(2, '0');
       const yy = d.getFullYear();
-      return `${hh}:${mm} • ${dd}/${mo}/${yy}`;
+      return `${hh}:${mm}:${ss} • ${dd}/${mo}/${yy}`;
     }
 
-    function formatTimeOnly(val) {
-      if (!val) return '';
-      const d = new Date(val);
-      if (Number.isNaN(d.getTime())) return '';
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    function formatTimeOnly(val, orderCode) {
+      const ts = resolveOrderTimestamp(val, orderCode);
+      if (!ts) return '';
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
     }
 
     function formatMoney(vnd) {
@@ -3193,10 +3197,6 @@
         lblCkPhone: t.ckPhone,
         lblCkEmail: t.ckEmail,
         lblCkOccasion: t.ckOccasion,
-        lblDepositHead: t.depositHead,
-        depBtn30: t.dep30,
-        depBtn50: t.dep50,
-        depBtn100: t.dep100,
         lblPayMethodHead: t.payMethodHead,
         lblCardGatewayNote: t.cardGatewayNote,
         btnFillTestCard: t.fillTestCard,
@@ -3346,10 +3346,20 @@
 
     function getEffectiveTablePricing(tb) {
       const zone = state.zones[tb.zone] || state.zones.vip;
-      const minSpend = tb.minSpend != null ? Number(tb.minSpend) : Number(zone.minSpend || 0);
+      const defaultDeposit = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
+      const depositPrice = tb.depositPrice != null && !Number.isNaN(Number(tb.depositPrice))
+        ? Math.max(0, Math.round(Number(tb.depositPrice)))
+        : (zone.depositPrice != null && !Number.isNaN(Number(zone.depositPrice))
+          ? Math.max(0, Math.round(Number(zone.depositPrice)))
+          : defaultDeposit);
+      const minSpend = tb.minSpend != null && !Number.isNaN(Number(tb.minSpend))
+        ? Math.max(0, Math.round(Number(tb.minSpend)))
+        : (zone.minSpend != null && !Number.isNaN(Number(zone.minSpend))
+          ? Math.max(0, Math.round(Number(zone.minSpend)))
+          : 0);
       const priceLabel = tb.priceLabel || (state.lang === 'en' ? zone.priceLabelEn : zone.priceLabelVi);
       const priceNote = tb.priceNote || (state.lang === 'en' ? zone.priceNoteEn : zone.priceNoteVi);
-      return { minSpend, priceLabel, priceNote };
+      return { depositPrice, minSpend, priceLabel, priceNote };
     }
 
     function renderZonePills() {
@@ -3746,8 +3756,8 @@
             <!-- Clean 2-Column Architectural Spec Strip -->
             <div class="grid grid-cols-2 gap-2">
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${escHtml(pricing.priceLabel)}</div>
-                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${escHtml(formatMoney(pricing.minSpend))}</div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${escHtml(t.tableDepositLbl)}</div>
+                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${escHtml(formatMoney(pricing.depositPrice))}</div>
               </div>
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escHtml(capHeading)}</div>
@@ -3755,10 +3765,21 @@
               </div>
             </div>
 
+            ${pricing.minSpend > 0 ? `
+              <!-- Optional Minimum Spend Bar (only displayed when a value > 0 is configured) -->
+              <div class="px-3 py-2.5 rounded-2xl bg-[#FEF9EC] border border-[#E5CFA0] flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${escHtml(pricing.priceLabel)}</div>
+                  ${pricing.priceNote ? `<div class="text-[10.5px] text-[#854D0E] font-medium truncate mt-0.5">${escHtml(pricing.priceNote)}</div>` : ''}
+                </div>
+                <div class="font-outfit font-extrabold text-sm text-slate-900 shrink-0">${escHtml(formatMoney(pricing.minSpend))}</div>
+              </div>
+            ` : ''}
+
             <!-- Privilege Callout -->
             <div class="flex items-start gap-2.5 text-[11.5px] text-slate-600 font-medium leading-relaxed bg-[#FFFDF9] p-3 rounded-2xl border border-[#EFE6D6]">
               <svg class="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
-              <div><span class="font-bold text-[#854D0E]">${escHtml(pricing.priceNote)}.</span> ${escHtml(perkText)}</div>
+              <div>${escHtml(perkText)}</div>
             </div>
 
             <!-- 5-Day Availability Strip (Fixed Anchor, No Left Jump) -->
@@ -4203,6 +4224,10 @@
         return sum + (it ? it.price * q : 0);
       }, 0);
 
+      const progWrap = progBar ? progBar.parentElement : null;
+      const progLblRow = progTxt ? progTxt.parentElement : null;
+      if (progWrap) progWrap.classList.toggle('hidden', minSpendReq <= 0);
+      if (progLblRow) progLblRow.classList.toggle('hidden', minSpendReq <= 0);
       if (progTxt) progTxt.textContent = `${formatMoney(fbTotal)} / ${formatMoney(minSpendReq)}`;
       if (progBar) {
         const pct = minSpendReq > 0 ? Math.min(100, Math.round((fbTotal / minSpendReq) * 100)) : 100;
@@ -4319,34 +4344,21 @@
     function computeOrderTotals() {
       const tableSubtotal = cartTables.reduce((sum, tid) => {
         const tb = state.tables.find(x => x.id === tid);
-        return sum + (tb ? getEffectiveTablePricing(tb).minSpend : 0);
+        return sum + (tb ? getEffectiveTablePricing(tb).depositPrice : 0);
       }, 0);
       const fbSubtotal = state.allowFbOrdering === false ? 0 : Object.entries(cartAddons).reduce((sum, [id, q]) => {
         const it = state.fbAddons.find(x => x.id === id);
         return sum + (it ? it.price * q : 0);
       }, 0);
-      const gross = tableSubtotal === 0 ? fbSubtotal : Math.max(tableSubtotal, fbSubtotal);
+      const gross = tableSubtotal + fbSubtotal;
       const discount = appliedPromo ? Math.round(gross * (appliedPromo.discountPercent / 100)) : 0;
       const net = Math.max(0, gross - discount);
+      const payable = net;
       const minDepPerTable = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
-      const rawPayable = Math.round(net * (depositPercent / 100));
-      const minDepositFloor = cartTables.length > 0 && minDepPerTable > 0
-        ? Math.min(net, cartTables.length * minDepPerTable)
-        : 0;
-      const payable = Math.max(rawPayable, minDepositFloor);
-      const minDepositApplied = minDepositFloor > rawPayable;
-      return { tableSubtotal, fbSubtotal, gross, discount, net, payable, minDepPerTable, minDepositFloor, minDepositApplied };
+      return { tableSubtotal, fbSubtotal, gross, discount, net, payable, minDepPerTable };
     }
 
     function renderCheckoutStep2() {
-      [30, 50, 100].forEach(p => {
-        const btn = document.getElementById(`depBtn${p}`);
-        if (btn) {
-          btn.className = depositPercent === p
-            ? 'py-2.5 rounded-xl border border-slate-900 bg-slate-900 text-amber-300 text-xs font-extrabold transition'
-            : 'py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-extrabold transition';
-        }
-      });
       setPaymentMethod(paymentMethod);
 
       const itemsBox = document.getElementById('checkoutSummaryItems');
@@ -4356,12 +4368,12 @@
       const t = I18N[state.lang];
       let rows = cartTables.map(tid => {
         const tb = state.tables.find(x => x.id === tid);
-        const ms = tb ? getEffectiveTablePricing(tb).minSpend : 0;
+        const dep = tb ? getEffectiveTablePricing(tb).depositPrice : 0;
         return `
           <div class="flex items-center justify-between gap-2 font-bold text-slate-800">
-            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(formatDisplayDate(state.selectedDate))})</span>
+            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(formatDisplayDate(state.selectedDate))}) <span class="text-[10px] font-semibold text-[#9E720C]">• ${escHtml(t.sumDepositTag)}</span></span>
             <span class="flex items-center gap-2 shrink-0">
-              <span>${escHtml(formatMoney(ms))}</span>
+              <span>${escHtml(formatMoney(dep))}</span>
               <button type="button" data-table-id="${escHtml(tid)}" onclick="removeTableFromCart(this.dataset.tableId)" class="w-5 h-5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center text-[10px] font-black transition" title="${escHtml(t.removeTableBtn)}">✕</button>
             </span>
           </div>
@@ -4377,12 +4389,13 @@
       }
       itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${escHtml(t.sumEmpty)}</div>`;
 
-      const { gross, discount, net, payable, minDepPerTable, minDepositFloor, minDepositApplied } = computeOrderTotals();
+      const { tableSubtotal, gross, discount, net, payable, minDepPerTable } = computeOrderTotals();
       const depNoticeEl = document.getElementById('depositCapNotice');
       if (depNoticeEl) {
-        if (minDepPerTable > 0) {
+        if (cartTables.length > 0 && (tableSubtotal > 0 || minDepPerTable > 0)) {
           depNoticeEl.classList.remove('hidden');
-          depNoticeEl.innerHTML = `<span class="shrink-0">ℹ️</span><span>${escHtml(t.minDepositNotice(formatMoney(minDepPerTable), cartTables.length, formatMoney(minDepositFloor || minDepPerTable * Math.max(1, cartTables.length))))}</span>`;
+          const shownRate = cartTables.length === 1 ? tableSubtotal : minDepPerTable;
+          depNoticeEl.innerHTML = `<span class="shrink-0">ℹ️</span><span>${escHtml(t.minDepositNotice(formatMoney(shownRate), cartTables.length, formatMoney(tableSubtotal)))}</span>`;
         } else {
           depNoticeEl.classList.add('hidden');
         }
@@ -4391,9 +4404,7 @@
       totBox.innerHTML = `
         <div class="flex justify-between text-slate-500"><span>${escHtml(t.sumSubtotal)}</span><span class="font-bold">${escHtml(formatMoney(gross))}</span></div>
         ${discount > 0 ? `<div class="flex justify-between text-emerald-600 font-bold"><span>${escHtml(t.sumDiscount)} (${escHtml(appliedPromo.code)})</span><span>-${escHtml(formatMoney(discount))}</span></div>` : ''}
-        <div class="flex justify-between font-extrabold text-slate-900 pt-1"><span>${escHtml(t.sumTotal)}</span><span>${escHtml(formatMoney(net))}</span></div>
-        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${escHtml(t.sumDueNow)} (${depositPercent}%)</span><span>${escHtml(formatMoney(payable))}</span></div>
-        ${minDepositApplied ? `<div class="text-[10.5px] font-bold text-[#854D0E] text-right">${escHtml(t.minDepositAppliedNote(formatMoney(minDepPerTable)))}</div>` : ''}
+        <div class="flex justify-between font-outfit font-black text-sm text-[#9E720C] pt-1.5 border-t border-slate-100"><span>${escHtml(t.sumDueNow)}</span><span>${escHtml(formatMoney(payable))}</span></div>
       `;
     }
 
@@ -4466,7 +4477,7 @@
 
       const codeLbl = isFbOnly ? t.qrFbCodeLbl : t.qrCodeLbl;
       const paidLbl = isFbOnly ? t.qrFbPaidLbl : (st === 'PAID' ? t.qrPaidConfirmedLbl : t.qrPaidLbl);
-      const bookedAtStr = formatDateTimeDisplay(w.createdAt);
+      const bookedAtStr = formatDateTimeDisplay(w.createdAt, w.orderCode);
 
       const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
       let qrSvgHtml = '';
@@ -5097,7 +5108,7 @@
           : st === 'PENDING' ? t.pendingBadge
           : st === 'CANCELLED' ? t.cancelledBadge
           : t.expiredBadge;
-        const bookedTime = formatTimeOnly(b.createdAt);
+        const bookedTime = formatTimeOnly(b.createdAt, b.id);
         return `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
             <div class="flex items-start justify-between gap-2">
@@ -5290,17 +5301,24 @@
       activeInfoModalType = 'pricing';
       const t = I18N[state.lang];
       document.getElementById('infoModalTitle').textContent = t.pricingModalTitle;
-      const zonesHtml = Object.values(state.zones).map(z => `
-        <div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full" style="background:${safeCssColor(z.color)}"></span>
-            <span class="font-extrabold text-slate-900">${escHtml(state.lang === 'en' ? z.nameEn : z.nameVi)}</span>
-          </div>
-          <span class="font-outfit font-black text-[#9E720C]">${escHtml(formatMoney(z.minSpend))}</span>
-        </div>
-      `).join('');
-      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${escHtml(state.lang === 'en' ? localizeDynamicText(r, 'en') : r)}</span></li>`).join('');
       const minDepPerTable = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
+      const zonesHtml = Object.values(state.zones).map(z => {
+        const effZoneDep = z.depositPrice != null ? Math.max(0, Number(z.depositPrice)) : minDepPerTable;
+        const hasMs = Number(z.minSpend) > 0;
+        return `
+          <div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background:${safeCssColor(z.color)}"></span>
+              <span class="font-extrabold text-slate-900 truncate">${escHtml(state.lang === 'en' ? z.nameEn : z.nameVi)}</span>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-outfit font-black text-[#9E720C]">${escHtml(t.tableDepositLbl)}: ${escHtml(formatMoney(effZoneDep))}</div>
+              ${hasMs ? `<div class="text-[10.5px] font-bold text-slate-500">Min Spend: ${escHtml(formatMoney(z.minSpend))}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      const rulesHtml = (state.rules || []).map(r => `<li class="flex items-start gap-2"><span class="text-[#9E720C] font-black">•</span><span>${escHtml(state.lang === 'en' ? localizeDynamicText(r, 'en') : r)}</span></li>`).join('');
       document.getElementById('infoModalBody').innerHTML = `
         <div class="space-y-2">${zonesHtml}</div>
         ${minDepPerTable > 0 ? `
@@ -5427,12 +5445,14 @@
           const incoming = sec.zones[zKey];
           if (!incoming) return;
           const prev = state.zones[zKey] || {};
-          state.zones[zKey] = {
+          const mergedZone = {
             ...prev,
             ...incoming,
             hoverImg: incoming.hoverImg || prev.hoverImg || getDefaultHoverSvgDataUri(incoming.color || prev.color || '#16A34A'),
             gallery: Array.isArray(incoming.gallery) && incoming.gallery.length ? incoming.gallery : (prev.gallery || [])
           };
+          if (incoming.depositPrice === undefined) delete mergedZone.depositPrice;
+          state.zones[zKey] = mergedZone;
         });
       }
 

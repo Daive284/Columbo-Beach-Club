@@ -462,14 +462,67 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     }
 
     // 1. Atomic Read & Conflict Check (Serializable OCC in Convex)
-    let tableSubtotal = 0;
+    const [tablesCfgRow, zonesCfgRow] = await Promise.all([
+      ctx.db
+        .query("siteConfig")
+        .withIndex("by_key", (q) => q.eq("key", "tables"))
+        .unique(),
+      ctx.db
+        .query("siteConfig")
+        .withIndex("by_key", (q) => q.eq("key", "zones"))
+        .unique(),
+    ]);
+    const tableCfgByCode = new Map<
+      string,
+      { zone?: string; depositPrice?: number }
+    >();
+    if (tablesCfgRow && Array.isArray(tablesCfgRow.value)) {
+      for (const raw of tablesCfgRow.value) {
+        if (!raw || typeof raw !== "object") continue;
+        const t = raw as { id?: unknown; zone?: unknown; depositPrice?: unknown };
+        if (typeof t.id !== "string") continue;
+        const dep = Number(t.depositPrice);
+        tableCfgByCode.set(t.id.trim().toUpperCase(), {
+          zone: typeof t.zone === "string" ? t.zone : undefined,
+          depositPrice:
+            t.depositPrice != null && Number.isFinite(dep) && dep >= 0
+              ? Math.round(dep)
+              : undefined,
+        });
+      }
+    }
+    const zonesCfgObj =
+      zonesCfgRow &&
+      typeof zonesCfgRow.value === "object" &&
+      zonesCfgRow.value !== null
+        ? (zonesCfgRow.value as Record<string, { depositPrice?: unknown }>)
+        : {};
+
+    let tableDepositSubtotal = 0;
     for (const code of uniqueTableCodes) {
       const tb = await ctx.db
         .query("tables")
         .withIndex("by_code", (q) => q.eq("tableCode", code))
         .unique();
       if (!tb) throw new ConvexError("TABLE_NOT_FOUND");
-      tableSubtotal += Math.max(0, Number(tb.minSpend) || 0);
+
+      const cfgTb = tableCfgByCode.get(code);
+      const zoneId = cfgTb?.zone || tb.zone;
+      const rawZoneDep = zonesCfgObj[zoneId]?.depositPrice;
+      const zoneDep =
+        rawZoneDep != null && Number.isFinite(Number(rawZoneDep)) && Number(rawZoneDep) >= 0
+          ? Math.round(Number(rawZoneDep))
+          : undefined;
+      const effectiveTableDeposit =
+        cfgTb?.depositPrice !== undefined
+          ? cfgTb.depositPrice
+          : zoneDep !== undefined
+            ? zoneDep
+            : tb.depositPrice !== undefined
+              ? Math.max(0, Math.round(tb.depositPrice))
+              : bookingSettings.minDepositPerTable;
+
+      tableDepositSubtotal += effectiveTableDeposit;
 
       const existingLocks = await ctx.db
         .query("tableLocks")
@@ -546,8 +599,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       (sum, a) => sum + a.qty * a.unitPrice,
       0
     );
-    const grossAmount =
-      tableSubtotal === 0 ? fbSubtotal : Math.max(tableSubtotal, fbSubtotal);
+    const grossAmount = tableDepositSubtotal + fbSubtotal;
 
     const promoUpper = args.promoCode?.trim().toUpperCase();
     let discountPct = 0;
@@ -571,15 +623,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     discountPct = Math.max(0, Math.min(100, discountPct));
     const discountAmount = Math.round(grossAmount * (discountPct / 100));
     const netAmount = Math.max(0, grossAmount - discountAmount);
-    const percentPayable = Math.round(netAmount * (args.depositPercent / 100));
-    const minDepositFloor =
-      uniqueTableCodes.length > 0 && bookingSettings.minDepositPerTable > 0
-        ? Math.min(
-            netAmount,
-            uniqueTableCodes.length * bookingSettings.minDepositPerTable
-          )
-        : 0;
-    const payableAmount = Math.max(percentPayable, minDepositFloor);
+    const payableAmount = netAmount;
 
     const orderCode = generateOrderCode(now);
     const orderSecret = randomHex(24);
@@ -603,7 +647,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       guestName,
       guestPhone,
       guestEmail,
-      depositPercent: args.depositPercent,
+      depositPercent: 100,
       grossAmount,
       discountAmount,
       netAmount,
