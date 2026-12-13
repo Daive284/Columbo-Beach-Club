@@ -3422,9 +3422,11 @@
         const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
         const statusTxt = status === 'available' ? t.statusAvailable : status === 'holding' ? t.statusHolding : t.statusReserved;
         const pricing = getEffectiveTablePricing(tb);
-        const shortPrice = pricing.minSpend >= 1000000
-          ? `${(pricing.minSpend / 1000000).toFixed(pricing.minSpend % 1000000 === 0 ? 0 : 1)}${state.lang === 'en' ? 'M' : 'tr'}`
-          : formatMoney(pricing.minSpend);
+        const shortPrice = pricing.depositPrice >= 1000000
+          ? `${(pricing.depositPrice / 1000000).toFixed(pricing.depositPrice % 1000000 === 0 ? 0 : 1)}${state.lang === 'en' ? 'M' : 'tr'}`
+          : pricing.depositPrice >= 1000
+            ? `${Math.round(pricing.depositPrice / 1000)}K`
+            : formatMoney(pricing.depositPrice);
         const isSel = tb.id === selectedTableId;
         const isInCart = cartTables.includes(tb.id);
         const isDimmed = activeZoneFilter !== 'all' && tb.zone !== activeZoneFilter;
@@ -3438,7 +3440,7 @@
         return `
           <div role="button"
                tabindex="0"
-               aria-label="${safeId} • ${escHtml(zoneName)} • ${escHtml(statusTxt)} • ${escHtml(formatMoney(pricing.minSpend))}"
+               aria-label="${safeId} • ${escHtml(zoneName)} • ${escHtml(statusTxt)} • ${escHtml(t.tableDepositLbl)} ${escHtml(formatMoney(pricing.depositPrice))}"
                aria-pressed="${isSel ? 'true' : 'false'}"
                data-table-id="${safeId}"
                onclick="handleTableClick(event, this.dataset.tableId)"
@@ -3755,9 +3757,9 @@
           <div class="p-4 space-y-3.5">
             <!-- Clean 2-Column Architectural Spec Strip -->
             <div class="grid grid-cols-2 gap-2">
-              <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9E720C]">${escHtml(t.tableDepositLbl)}</div>
-                <div class="font-outfit font-extrabold text-[15px] text-slate-900 mt-0.5">${escHtml(formatMoney(pricing.depositPrice))}</div>
+              <div class="p-2.5 rounded-2xl bg-[#FEF9EC] border border-[#E5CFA0]">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9E720C]">${escHtml(t.tableDepositLbl)}</div>
+                <div class="font-outfit font-black text-[15px] text-slate-900 mt-0.5">${escHtml(formatMoney(pricing.depositPrice))} <span class="text-[10px] font-bold text-[#9E720C]">/${state.lang === 'en' ? 'table' : 'bàn'}</span></div>
               </div>
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escHtml(capHeading)}</div>
@@ -4300,11 +4302,6 @@
 
       const totalQty = Object.values(cartAddons).reduce((a, b) => a + (Number(b) || 0), 0);
       if (nextBtn) nextBtn.textContent = totalQty > 0 ? t.step1NextCount(totalQty) : t.step1Next;
-    }
-
-    function setDepositPercent(pct) {
-      depositPercent = pct;
-      renderCheckoutStep2();
     }
 
     function setPaymentMethod(pm) {

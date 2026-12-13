@@ -2242,8 +2242,8 @@
         const isDimmed = mapZoneFilter !== 'all' && tb.zone !== mapZoneFilter;
         return `
           <div data-tb="${escHtml(tb.id)}"
-               onmousedown="onAdminTableMouseDown(event, '${escHtml(tb.id)}')"
-               onclick="onAdminTableClick(event, this.dataset.tableId)"
+               onmousedown="onAdminTableMouseDown(event, this.dataset.tb)"
+               onclick="onAdminTableClick(event, this.dataset.tb)"
                style="left:${tb.x}px; top:${tb.y}px;"
                class="adm-table-marker status-${st} zone-${escHtml(tb.zone)} ${isSel ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}">
             ${escHtml(tb.id)}
@@ -2294,7 +2294,7 @@
         </div>
 
         <!-- Compact All-In-One Table Edit Form -->
-        <form onsubmit="saveSelectedTableForm(event)" class="space-y-2.5 pt-2 border-t border-amber-100">
+        <form id="adminTableEditForm" data-editing-id="${escHtml(editTb.id)}" onsubmit="saveSelectedTableForm(event)" class="space-y-2.5 pt-2 border-t border-amber-100">
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Mã bàn</label>
@@ -2312,11 +2312,11 @@
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Giá cọc bàn (VNĐ)</label>
-              <input id="inpTbDepositPrice" type="number" min="0" step="50000" value="${editTb.depositPrice != null ? editTb.depositPrice : ''}" placeholder="${inheritedDeposit} (mặc định)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-extrabold text-[#9A6E08]" />
+              <input id="inpTbDepositPrice" type="number" min="0" step="any" value="${editTb.depositPrice != null ? editTb.depositPrice : ''}" placeholder="${inheritedDeposit} (mặc định)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-extrabold text-[#9A6E08]" />
             </div>
             <div class="col-span-2">
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Minimum Spend (VNĐ — để trống nếu không có)</label>
-              <input id="inpTbMinSpend" type="number" min="0" step="50000" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="${editZone.minSpend > 0 ? `${editZone.minSpend} (theo khu)` : 'Không hiện nếu để trống'}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
+              <input id="inpTbMinSpend" type="number" min="0" step="any" value="${editTb.minSpend != null ? editTb.minSpend : ''}" placeholder="${editZone.minSpend > 0 ? `${editZone.minSpend} (theo khu)` : 'Không hiện nếu để trống'}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold" />
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Tọa độ X</label>
@@ -2347,14 +2347,14 @@
 
           <div>
             <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Link ảnh góc nhìn riêng</label>
-            <input id="inpTbPhotoUrl" type="url" value="${escHtml((editTb.gallery && editTb.gallery[0]?.url) || '')}" placeholder="https://... (để trống dùng ảnh khu)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs" />
+            <input id="inpTbPhotoUrl" type="text" value="${escHtml((editTb.gallery && editTb.gallery[0]?.url) || '')}" placeholder="https://... (để trống dùng ảnh khu)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs" />
           </div>
 
           <div class="pt-2 border-t border-amber-100 flex items-center justify-between gap-2">
             <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="deleteSelectedTable(this.dataset.tableId)" class="px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${isConfirmDel ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
               ${isConfirmDel ? 'Bấm nữa để xóa' : 'Xóa bàn'}
             </button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-[11px] uppercase tracking-wider shadow-sm transition">
+            <button id="btnSaveSelectedTable" type="submit" class="px-4 py-2 rounded-xl bg-gold-lux hover:brightness-105 text-white font-extrabold text-[11px] uppercase tracking-wider shadow-sm transition">
               Lưu &amp; Đồng bộ
             </button>
           </div>
@@ -2363,6 +2363,7 @@
     }
 
     function selectMapTable(tableId) {
+      if (!tableId || !config?.tables?.some(t => t.id === tableId)) return;
       selectedTableId = tableId;
       confirmDeleteTableId = null;
       patchMapMarkersInPlace();
@@ -2557,8 +2558,14 @@
 
     async function saveSelectedTableForm(e) {
       e.preventDefault();
-      const idx = config.tables.findIndex(t => t.id === selectedTableId);
-      if (idx === -1) return;
+      if (!config || !Array.isArray(config.tables)) return;
+      const formEl = e.currentTarget || document.getElementById('adminTableEditForm');
+      const targetId = formEl?.dataset?.editingId || selectedTableId || config.tables[0]?.id;
+      const idx = config.tables.findIndex(t => t.id === targetId);
+      if (idx === -1) {
+        showToast('Không tìm thấy bàn đang chọn để lưu!', true);
+        return;
+      }
 
       const oldId = config.tables[idx].id;
       const newId = document.getElementById('inpTbId').value.trim().toUpperCase();
@@ -2567,6 +2574,9 @@
         showToast(`Mã bàn ${newId} đã tồn tại!`, true);
         return;
       }
+
+      const saveBtn = document.getElementById('btnSaveSelectedTable');
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Đang lưu...'; }
 
       const updated = { ...config.tables[idx] };
       updated.id = newId;
@@ -2597,7 +2607,12 @@
 
       patchMapMarkersInPlace();
       patchTableInspectorInPlace();
-      await saveSectionToConvex('tables', nextTables, `Đã lưu bàn ${newId} & đồng bộ realtime!`);
+      try {
+        await saveSectionToConvex('tables', nextTables, `Đã lưu bàn ${newId} & đồng bộ realtime!`);
+      } finally {
+        const b = document.getElementById('btnSaveSelectedTable');
+        if (b) { b.disabled = false; b.textContent = 'Lưu & Đồng bộ'; }
+      }
     }
 
     async function deleteSelectedTable(tableId) {
@@ -2648,7 +2663,7 @@
                 <p class="text-[11px] text-stone-500 mt-0.5">Mặc định 500.000đ / bàn. Áp dụng cho mọi khu vực và bàn chưa nhập giá cọc riêng.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <input id="inpMinDepositPerTable" type="number" step="50000" min="0" value="${minDep}"
+                <input id="inpMinDepositPerTable" type="number" step="any" min="0" value="${minDep}"
                        class="w-40 px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-extrabold text-[#9A6E08] focus:outline-none focus:border-[#B8860B]" />
                 <button type="button" onclick="saveMinDepositPerTable()" class="px-4 py-2 rounded-full bg-[#1A150D] hover:bg-[#2C2416] text-[#FDE68A] font-extrabold text-xs transition shadow-sm">
                   Lưu giá cọc mặc định
@@ -2697,11 +2712,11 @@
                   <div class="grid grid-cols-2 gap-2.5">
                     <div>
                       <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Giá cọc bàn (VNĐ)</label>
-                      <input type="number" step="50000" min="0" data-zfield="depositPrice" value="${z.depositPrice != null ? z.depositPrice : ''}" placeholder="${minDep} (mặc định)" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
+                      <input type="number" step="any" min="0" data-zfield="depositPrice" value="${z.depositPrice != null ? z.depositPrice : ''}" placeholder="${minDep} (mặc định)" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-extrabold text-[#9A6E08]" />
                     </div>
                     <div>
                       <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Minimum Spend (tùy chọn)</label>
-                      <input type="number" step="100000" min="0" data-zfield="minSpend" value="${hasMinSpend ? z.minSpend : ''}" placeholder="Để trống nếu không có" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold text-stone-800" />
+                      <input type="number" step="any" min="0" data-zfield="minSpend" value="${hasMinSpend ? z.minSpend : ''}" placeholder="Để trống nếu không có" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200/80 text-xs font-bold text-stone-800" />
                     </div>
                   </div>
                   <div>
