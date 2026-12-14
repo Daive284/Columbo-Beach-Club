@@ -1776,11 +1776,16 @@
         singleTablePolicyHint: 'Mỗi lần đặt chỉ áp dụng cho 01 chỗ (1–2 khung giờ liên tiếp). Cần đặt nhiều bàn, vui lòng gọi',
         extendNextFrameLbl: (fName, range) => `Đặt nối tiếp thêm ${fName} (${range})`,
         extendNextFrameSub: (endTime) => `Giữ nguyên bàn này đến ${endTime}`,
-        usageDepositTitle: (amt) => `Tiền cọc bàn ${amt}`,
-        usageDepositDesc: 'Tiền cọc sẽ được khấu trừ vào hóa đơn của bạn, không hoàn lại; phần chi tiêu vượt mức sẽ thanh toán trực tiếp tại club. Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.',
-        usageDurationPill: (dur) => `Bạn có ${dur} sử dụng bàn`,
-        usageDurationSub: (arr, end) => `Bạn đến lúc ${arr} và bàn thuộc về bạn đến ${end}. Muốn ngồi lâu hơn? Hãy đặt nối tiếp khung giờ tiếp theo.`,
-        usageReadPolicyBtn: 'Xem chính sách đặt bàn',
+        usageWindowLbl: 'Thời gian giữ bàn',
+        usageDepositTitle: (amt) => `Tiền cọc bàn: ${amt}`,
+        usageRefundExcessTag: 'Khấu trừ bill • Dư hoàn lại',
+        usageDepositDesc: 'Tiền cọc được khấu trừ trực tiếp vào hóa đơn ăn uống của bạn, nếu dư sẽ được hoàn lại; phần vượt mức thanh toán tại club. Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu đến trễ.',
+        usageDurationBadge: (dur) => `${dur} sử dụng`,
+        usageNoteCanExtend: 'Muốn ở lại lâu hơn? Bạn có thể chọn nối tiếp khung kế tiếp ở trên.',
+        usageNoteFinalFrame: (end) => `Bao gồm thời gian ngồi đến hết giờ phục vụ trong ngày (${end}).`,
+        usageNoteMaxFrames: 'Đã chọn nối tiếp 2 khung giờ liên tiếp (tối đa mỗi lần đặt).',
+        usageNoteStandard: (arr, end) => `Bàn được giữ riêng cho bạn từ ${arr} đến ${end}.`,
+        usageReadPolicyBtn: 'Chính sách đặt bàn',
         ckNationalityLbl: 'Quốc tịch *',
         ckNationalityRequired: 'Vui lòng chọn quốc tịch của bạn!',
         emailSendOtpBtn: 'Gửi mã xác thực',
@@ -2082,11 +2087,16 @@
         singleTablePolicyHint: 'Each booking applies to 1 table (1–2 consecutive frames). For multiple tables, call',
         extendNextFrameLbl: (fName, range) => `Add consecutive ${fName} (${range})`,
         extendNextFrameSub: (endTime) => `Keep this table continuously until ${endTime}`,
-        usageDepositTitle: (amt) => `Booking Deposit ${amt}`,
-        usageDepositDesc: 'The deposit is credit towards your bill. It is non-refundable, and anything you spend above it is settled at the club. Please arrive within 30 minutes of your time — call us on +84 901 896 969 if you are running late.',
-        usageDurationPill: (dur) => `You have ${dur} at the table`,
-        usageDurationSub: (arr, end) => `You arrive at ${arr} and the table is yours until ${end}. Staying longer? Book another consecutive slot.`,
-        usageReadPolicyBtn: 'Read the booking policy',
+        usageWindowLbl: 'Your Table Window',
+        usageDepositTitle: (amt) => `Table Deposit: ${amt}`,
+        usageRefundExcessTag: 'Bill Credit • Excess Refunded',
+        usageDepositDesc: 'Your deposit is deducted directly from your food & drink bill — any remaining balance will be refunded, and any spend above it is settled at the club. Please arrive within 30 minutes of your time — call +84 901 896 969 if running late.',
+        usageDurationBadge: (dur) => `${dur} at table`,
+        usageNoteCanExtend: 'Staying longer? You can add the next consecutive frame above.',
+        usageNoteFinalFrame: (end) => `Covers your table right through club closing (${end}).`,
+        usageNoteMaxFrames: '2 consecutive frames selected (maximum per booking).',
+        usageNoteStandard: (arr, end) => `Reserved exclusively for you from ${arr} to ${end}.`,
+        usageReadPolicyBtn: 'Booking policy',
         ckNationalityLbl: 'Nationality *',
         ckNationalityRequired: 'Please select your nationality!',
         emailSendOtpBtn: 'Verify Email',
@@ -2377,7 +2387,7 @@
         ],
         rules: [
           'Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ. Bạn có thể đặt 2 khung giờ liên tiếp (ví dụ: Khung B và Khung C). Nếu muốn đặt nhiều bàn, vui lòng liên hệ hotline +84 901 896 969 để được hỗ trợ.',
-          'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.',
+          'Tiền cọc bàn được khấu trừ trực tiếp vào hóa đơn ăn uống trong ngày; nếu dư sẽ hoàn trả lại, phần chi tiêu vượt mức thanh toán trực tiếp tại club.',
           'Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.',
           'Không mang đồ ăn & thức uống từ bên ngoài vào khuôn viên Columbo Beach Club.'
         ],
@@ -3313,7 +3323,8 @@
         'Happy Hour Hoàng Hôn (-15%)': 'Sunset Happy Hour (-15%)',
         'Áp dụng cho nhóm từ 4 khách đặt bàn VIP Pool.': 'Valid for groups of 4+ guests reserving VIP Pool tables.',
         'Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ. Bạn có thể đặt 2 khung giờ liên tiếp (ví dụ: Khung B và Khung C). Nếu muốn đặt nhiều bàn, vui lòng liên hệ hotline +84 901 896 969 để được hỗ trợ.': 'Each booking applies to 1 table for 1 time frame. You may book 2 consecutive frames (e.g., Frame B and Frame C). To book multiple tables, please contact hotline +84 901 896 969 for assistance.',
-        'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.': 'Table deposit is 100% credited towards your bill on the same day, non-refundable; any spend above it is settled directly at the club.',
+        'Tiền cọc bàn được khấu trừ trực tiếp vào hóa đơn ăn uống trong ngày; nếu dư sẽ hoàn trả lại, phần chi tiêu vượt mức thanh toán trực tiếp tại club.': 'Table deposit is deducted directly from your food & beverage bill on the same day; any remaining balance will be refunded, and spend above it is settled at the club.',
+        'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.': 'Table deposit is deducted directly from your food & beverage bill on the same day; any remaining balance will be refunded, and spend above it is settled at the club.',
         'Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.': 'Please arrive within 30 minutes of your scheduled time — call hotline +84 901 896 969 if you are running late.',
         'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.': 'Minimum Spend is 100% redeemable on food and beverages on the same day.',
         'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.': 'Reserved tables are held for up to 30 minutes past your expected check-in time.',
@@ -4110,26 +4121,47 @@
         </button>
       ` : '';
 
+      const lastSelectedFrameId = selectedFramesList[selectedFramesList.length - 1];
+      const usageScheduleNote = usageInfo
+        ? (lastSelectedFrameId === 'C'
+            ? t.usageNoteFinalFrame(usageInfo.endTime)
+            : selectedFramesList.length >= 2
+              ? t.usageNoteMaxFrames
+              : (canExtendNext && !extendNextFrame)
+                ? t.usageNoteCanExtend
+                : t.usageNoteStandard(usageInfo.arrivalTime, usageInfo.endTime))
+        : '';
+
       const usageCardHtml = usageInfo ? `
-        <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-2.5">
-          <div class="flex items-start gap-2.5">
-            <span class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            </span>
-            <div class="min-w-0 space-y-1">
-              <div class="font-outfit font-extrabold text-[13px] text-slate-900">${escHtml(t.usageDepositTitle(formatMoney(totalDepositForSelection)))}</div>
-              <p class="text-[11px] text-slate-600 leading-relaxed">${escHtml(t.usageDepositDesc)}</p>
+        <div class="rounded-2xl overflow-hidden border border-[#DEC896] bg-gradient-to-br from-[#FFFDF7] via-[#FEF9EC] to-[#FAF3DF] shadow-[0_6px_20px_-10px_rgba(158,114,12,0.24)]">
+          <!-- Columbo Obsidian & Champagne Gold Top Bar -->
+          <div class="px-3.5 py-2.5 bg-[#0F172A] text-white flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[9.5px] font-bold uppercase tracking-[0.12em] text-amber-200/75">${escHtml(t.usageWindowLbl)}</div>
+              <div class="font-outfit font-extrabold text-[13.5px] tracking-tight text-white flex items-center gap-1.5 mt-0.5">
+                <span>${escHtml(usageInfo.arrivalTime)}</span>
+                <span class="text-[#E5C158] text-xs">→</span>
+                <span>${escHtml(usageInfo.endTime)}</span>
+              </div>
+            </div>
+            <div class="px-2.5 py-1 rounded-xl bg-[#C59B27]/20 border border-[#E5C158]/55 text-[#FDE68A] font-outfit font-extrabold text-[11px] whitespace-nowrap shrink-0">
+              ${escHtml(t.usageDurationBadge(usageInfo.durationLabel))}
             </div>
           </div>
-          <div class="pl-10 space-y-1.5">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-extrabold">
-              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>
-              <span>${escHtml(t.usageDurationPill(usageInfo.durationLabel))}</span>
+
+          <!-- Deposit & Refundable-Excess Details -->
+          <div class="p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="font-outfit font-extrabold text-[12.5px] text-slate-900">${escHtml(t.usageDepositTitle(formatMoney(totalDepositForSelection)))}</div>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/90 text-emerald-700 text-[10px] font-extrabold">
+                ✓ ${escHtml(t.usageRefundExcessTag)}
+              </span>
             </div>
-            <p class="text-[11px] text-slate-600 leading-relaxed">
-              ${escHtml(t.usageDurationSub(usageInfo.arrivalTime, usageInfo.endTime))}
-              <button type="button" onclick="openTermsModal(false)" class="font-extrabold text-slate-800 underline underline-offset-2 hover:text-[#9E720C] ml-0.5">${escHtml(t.usageReadPolicyBtn)}</button>
-            </p>
+            <p class="text-[11px] text-slate-600 leading-relaxed">${escHtml(t.usageDepositDesc)}</p>
+            <div class="pt-2 border-t border-dashed border-[#DFC994] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="text-slate-600 font-medium leading-snug flex-1 min-w-[160px]">${escHtml(usageScheduleNote)}</span>
+              <button type="button" onclick="openTermsModal(false)" class="font-extrabold text-[#9E720C] hover:text-[#78350F] underline underline-offset-2 whitespace-nowrap shrink-0">${escHtml(t.usageReadPolicyBtn)} →</button>
+            </div>
           </div>
         </div>
       ` : '';
@@ -6093,7 +6125,7 @@
         </div>
         <div class="space-y-1.5">
           <div class="font-outfit font-extrabold text-slate-900">2. Booking Deposit &amp; Minimum Spend</div>
-          <p>The standard booking deposit starts from <strong>${escHtml(minDepStr)} / table / time frame</strong> (2 consecutive frames incur 2× the frame deposit). Your deposit is <strong>100% credited towards your food &amp; beverage bill</strong> on the booking date. The deposit is non-refundable, and any spend exceeding the deposit or Minimum Spend is settled directly at Columbo Beach Club.</p>
+          <p>The standard booking deposit starts from <strong>${escHtml(minDepStr)} / table / time frame</strong> (2 consecutive frames incur 2× the frame deposit). Your deposit is <strong>deducted directly from your food &amp; beverage bill</strong> on the booking date; <strong>if your bill is less than the deposit, the remaining balance will be refunded to you</strong>, and any spend exceeding the deposit or Minimum Spend is settled directly at Columbo Beach Club.</p>
           <p>During the checkout flow, your selected table is temporarily held for <strong>10 minutes</strong> so no other guest can reserve the same slot while you verify your email and complete payment.</p>
         </div>
         <div class="space-y-1.5">
@@ -6122,7 +6154,7 @@
         </div>
         <div class="space-y-1.5">
           <div class="font-outfit font-extrabold text-slate-900">2. Tiền cọc bàn &amp; Mức chi tiêu tối thiểu (Minimum Spend)</div>
-          <p>Mức tiền cọc bàn mặc định từ <strong>${escHtml(minDepStr)} / bàn / khung giờ</strong> (đặt nối tiếp 2 khung giờ áp dụng 2× mức cọc khung). Tiền cọc được <strong>khấu trừ 100% vào hóa đơn đồ ăn &amp; thức uống</strong> trong ngày, không hoàn lại; phần chi tiêu vượt mức sẽ thanh toán trực tiếp tại club.</p>
+          <p>Mức tiền cọc bàn mặc định từ <strong>${escHtml(minDepStr)} / bàn / khung giờ</strong> (đặt nối tiếp 2 khung giờ áp dụng 2× mức cọc khung). Tiền cọc được <strong>khấu trừ trực tiếp vào hóa đơn ăn uống</strong> trong ngày; <strong>nếu tổng hóa đơn thấp hơn tiền cọc, phần tiền dư sẽ được hoàn trả lại cho Quý khách</strong>, còn phần chi tiêu vượt mức sẽ thanh toán trực tiếp tại club.</p>
           <p>Khi quý khách bấm đặt bàn, hệ thống sẽ tạm giữ bàn trong <strong>10 phút</strong> để đảm bảo không bị trùng bàn trong lúc xác thực email và hoàn tất thanh toán.</p>
         </div>
         <div class="space-y-1.5">
