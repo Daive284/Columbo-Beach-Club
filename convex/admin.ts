@@ -1330,12 +1330,16 @@ export const getDashboardSnapshot = query({
         orderCode: o.orderCode,
         date: o.date,
         timeFrame: o.timeFrame,
+        timeFrames: o.timeFrames,
         arrivalTime: o.arrivalTime,
         tableCodes: o.tableCodes,
         addons: o.addons,
         guestName: o.guestName,
         guestPhone: o.guestPhone,
         guestEmail: o.guestEmail,
+        guestNationality: o.guestNationality,
+        paymentChannel: o.paymentChannel,
+        emailVerifiedAt: o.emailVerifiedAt,
         depositPercent: o.depositPercent,
         grossAmount: o.grossAmount,
         discountAmount: o.discountAmount,
@@ -1685,6 +1689,10 @@ export const updateOrderStatus = mutation({
       return { ok: true, orderCode, status };
     }
 
+    const orderFrames: Array<"A" | "B" | "C" | undefined> =
+      Array.isArray(order.timeFrames) && order.timeFrames.length > 0
+        ? order.timeFrames
+        : [order.timeFrame];
     const expiredLocksToDelete = [];
     for (const code of order.tableCodes) {
       const existingLocks = await ctx.db
@@ -1695,10 +1703,9 @@ export const updateOrderStatus = mutation({
         .collect();
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
-          const overlapsFrame =
-            !existing.timeFrame ||
-            !order.timeFrame ||
-            existing.timeFrame === order.timeFrame;
+          const overlapsFrame = orderFrames.some(
+            (f) => !existing.timeFrame || !f || existing.timeFrame === f
+          );
           if (!overlapsFrame) continue;
           const isExpiredHold =
             existing.status === "holding" &&
@@ -1728,7 +1735,6 @@ export const updateOrderStatus = mutation({
         order.gatewayTxnRef || `ADMIN-${session.username}-${now}`,
     });
 
-    const lockedSet = new Set(locks.map((l) => l.tableCode));
     for (const lk of locks) {
       await ctx.db.patch(lk._id, {
         status: "reserved",
@@ -1736,15 +1742,20 @@ export const updateOrderStatus = mutation({
       });
     }
     for (const code of order.tableCodes) {
-      if (!lockedSet.has(code)) {
-        await ctx.db.insert("tableLocks", {
-          date: order.date,
-          tableCode: code,
-          timeFrame: order.timeFrame,
-          status: "reserved",
-          orderCode,
-          holdUntil: undefined,
-        });
+      for (const f of orderFrames) {
+        const hasLock = locks.some(
+          (l) => l.tableCode === code && (!l.timeFrame || !f || l.timeFrame === f)
+        );
+        if (!hasLock) {
+          await ctx.db.insert("tableLocks", {
+            date: order.date,
+            tableCode: code,
+            timeFrame: f,
+            status: "reserved",
+            orderCode,
+            holdUntil: undefined,
+          });
+        }
       }
     }
 

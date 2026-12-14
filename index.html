@@ -617,6 +617,16 @@
       color: #9E720C;
     }
 
+    /* Smooth Centered Modal Fade-Zoom (No translate collision) */
+    @keyframes modalFadeZoom {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .df-modal-card {
+      animation: modalFadeZoom 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+    }
+
     /* Map Table Floating 3-Frame Hover Card */
     #mapTableHoverCard {
       width: 280px;
@@ -716,12 +726,6 @@
         <button id="btnLangVi" type="button" onclick="setLang('vi')" class="w-8 h-full rounded-full text-[11px] font-bold transition">VI</button>
         <button id="btnLangEn" type="button" onclick="setLang('en')" class="w-8 h-full rounded-full text-[11px] font-bold transition">EN</button>
       </div>
-
-      <!-- Auth / Member Button -->
-      <button id="btnAuthHeader" type="button" onclick="openAuthModal()" class="h-9 flex items-center gap-1.5 px-2.5 sm:px-3.5 rounded-full bg-white hover:bg-[#FAF6EE] border border-[#E4D8C3] hover:border-[#C59B27]/70 text-slate-800 text-xs font-bold transition min-w-[38px] sm:min-w-[106px] justify-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <span id="authHeaderAvatar" class="w-5 h-5 rounded-full bg-slate-900 text-[#FDE68A] text-[10px] font-extrabold flex items-center justify-center"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-        <span id="authHeaderLabel" class="hidden sm:inline truncate max-w-[92px] lang-fade">Đăng nhập</span>
-      </button>
 
       <!-- Cart Button -->
       <button id="btnCartHeader" type="button" onclick="openCartModal(1)" class="relative h-9 flex items-center gap-1.5 px-2.5 sm:px-3.5 rounded-full bg-gold-lux text-white text-xs font-bold shadow-[0_4px_12px_-3px_rgba(184,134,11,0.45)] hover:brightness-105 active:scale-[0.98] transition">
@@ -1115,7 +1119,7 @@
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span><span id="calLegAvail">Available</span></span>
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500"></span><span id="calLegRes">Reserved</span></span>
         </div>
-        <button id="btnCalSelectTable" type="button" onclick="confirmCalendarAndBook()" class="w-full py-3 rounded-2xl bg-gold-lux text-white font-extrabold text-xs uppercase tracking-wider shadow-md hover:brightness-105 transition">
+        <button id="btnCalSelectTable" type="button" onclick="confirmCalendarAndBook(event)" class="w-full py-3 rounded-2xl bg-gold-lux text-white font-extrabold text-xs uppercase tracking-wider shadow-md hover:brightness-105 transition">
           Chọn bàn này ngay →
         </button>
       </div>
@@ -1218,24 +1222,39 @@
         </div>
 
         <form id="checkoutForm" onsubmit="submitCheckout(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Left: Guest Info + Payment Method -->
+          <!-- Left: Guest Info + Email Verification + OnePay Payment Method -->
           <div class="lg:col-span-7 space-y-4">
             <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-              <div id="lblGuestInfoHead" class="font-outfit font-extrabold text-sm text-slate-900">1. Thông tin khách hàng</div>
+              <div id="lblGuestInfoHead" class="font-outfit font-extrabold text-sm text-slate-900">1. Thông tin khách hàng &amp; Xác thực Email</div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label id="lblCkName" class="block text-[11px] font-bold text-slate-600 mb-1">Họ &amp; tên *</label>
                   <input type="text" id="ckName" required placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
                 </div>
-                <div>
-                  <label id="lblCkPhone" class="block text-[11px] font-bold text-slate-600 mb-1">Số điện thoại *</label>
-                  <input type="tel" id="ckPhone" required placeholder="0905 888 999" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
+                <div class="relative" id="nationalityDropdownWrap">
+                  <label id="lblCkNationality" class="block text-[11px] font-bold text-slate-600 mb-1">Quốc tịch *</label>
+                  <input type="hidden" id="ckNationality" value="Vietnam" />
+                  <button type="button" id="nationalityTrigger" onclick="toggleCountryDropdown('nationality', event)" class="w-full px-3 py-2 rounded-xl border border-slate-200 hover:border-[#C59B27] bg-white text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 transition cursor-pointer text-left">
+                    <span id="nationalityDisplay" class="truncate text-slate-900">Vietnam</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                  </button>
                 </div>
               </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label id="lblCkEmail" class="block text-[11px] font-bold text-slate-600 mb-1">Email nhận vé QR *</label>
-                  <input type="email" id="ckEmail" required placeholder="guest@gmail.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
+                  <label id="lblCkPhone" class="block text-[11px] font-bold text-slate-600 mb-1">Số điện thoại *</label>
+                  <div class="grid grid-cols-12 gap-1.5">
+                    <div class="relative col-span-5" id="phoneCodeDropdownWrap">
+                      <input type="hidden" id="ckPhoneCode" value="+84" />
+                      <button type="button" id="phoneCodeTrigger" onclick="toggleCountryDropdown('phone', event)" class="w-full h-full px-2.5 py-2 rounded-xl border border-slate-200 hover:border-[#C59B27] bg-white text-[11px] font-extrabold text-slate-800 flex items-center justify-between gap-1 cursor-pointer">
+                        <span id="phoneCodeDisplay" class="truncate">VN +84</span>
+                        <svg class="w-3 h-3 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                      </button>
+                    </div>
+                    <input type="tel" id="ckPhone" required placeholder="0905 888 999" class="col-span-7 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
+                  </div>
                 </div>
                 <div class="relative" id="occasionDropdownWrap">
                   <label id="lblCkOccasion" class="block text-[11px] font-bold text-slate-600 mb-1">Dịp đặc biệt</label>
@@ -1247,56 +1266,79 @@
                   <div id="ckOccasionPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-2xl border border-slate-200 p-1.5 space-y-0.5 z-[85]"></div>
                 </div>
               </div>
+
+              <!-- Mandatory Email OTP Verification -->
+              <div class="pt-2.5 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label id="lblCkEmail" class="block text-[11px] font-bold text-slate-700">Email xác thực &amp; nhận vé QR *</label>
+                  <span id="emailVerifiedBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">✓ Đã xác thực Email</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input type="email" id="ckEmail" required oninput="onCheckoutEmailInputChange()" placeholder="guest@gmail.com" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
+                  <button type="button" id="btnSendEmailOtp" onclick="sendCheckoutEmailOtp()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FDE68A] font-extrabold text-[11px] whitespace-nowrap transition shrink-0">Gửi mã xác thực</button>
+                </div>
+
+                <div id="emailOtpVerifyBox" class="hidden p-3 rounded-xl bg-[#FEF9EC] border border-[#E5CFA0] space-y-2">
+                  <div id="emailOtpGuideTxt" class="text-[11px] font-semibold text-slate-700">Nhập mã xác thực 6 số đã gửi đến email của bạn:</div>
+                  <div id="emailOtpSandboxNote" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-[#854D0E]"></div>
+                  <div class="flex gap-2">
+                    <input type="text" id="ckEmailOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Nhập 6 chữ số" class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-extrabold tracking-[0.25em] text-center focus:outline-none focus:border-[#C59B27]" />
+                    <button type="button" id="btnVerifyEmailOtp" onclick="confirmCheckoutEmailOtp()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] whitespace-nowrap transition shrink-0">Xác nhận Email</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <!-- Payment Method -->
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-              <div id="lblPayMethodHead" class="font-outfit font-extrabold text-sm text-slate-900">2. Phương thức thanh toán bảo mật</div>
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" id="pmBtnCard" onclick="setPaymentMethod('card')" class="py-2.5 px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg><span>Credit Card</span></button>
-                <button type="button" id="pmBtnQr" onclick="setPaymentMethod('qr')" class="py-2.5 px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg><span>VietQR</span></button>
-                <button type="button" id="pmBtnWallet" onclick="setPaymentMethod('wallet')" class="py-2.5 px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg><span>Apple / GPay</span></button>
+            <!-- 2. OnePay Payment Method (Unlocked strictly after Email OTP verification) -->
+            <div id="onepayMethodCard" class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 transition">
+              <div class="flex items-center justify-between gap-2">
+                <div id="lblPayMethodHead" class="font-outfit font-extrabold text-sm text-slate-900">2. Phương thức thanh toán OnePay</div>
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-extrabold tracking-wide">OnePay Secured</span>
               </div>
 
-              <!-- Credit Card Panel -->
-              <div id="payPanelCard" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span id="lblCardGatewayNote" class="text-[11px] font-bold text-slate-600">Visa / Mastercard / JCB (PCI-DSS Sandbox)</span>
-                  <button id="btnFillTestCard" type="button" onclick="fillSandboxCard()" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#854D0E] text-[10px] font-extrabold">Điền thẻ test</button>
+              <!-- Locked Gate Banner until Email Verified -->
+              <div id="onepayEmailGateBanner" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11.5px] font-semibold text-slate-600 flex items-center gap-2">
+                <svg class="w-4 h-4 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span id="lblOnepayEmailGate">Vui lòng xác thực Email ở bước 1 để mở khóa chọn phương thức thanh toán OnePay.</span>
+              </div>
+
+              <!-- OnePay Channels (Enabled once Email Verified) -->
+              <div id="onepayChannelsWrap" class="space-y-3 opacity-45 pointer-events-none select-none transition">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button type="button" id="pmBtnIntl" onclick="setPaymentMethod('onepay_intl')" class="py-2.5 px-2.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    <span id="lblPmIntl">Thẻ Quốc tế</span>
+                  </button>
+                  <button type="button" id="pmBtnDomestic" onclick="setPaymentMethod('onepay_domestic')" class="py-2.5 px-2.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/></svg>
+                    <span id="lblPmDomestic">ATM / Napas</span>
+                  </button>
+                  <button type="button" id="pmBtnQr" onclick="setPaymentMethod('onepay_qr')" class="py-2.5 px-2.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+                    <span id="lblPmQr">VietQR OnePay</span>
+                  </button>
                 </div>
-                <input type="text" id="cardNumber" placeholder="4242 4242 4242 4242" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-mono" />
-                <div class="grid grid-cols-2 gap-2">
-                  <input type="text" id="cardExpiry" placeholder="MM/YY" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-mono" />
-                  <input type="text" id="cardCvc" placeholder="CVC" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-mono" />
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  <div class="text-[11px] text-slate-600 font-medium leading-relaxed">
+                    <div id="lblOnepayDescTitle" class="font-extrabold text-slate-800">Chuyển thẳng sang cổng thanh toán OnePay (PCI-DSS • HMAC-SHA256)</div>
+                    <div id="lblOnepayDescSub" class="mt-0.5">Hỗ trợ Visa, Mastercard, JCB, Amex, thẻ ATM nội địa Napas &amp; VietQR. Mọi thông tin thẻ được bảo mật trực tiếp trên hạ tầng OnePay.</div>
+                  </div>
                 </div>
               </div>
 
-              <!-- VietQR Panel -->
-              <div id="payPanelQr" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-                <div class="w-32 h-32 mx-auto rounded-xl bg-white border border-slate-200 p-2 flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#fff"/><rect x="8" y="8" width="26" height="26" fill="#0F172A"/><rect x="13" y="13" width="16" height="16" fill="#fff"/><rect x="17" y="17" width="8" height="8" fill="#0F172A"/><rect x="66" y="8" width="26" height="26" fill="#0F172A"/><rect x="71" y="13" width="16" height="16" fill="#fff"/><rect x="75" y="17" width="8" height="8" fill="#0F172A"/><rect x="8" y="66" width="26" height="26" fill="#0F172A"/><rect x="13" y="71" width="16" height="16" fill="#fff"/><rect x="17" y="75" width="8" height="8" fill="#0F172A"/><rect x="42" y="42" width="16" height="16" fill="#C59B27"/><rect x="42" y="14" width="10" height="18" fill="#0F172A"/><rect x="64" y="44" width="22" height="10" fill="#0F172A"/><rect x="44" y="68" width="18" height="20" fill="#0F172A"/><rect x="70" y="66" width="20" height="22" fill="#0F172A"/></svg>
+              <!-- Mandatory Scroll-to-Bottom Terms & Policy Agreement -->
+              <div class="space-y-2 pt-2.5 border-t border-slate-100">
+                <div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#FFFDF9] border border-[#E6DAC6]">
+                  <input type="checkbox" id="ckAgreeTerms" onclick="handleTermsCheckboxClick(event)" class="mt-0.5 accent-[#C59B27] shrink-0 cursor-pointer" />
+                  <div class="text-[11px] text-slate-600 leading-relaxed flex-1">
+                    <span id="lblAgreeTermsPrefix">Tôi đã đọc toàn bộ và đồng ý với </span>
+                    <button type="button" onclick="openTermsModal(true)" id="lblAgreeTermsLink" class="font-extrabold text-[#9E720C] underline underline-offset-2 hover:text-[#78350F]">Điều khoản đặt bàn, Chính sách hoàn hủy &amp; Bảo vệ dữ liệu cá nhân</button>
+                    <span id="lblAgreeTermsSuffix"> của Columbo Beach Club.</span>
+                    <div id="termsScrollHintBadge" class="mt-1 text-[10px] font-bold text-amber-700">⚠ Bắt buộc mở và cuộn xuống cuối trang điều khoản trước khi đồng ý.</div>
+                  </div>
                 </div>
-                <p id="lblQrGuide" class="text-[11px] font-semibold text-slate-600">Quét mã VietQR bằng ứng dụng ngân hàng để thanh toán tức thì.</p>
-              </div>
-
-              <!-- Apple / Google Pay Panel -->
-              <div id="payPanelWallet" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1.5">
-                <div class="text-sm font-extrabold text-slate-900"> Apple Pay &amp; Google Pay</div>
-                <p id="lblWalletGuide" class="text-[11px] font-semibold text-slate-600">Xác thực 1 chạm bằng FaceID / TouchID khi bấm hoàn tất thanh toán.</p>
-              </div>
-
-              <div class="space-y-2 pt-1.5 border-t border-slate-100">
-                <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
-                  <input type="checkbox" id="ckAgreeTerms" required class="mt-0.5 accent-[#C59B27] shrink-0" />
-                  <span id="lblAgreeTerms">Tôi đồng ý với Chính sách hoàn hủy &amp; Quy định Minimum Spend của Columbo Beach Club.</span>
-                </label>
-                <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
-                  <input type="checkbox" id="ckAgreePrivacy" required class="mt-0.5 accent-[#C59B27] shrink-0" />
-                  <span>
-                    <span id="lblAgreePrivacyPrefix">Tôi đã đọc và đồng ý cho Columbo Beach Club thu thập, xử lý và lưu trữ dữ liệu đặt bàn (bao gồm lưu trữ đám mây quốc tế) theo </span>
-                    <button type="button" onclick="openPrivacyModal()" id="lblAgreePrivacyLink" class="font-bold text-[#9E720C] underline underline-offset-2 hover:text-[#78350F]">Chính sách bảo vệ dữ liệu cá nhân</button><span id="lblAgreePrivacySuffix">.</span>
-                  </span>
-                </label>
               </div>
             </div>
           </div>
@@ -1343,183 +1385,40 @@
     </div>
   </div>
 
-  <!-- ==================== 9. AUTH & PERSONAL PROFILE MODAL ==================== -->
-  <div id="authModal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('authModal')">
-    <div class="glass-modal-light w-full max-w-md max-h-[92dvh] rounded-[28px] overflow-hidden shadow-2xl border border-[#C59B27]/35 flex flex-col sheet-animate">
+  <!-- ==================== 9. MANDATORY SCROLL-TO-BOTTOM BOOKING TERMS & POLICY MODAL ==================== -->
+  <div id="termsModal" class="hidden fixed inset-0 z-[78] bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeModal('termsModal')">
+    <div class="glass-modal-light df-modal-card w-full max-w-2xl max-h-[88dvh] rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-2xl border border-[#C59B27]/40 flex flex-col">
       <div class="px-5 py-4 bg-[#FFFDF7] border-b border-slate-200 flex items-center justify-between shrink-0">
         <div>
-          <h3 id="authModalTitle" class="font-outfit font-extrabold text-base text-slate-900">Tài Khoản Columbo VIP</h3>
-          <p id="authModalSub" class="text-[11px] text-slate-500">Đăng nhập nhanh bằng Google, Meta Facebook hoặc Email</p>
+          <h3 id="termsModalTitle" class="font-outfit font-extrabold text-base sm:text-lg text-slate-900">Điều Khoản &amp; Chính Sách Đặt Bàn</h3>
+          <p id="termsModalSub" class="text-[11px] text-[#9E720C] font-semibold">Vui lòng cuộn đọc đến cuối trang để xác nhận đồng ý</p>
         </div>
-        <button type="button" onclick="closeModal('authModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+        <button type="button" onclick="closeModal('termsModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
       </div>
-
-      <!-- View 1: Guest Sign-In / Sign-Up -->
-      <div id="authGuestView" class="p-5 overflow-y-auto space-y-4">
-        <!-- OAuth Buttons -->
-        <div class="space-y-2.5">
-          <button type="button" onclick="socialLogin('google')" class="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-center gap-2.5 text-xs font-extrabold text-slate-800 transition">
-            <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/><path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.6 6.4C.6 8.1 0 10 0 12s.6 3.9 1.6 5.6l3.7-2.8z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.4 7.4 23 12 23z"/></svg>
-            <span id="btnGoogleTxt">Tiếp tục với Google</span>
-          </button>
-          <button type="button" onclick="socialLogin('meta')" class="w-full py-3 px-4 rounded-2xl bg-[#1877F2] hover:bg-[#166FE5] text-white shadow-xs flex items-center justify-center gap-2.5 text-xs font-extrabold transition">
-            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-            <span id="btnMetaTxt">Tiếp tục với Meta Facebook</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-3 text-[10px] font-bold text-slate-400 uppercase">
-          <div class="flex-1 h-px bg-slate-200"></div>
-          <span id="lblOrEmail">Hoặc bằng Email</span>
-          <div class="flex-1 h-px bg-slate-200"></div>
-        </div>
-
-        <!-- Mode Switcher -->
-        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-          <button id="tabAuthLogin" type="button" onclick="switchAuthMode('login')" class="py-1.5 rounded-lg text-xs font-extrabold transition">Đăng nhập</button>
-          <button id="tabAuthReg" type="button" onclick="switchAuthMode('register')" class="py-1.5 rounded-lg text-xs font-extrabold transition">Đăng ký mới</button>
-        </div>
-
-        <div id="authErrorBox" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold"></div>
-
-        <form onsubmit="handleEmailAuthSubmit(event)" class="space-y-3">
-          <div id="authRegFields" class="hidden space-y-2.5">
-            <input type="text" id="authNameInput" placeholder="Họ và tên" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
-            <input type="tel" id="authPhoneInput" placeholder="Số điện thoại" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
-          </div>
-          <input type="email" id="authEmailInput" required placeholder="Email (VD: guest@gmail.com)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
-          <input type="password" id="authPassInput" required minlength="4" placeholder="Mật khẩu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
-          <label id="authPrivacyWrap" class="hidden flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer pt-0.5">
-            <input type="checkbox" id="authAgreePrivacy" class="mt-0.5 accent-[#C59B27] shrink-0" />
-            <span>
-              <span id="lblAuthPrivacyPrefix">Tôi đồng ý với </span>
-              <button type="button" onclick="openPrivacyModal()" id="lblAuthPrivacyLink" class="font-bold text-[#9E720C] underline underline-offset-2 hover:text-[#78350F]">Chính sách bảo vệ dữ liệu cá nhân</button>
-              <span id="lblAuthPrivacySuffix"> của Columbo Beach Club.</span>
-            </span>
-          </label>
-          <button id="btnEmailAuthSubmit" type="submit" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs uppercase tracking-wider transition">Đăng nhập</button>
-          <div class="text-center pt-1">
-            <button type="button" onclick="openPrivacyModal()" id="btnAuthFooterPrivacy" class="text-[11px] font-semibold text-slate-500 hover:text-[#9E720C] underline underline-offset-2 transition">Chính sách bảo vệ dữ liệu cá nhân</button>
-          </div>
-        </form>
+      <!-- Reading Progress Bar -->
+      <div class="w-full h-1.5 bg-amber-100 shrink-0">
+        <div id="termsScrollProgressBar" class="h-full bg-gold-lux transition-all duration-150" style="width: 0%"></div>
       </div>
-
-      <!-- View 2: Logged-in Member Profile & Bookings -->
-      <div id="authProfileView" class="hidden p-5 overflow-y-auto space-y-4">
-        <div class="p-4 rounded-2xl bg-[#FEF9EC] border border-[#C59B27]/40 flex items-center gap-3.5">
-          <div id="profileAvatarCircle" class="w-12 h-12 rounded-2xl bg-gold-lux text-white font-outfit font-black text-lg flex items-center justify-center shadow-sm shrink-0">C</div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span id="profileNameText" class="font-outfit font-extrabold text-sm text-slate-900 truncate">VIP Guest</span>
-              <span id="profileProviderBadge" class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 text-[9px] font-extrabold uppercase">Google</span>
-            </div>
-            <div id="profileEmailText" class="text-[11px] text-slate-600 truncate">guest@gmail.com</div>
-            <div id="profilePhoneText" class="text-[11px] font-bold text-[#9E720C]">0905 888 999</div>
-            <div id="profileMetaText" class="text-[10px] text-slate-500 mt-0.5"></div>
-          </div>
-          <button id="btnEditProfile" type="button" onclick="openProfileOnboardingView()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-extrabold text-[10px] shrink-0 transition">Sửa</button>
-        </div>
-
-        <div class="space-y-2">
-          <div id="lblMyBookingsTitle" class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Lịch sử đặt bàn của tôi</div>
-          <div id="profileBookingsList" class="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs"></div>
-        </div>
-
-        <button id="btnAuthLogout" type="button" onclick="logoutAccount()" class="w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-xs transition">
-          Đăng xuất tài khoản
-        </button>
+      <!-- Scrollable Terms Body (Constrained height ensures reading scroll is always required) -->
+      <div id="termsScrollBody" onscroll="onTermsBodyScroll()" class="p-5 overflow-y-auto max-h-[340px] space-y-3.5 text-xs text-slate-700 leading-relaxed bg-white"></div>
+      <div class="px-5 py-3.5 bg-[#FFFDF7] border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+        <span id="termsScrollStatusTxt" class="text-[11px] font-bold text-amber-700">↓ Hãy cuộn xuống cuối trang điều khoản để bật nút Đồng ý</span>
+        <button id="btnTermsAccept" type="button" disabled onclick="acceptTermsAfterScroll()" class="px-5 py-2.5 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-xs cursor-not-allowed transition whitespace-nowrap">Cuộn xuống cuối để đồng ý</button>
       </div>
+    </div>
+  </div>
 
-      <!-- View 3: Post-Login Personal Details Form -->
-      <div id="authOnboardingView" class="hidden p-5 sm:p-6 overflow-y-auto bg-gradient-to-b from-white to-slate-50/80">
-        <form id="profileDetailsForm" onsubmit="saveUserProfileDetails(event)" class="space-y-4">
-          <div class="prof-stagger flex items-center gap-3 p-3 rounded-2xl bg-[#FEF9EC] border border-[#C59B27]/35">
-            <div class="w-10 h-10 rounded-xl bg-gold-lux text-white flex items-center justify-center shadow-sm shrink-0">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div id="lblProfHeroTitle" class="font-outfit font-extrabold text-xs text-slate-900">Hoàn tất hồ sơ thành viên VIP</div>
-              <div id="lblProfHeroSub" class="text-[11px] text-slate-600 truncate">Tự động điền nhanh khi đặt bàn &amp; nhận ưu đãi sinh nhật</div>
-            </div>
-            <button id="btnViewMyPassesFromOnboard" type="button" onclick="openProfileSummaryView()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[10px] whitespace-nowrap shrink-0 transition">Vé của tôi →</button>
-          </div>
-
-          <div class="prof-stagger grid grid-cols-2 gap-3">
-            <div>
-              <label id="lblProfFirstName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Họ &amp; Tên đệm</label>
-              <input type="text" id="profFirstName" required placeholder="Nhập họ &amp; tên đệm" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
-            </div>
-            <div>
-              <label id="lblProfLastName" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Tên</label>
-              <input type="text" id="profLastName" required placeholder="Nhập tên" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
-            </div>
-          </div>
-
-          <div class="prof-stagger">
-            <label id="lblProfGender" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Giới tính</label>
-            <input type="hidden" id="profGender" value="Male" />
-            <div class="grid grid-cols-3 gap-2">
-              <button id="btnGenderMale" type="button" data-gender="Male" onclick="selectProfileGender('Male')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Nam</button>
-              <button id="btnGenderFemale" type="button" data-gender="Female" onclick="selectProfileGender('Female')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Nữ</button>
-              <button id="btnGenderOther" type="button" data-gender="Other" onclick="selectProfileGender('Other')" class="gender-pill py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700">Khác</button>
-            </div>
-          </div>
-
-          <div class="prof-stagger">
-            <label id="lblProfDob" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Ngày sinh</label>
-            <input type="hidden" id="profDob" value="" />
-            <button type="button" id="dobTriggerBtn" onclick="toggleDobDatePicker(event)" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900 flex items-center justify-between gap-2 cursor-pointer text-left">
-              <span class="flex items-center gap-2.5 min-w-0">
-                <svg class="w-4 h-4 text-[#C59B27] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                <span id="dobDisplay" class="truncate text-slate-400">Chọn ngày / tháng / năm sinh</span>
-              </span>
-              <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-          </div>
-
-          <div class="prof-stagger">
-            <div class="flex items-center justify-between mb-1.5">
-              <label id="lblProfEmail" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Email</label>
-              <span id="lblProfVerified" class="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">✓ Đã xác thực</span>
-            </div>
-            <input type="email" id="profEmail" readonly class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-500 cursor-not-allowed" />
-          </div>
-
-          <div class="prof-stagger">
-            <label id="lblProfPhone" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Số điện thoại</label>
-            <div class="grid grid-cols-12 gap-2">
-              <div class="relative col-span-5" id="phoneCodeDropdownWrap">
-                <input type="hidden" id="profPhoneCode" value="+84" />
-                <button type="button" id="phoneCodeTrigger" onclick="toggleCountryDropdown('phone', event)" class="prof-input w-full h-full px-3 py-2.5 rounded-2xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-1.5 cursor-pointer">
-                  <span class="flex items-center gap-1.5 min-w-0">
-                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                    <span id="phoneCodeDisplay" class="truncate">VN +84</span>
-                  </span>
-                  <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
-                </button>
-              </div>
-              <input type="tel" id="profPhoneNumber" required placeholder="Nhập số điện thoại" class="prof-input col-span-7 px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900" />
-            </div>
-          </div>
-
-          <div class="prof-stagger">
-            <label id="lblProfNationality" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Quốc tịch</label>
-            <div class="relative" id="nationalityDropdownWrap">
-              <input type="hidden" id="profNationality" value="" />
-              <button type="button" id="nationalityTrigger" onclick="toggleCountryDropdown('nationality', event)" class="prof-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-semibold text-slate-900 flex items-center justify-between gap-2 cursor-pointer">
-                <span id="nationalityDisplay" class="truncate text-slate-400">Chọn quốc tịch</span>
-                <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div class="prof-stagger pt-1.5">
-            <button id="btnProfSave" type="submit" class="prof-save-btn w-full py-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 text-white font-outfit font-extrabold text-sm tracking-wide shadow-lg">
-              Save
-            </button>
-          </div>
-        </form>
+  <!-- ==================== 9B. ONEPAY GATEWAY PREVIEW / REDIRECT MODAL ==================== -->
+  <div id="onepaySandboxModal" class="hidden fixed inset-0 z-[82] bg-slate-900/65 flex items-center justify-center p-4">
+    <div class="df-modal-card w-full max-w-md bg-white rounded-[26px] overflow-hidden shadow-2xl border border-slate-200">
+      <div class="px-5 py-4 bg-[#0B2D5C] text-white flex items-center justify-between">
+        <div>
+          <div class="font-outfit font-extrabold text-base tracking-tight">OnePay Payment Gateway</div>
+          <div id="opModalSub" class="text-[11px] text-sky-200 font-semibold">Cổng thanh toán điện tử bảo mật (VPC v2 • HMAC-SHA256)</div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-extrabold uppercase">Sandbox</span>
       </div>
+      <div id="onepaySandboxBody" class="p-5 space-y-4 text-xs"></div>
     </div>
   </div>
 
@@ -1555,67 +1454,39 @@
   <!-- Single Root Map Table 3-Frame Hover Tooltip (Desktop) -->
   <div id="mapTableHoverCard" class="hidden fixed z-[70] pointer-events-none p-4"></div>
 
-  <!-- Modern 2-Step Date -> Mandatory Time Frame Centered Modal -->
-  <div id="globalDatePickerBackdrop" onclick="closeGlobalDatePicker()" class="hidden fixed inset-0 z-[95] bg-slate-900/45 backdrop-blur-[3px]"></div>
-  <div id="globalDatePickerPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] max-w-[93vw] max-h-[90dvh] overflow-y-auto bg-white rounded-[26px] z-[96] border border-slate-200/90 shadow-2xl">
-    <!-- Modal Header -->
-    <div class="relative px-5 pt-5 pb-3.5 border-b border-slate-100 text-center">
-      <h3 id="dfModalTitle" class="font-outfit font-extrabold text-[17px] text-slate-900">Chọn ngày đến</h3>
-      <p id="dfModalSub" class="text-xs font-semibold text-slate-500 mt-0.5">Bước 1 / 2</p>
-      <button type="button" onclick="closeGlobalDatePicker()" aria-label="Đóng" class="absolute right-4 top-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 font-bold text-xs flex items-center justify-center transition">✕</button>
-    </div>
-
-    <!-- Step 1: Calendar Date -->
-    <div id="dfStep1View" class="p-4 sm:p-5 space-y-3">
-      <div class="flex items-center justify-between">
-        <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
-        <div id="globalDpMonthLabel" class="font-outfit font-extrabold text-sm text-slate-900">Tháng 12 / 2026</div>
-        <button type="button" onclick="shiftGlobalDpMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">→</button>
+  <!-- Modern 2-Step Date -> Mandatory Time Frame Flex-Centered Modal (Smooth GPU Zoom) -->
+  <div id="globalDatePickerModal" onclick="if(event.target===this) closeGlobalDatePicker()" class="hidden fixed inset-0 z-[95] bg-slate-900/45 flex items-center justify-center p-4">
+    <div id="globalDatePickerPanel" onclick="event.stopPropagation()" class="df-modal-card w-[380px] max-w-full max-h-[90dvh] overflow-y-auto bg-white rounded-[26px] border border-slate-200/90 shadow-2xl">
+      <!-- Modal Header -->
+      <div class="relative px-5 pt-5 pb-3.5 border-b border-slate-100 text-center">
+        <h3 id="dfModalTitle" class="font-outfit font-extrabold text-[17px] text-slate-900">Chọn ngày đến</h3>
+        <p id="dfModalSub" class="text-xs font-semibold text-slate-500 mt-0.5">Bước 1 / 2</p>
+        <button type="button" onclick="closeGlobalDatePicker()" aria-label="Đóng" class="absolute right-4 top-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 font-bold text-xs flex items-center justify-center transition">✕</button>
       </div>
-      <div id="globalDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
-      <div id="globalDpDaysGrid" class="grid grid-cols-7 gap-1"></div>
-      <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
-        <button type="button" id="btnGlobalDpToday" onclick="selectGlobalDpDate(getTodayIso())" class="px-3.5 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Hôm nay</button>
-        <button type="button" id="btnGlobalDpClose" onclick="closeGlobalDatePicker()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[11px] transition">Đóng</button>
-      </div>
-    </div>
 
-    <!-- Step 2: Mandatory Time Frame Selection -->
-    <div id="dfStep2View" class="hidden p-4 sm:p-5 space-y-3.5">
-      <button type="button" id="btnDfChangeDate" onclick="setDateFrameModalStep(1)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-950 transition">
-        <span>‹</span>
-        <span id="lblDfChangeDate">Đổi ngày</span>
-      </button>
-      <div id="dfFrameCardsList" class="space-y-2.5"></div>
-    </div>
-  </div>
-
-  <!-- Modern Synchronized DOB Date Picker Backdrop & Panel (Mobile + Desktop Centered) -->
-  <div id="dobDatePickerBackdrop" onclick="closeDobDatePicker()" class="hidden fixed inset-0 z-[97] bg-slate-900/35"></div>
-  <div id="dobDatePickerPanel" onclick="event.stopPropagation()" style="touch-action: manipulation;" class="hidden custom-dd-panel fixed w-[328px] max-w-[92vw] max-h-[86dvh] overflow-y-auto bg-white rounded-[22px] z-[98] border border-slate-200 p-3.5 space-y-3">
-    <div class="flex items-center justify-between gap-1">
-      <button type="button" onclick="shiftDobDpNav(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">←</button>
-      <div class="flex items-center gap-1 min-w-0 flex-1 justify-center">
-        <button type="button" id="dobDpDayBtn" onclick="setDobDpMode('day')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-slate-900 transition flex items-center gap-0.5 whitespace-nowrap">
-          <span id="dobDpDayBtnText">Ngày 01</span>
-          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <button type="button" id="dobDpMonthBtn" onclick="setDobDpMode('month')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-slate-900 transition flex items-center gap-0.5 whitespace-nowrap">
-          <span id="dobDpMonthBtnText">Tháng 1</span>
-          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <button type="button" id="dobDpYearBtn" onclick="setDobDpMode('year')" class="px-2 py-1.5 rounded-xl bg-[#FAF6EE] hover:bg-[#FEF9EC] border border-[#E6DAC6] font-outfit font-extrabold text-[11px] text-[#9E720C] transition flex items-center gap-0.5 whitespace-nowrap">
-          <span id="dobDpYearBtnText">1998</span>
-          <svg class="w-2.5 h-2.5 text-[#9E720C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
+      <!-- Step 1: Calendar Date -->
+      <div id="dfStep1View" class="p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
+          <div id="globalDpMonthLabel" class="font-outfit font-extrabold text-sm text-slate-900">Tháng 12 / 2026</div>
+          <button type="button" onclick="shiftGlobalDpMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">→</button>
+        </div>
+        <div id="globalDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
+        <div id="globalDpDaysGrid" class="grid grid-cols-7 gap-1"></div>
+        <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
+          <button type="button" id="btnGlobalDpToday" onclick="selectGlobalDpDate(getTodayIso())" class="px-3.5 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Hôm nay</button>
+          <button type="button" id="btnGlobalDpClose" onclick="closeGlobalDatePicker()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[11px] transition">Đóng</button>
+        </div>
       </div>
-      <button type="button" onclick="shiftDobDpNav(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center transition shrink-0">→</button>
-    </div>
-    <div id="dobDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
-    <div id="dobDpBodyGrid"></div>
-    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-      <button type="button" id="btnDobDpClear" onclick="clearDobDate()" class="px-3.5 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Xóa</button>
-      <button type="button" id="btnDobDpConfirm" onclick="confirmDobDate()" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FDE68A] font-extrabold text-[11px] shadow-xs transition">Xác nhận</button>
+
+      <!-- Step 2: Mandatory Time Frame Selection -->
+      <div id="dfStep2View" class="hidden p-4 sm:p-5 space-y-3.5">
+        <button type="button" id="btnDfChangeDate" onclick="setDateFrameModalStep(1)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-950 transition">
+          <span>‹</span>
+          <span id="lblDfChangeDate">Đổi ngày</span>
+        </button>
+        <div id="dfFrameCardsList" class="space-y-2.5"></div>
+      </div>
     </div>
   </div>
 
@@ -1769,9 +1640,6 @@
         profHeroTitle: 'Hoàn tất hồ sơ thành viên VIP',
         profHeroSub: 'Tự động điền nhanh khi đặt bàn & nhận ưu đãi sinh nhật',
         profVerified: '✓ Đã xác thực',
-        profDob: 'Ngày sinh',
-        profDobPh: 'Chọn ngày / tháng / năm sinh',
-        profDobRequired: 'Vui lòng chọn ngày sinh của bạn!',
         dobClearBtn: 'Xóa',
         dobConfirmBtn: 'Xác nhận',
         conflictBannerTitle: (code) => `⚠ Bàn ${code} vừa đã có người đặt trước!`,
@@ -1900,7 +1768,60 @@
         arrivalRequiredToast: 'Vui lòng chọn giờ đến trước khi đặt bàn!',
         frameEndedToast: 'Khung giờ này hôm nay đã qua giờ nhận đặt. Vui lòng chọn khung giờ khác!',
         qrTimeFrameLbl: 'Khung giờ:',
-        qrArrivalLbl: 'Giờ đến:'
+        qrArrivalLbl: 'Giờ đến:',
+        holdingFrameBtn: 'Bàn đang có khách giữ chỗ khung giờ này',
+        soldOutFrameBtn: 'Bàn đã có khách đặt khung giờ này',
+        frameEndedBtn: 'Khung giờ này hôm nay đã qua giờ',
+        singleTableOnlyToast: 'Mỗi lần đặt chỉ áp dụng cho 01 chỗ. Muốn đặt nhiều bàn, vui lòng gọi hotline +84 901 896 969!',
+        singleTablePolicyHint: 'Mỗi lần đặt chỉ áp dụng cho 01 chỗ (1–2 khung giờ liên tiếp). Cần đặt nhiều bàn, vui lòng gọi',
+        extendNextFrameLbl: (fName, range) => `Đặt nối tiếp thêm ${fName} (${range})`,
+        extendNextFrameSub: (endTime) => `Giữ nguyên bàn này đến ${endTime}`,
+        usageDepositTitle: (amt) => `Tiền cọc bàn ${amt}`,
+        usageDepositDesc: 'Tiền cọc sẽ được khấu trừ vào hóa đơn của bạn, không hoàn lại; phần chi tiêu vượt mức sẽ thanh toán trực tiếp tại club. Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.',
+        usageDurationPill: (dur) => `Bạn có ${dur} sử dụng bàn`,
+        usageDurationSub: (arr, end) => `Bạn đến lúc ${arr} và bàn thuộc về bạn đến ${end}. Muốn ngồi lâu hơn? Hãy đặt nối tiếp khung giờ tiếp theo.`,
+        usageReadPolicyBtn: 'Xem chính sách đặt bàn',
+        ckNationalityLbl: 'Quốc tịch *',
+        ckNationalityRequired: 'Vui lòng chọn quốc tịch của bạn!',
+        emailSendOtpBtn: 'Gửi mã xác thực',
+        emailResendOtpBtn: (s) => `Gửi lại (${s}s)`,
+        emailSendingBtn: 'Đang gửi...',
+        emailVerifyOtpBtn: 'Xác nhận Email',
+        emailVerifyingBtn: 'Đang xác thực...',
+        emailVerifiedBadge: '✓ Đã xác thực Email',
+        emailOtpGuide: 'Nhập mã xác thực 6 số đã gửi đến email của bạn:',
+        emailOtpPh: 'Nhập 6 chữ số',
+        emailOtpSandboxMsg: (code) => `Chế độ thử nghiệm (chưa gắn SMTP): Mã xác thực của bạn là ${code}`,
+        emailOtpSentToast: 'Đã gửi mã xác thực 6 số đến email của bạn!',
+        emailOtpVerifiedToast: 'Xác thực email thành công! Bạn có thể chọn phương thức thanh toán OnePay.',
+        emailOtpRequiredToast: 'Vui lòng xác thực email trước khi chuyển sang thanh toán OnePay!',
+        emailOtpInvalidToast: 'Mã xác thực 6 số không đúng. Vui lòng kiểm tra lại!',
+        emailOtpExpiredToast: 'Mã xác thực đã hết hạn. Vui lòng bấm gửi mã mới!',
+        emailOtpTooManyToast: 'Nhập sai quá 5 lần. Vui lòng yêu cầu mã xác thực mới!',
+        emailOtpCooldownToast: 'Vui lòng chờ 30 giây trước khi gửi lại mã!',
+        onepayHead: '2. Phương thức thanh toán OnePay',
+        onepayGateMsg: 'Vui lòng xác thực Email ở bước 1 để mở khóa chọn phương thức thanh toán OnePay.',
+        onepayPmIntl: 'Thẻ Quốc tế',
+        onepayPmDomestic: 'ATM / Napas',
+        onepayPmQr: 'VietQR OnePay',
+        onepayDescTitle: 'Chuyển thẳng sang cổng thanh toán OnePay (PCI-DSS • HMAC-SHA256)',
+        onepayDescSub: 'Hỗ trợ Visa, Mastercard, JCB, Amex, thẻ ATM nội địa Napas & VietQR. Mọi thông tin thẻ được bảo mật trực tiếp trên hạ tầng OnePay.',
+        onepayPayBtn: 'Thanh toán qua OnePay →',
+        onepayRedirectingToast: 'Đang chuyển hướng sang cổng thanh toán OnePay...',
+        onepayReturnPaidToast: 'Thanh toán OnePay thành công! Bàn của bạn đã được xác nhận.',
+        onepayReturnFailedToast: 'Giao dịch OnePay chưa hoàn tất hoặc đã bị hủy.',
+        agreeTermsPrefix: 'Tôi đã đọc toàn bộ và đồng ý với ',
+        agreeTermsLink: 'Điều khoản đặt bàn, Chính sách hoàn hủy & Bảo vệ dữ liệu cá nhân',
+        agreeTermsSuffix: ' của Columbo Beach Club.',
+        termsScrollHintLocked: '⚠ Bắt buộc mở và cuộn xuống cuối trang điều khoản trước khi đồng ý.',
+        termsScrollHintDone: '✓ Bạn đã đọc hết điều khoản và xác nhận đồng ý.',
+        termsModalTitle: 'Điều Khoản & Chính Sách Đặt Bàn',
+        termsModalSub: 'Vui lòng cuộn đọc đến cuối trang để xác nhận đồng ý',
+        termsScrollNeedBottom: '↓ Hãy cuộn xuống cuối trang điều khoản để bật nút Đồng ý',
+        termsScrollReady: '✓ Đã đọc đến cuối trang — Bạn có thể bấm Đồng ý ngay',
+        termsAcceptLockedBtn: 'Cuộn xuống cuối để đồng ý',
+        termsAcceptReadyBtn: '✓ Tôi đã đọc và đồng ý tất cả điều khoản',
+        termsNeedReadToast: 'Vui lòng mở và cuộn xuống cuối trang điều khoản trước khi thanh toán!'
       },
       en: {
         subBrand: 'Da Nang • Luxury Beach Club',
@@ -2025,9 +1946,6 @@
         profHeroTitle: 'Complete Your VIP Profile',
         profHeroSub: 'Auto-fill bookings & unlock birthday perks',
         profVerified: '✓ Verified',
-        profDob: 'Date Of Birth',
-        profDobPh: 'Select date of birth',
-        profDobRequired: 'Please select your date of birth!',
         dobClearBtn: 'Clear',
         dobConfirmBtn: 'Confirm',
         conflictBannerTitle: (code) => `⚠ Table ${code} has already been booked by another guest!`,
@@ -2156,7 +2074,60 @@
         arrivalRequiredToast: 'Please select an arrival time before booking!',
         frameEndedToast: 'This time frame has already ended for today. Please choose another frame!',
         qrTimeFrameLbl: 'Time Frame:',
-        qrArrivalLbl: 'Arrival:'
+        qrArrivalLbl: 'Arrival:',
+        holdingFrameBtn: 'Table is currently on hold for this frame',
+        soldOutFrameBtn: 'Table is reserved for this time frame',
+        frameEndedBtn: 'This time frame has ended for today',
+        singleTableOnlyToast: 'Each booking applies to 1 table only. To book multiple tables, please call +84 901 896 969!',
+        singleTablePolicyHint: 'Each booking applies to 1 table (1–2 consecutive frames). For multiple tables, call',
+        extendNextFrameLbl: (fName, range) => `Add consecutive ${fName} (${range})`,
+        extendNextFrameSub: (endTime) => `Keep this table continuously until ${endTime}`,
+        usageDepositTitle: (amt) => `Booking Deposit ${amt}`,
+        usageDepositDesc: 'The deposit is credit towards your bill. It is non-refundable, and anything you spend above it is settled at the club. Please arrive within 30 minutes of your time — call us on +84 901 896 969 if you are running late.',
+        usageDurationPill: (dur) => `You have ${dur} at the table`,
+        usageDurationSub: (arr, end) => `You arrive at ${arr} and the table is yours until ${end}. Staying longer? Book another consecutive slot.`,
+        usageReadPolicyBtn: 'Read the booking policy',
+        ckNationalityLbl: 'Nationality *',
+        ckNationalityRequired: 'Please select your nationality!',
+        emailSendOtpBtn: 'Verify Email',
+        emailResendOtpBtn: (s) => `Resend (${s}s)`,
+        emailSendingBtn: 'Sending...',
+        emailVerifyOtpBtn: 'Confirm Code',
+        emailVerifyingBtn: 'Verifying...',
+        emailVerifiedBadge: '✓ Email Verified',
+        emailOtpGuide: 'Enter the 6-digit verification code sent to your email:',
+        emailOtpPh: '6-digit code',
+        emailOtpSandboxMsg: (code) => `Sandbox mode (SMTP pending): Your verification code is ${code}`,
+        emailOtpSentToast: 'A 6-digit verification code has been sent to your email!',
+        emailOtpVerifiedToast: 'Email verified! You can now choose your OnePay payment method.',
+        emailOtpRequiredToast: 'Please verify your email before proceeding to OnePay payment!',
+        emailOtpInvalidToast: 'Invalid 6-digit code. Please double-check and try again!',
+        emailOtpExpiredToast: 'Verification code expired. Please request a new code!',
+        emailOtpTooManyToast: 'Too many invalid attempts. Please request a new code!',
+        emailOtpCooldownToast: 'Please wait 30 seconds before requesting another code!',
+        onepayHead: '2. OnePay Payment Method',
+        onepayGateMsg: 'Please verify your email in Step 1 to unlock OnePay payment methods.',
+        onepayPmIntl: 'International Card',
+        onepayPmDomestic: 'ATM / Napas',
+        onepayPmQr: 'OnePay VietQR',
+        onepayDescTitle: 'Direct checkout via OnePay Payment Gateway (PCI-DSS • HMAC-SHA256)',
+        onepayDescSub: 'Supports Visa, Mastercard, JCB, Amex, Domestic Napas ATM & VietQR. All card details are securely handled directly on OnePay.',
+        onepayPayBtn: 'Pay via OnePay →',
+        onepayRedirectingToast: 'Redirecting to OnePay Payment Gateway...',
+        onepayReturnPaidToast: 'OnePay payment confirmed! Your table reservation is locked.',
+        onepayReturnFailedToast: 'OnePay transaction was not completed or was cancelled.',
+        agreeTermsPrefix: 'I have read in full and agree to Columbo Beach Club ',
+        agreeTermsLink: 'Booking Terms, Cancellation Policy & Personal Data Protection Policy',
+        agreeTermsSuffix: '.',
+        termsScrollHintLocked: '⚠ You must open and scroll to the bottom of the Terms before agreeing.',
+        termsScrollHintDone: '✓ You have read to the bottom and accepted all terms.',
+        termsModalTitle: 'Booking Terms & Club Policy',
+        termsModalSub: 'Please scroll to the bottom of this document to accept',
+        termsScrollNeedBottom: '↓ Scroll to the bottom to enable the Agree button',
+        termsScrollReady: '✓ Reached the end — You may now click Agree',
+        termsAcceptLockedBtn: 'Scroll to the bottom to agree',
+        termsAcceptReadyBtn: '✓ I have read and agree to all terms',
+        termsNeedReadToast: 'Please open and scroll to the bottom of the Terms before paying!'
       }
     };
 
@@ -2405,9 +2376,9 @@
           { id: 'pr2', code: 'SUNSET15', discountPercent: 15, title: 'Happy Hour Hoàng Hôn (-15%)', desc: 'Áp dụng cho nhóm từ 4 khách đặt bàn VIP Pool.' }
         ],
         rules: [
-          'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.',
-          'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.',
-          'Hủy bàn miễn phí trước 24 giờ; sau thời gian này tiền cọc được bảo lưu đổi ngày 1 lần.',
+          'Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ. Bạn có thể đặt 2 khung giờ liên tiếp (ví dụ: Khung B và Khung C). Nếu muốn đặt nhiều bàn, vui lòng liên hệ hotline +84 901 896 969 để được hỗ trợ.',
+          'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.',
+          'Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.',
           'Không mang đồ ăn & thức uống từ bên ngoài vào khuôn viên Columbo Beach Club.'
         ],
         fbAddons: [
@@ -2420,14 +2391,12 @@
           { id: 'fb7', category: 'mocktails', nameVi: 'Dừa Tươi Mỹ Khê & Dứa Ép Lạnh', nameEn: 'My Khe Fresh Coconut & Cold-Pressed Pineapple', price: 135000, active: true, img: getCutoutFoodSvg('mocktail'), desc: 'Giải nhiệt tươi mát không cồn, ép lạnh 100% trái cây tự nhiên.', descEn: 'Refreshing zero-proof beach cooler, 100% cold-pressed tropical fruit.' },
           { id: 'fb8', category: 'vip', nameVi: 'Shisha Premium & Trang Trí Sinh Nhật', nameEn: 'Premium Shisha & Birthday Setup', price: 950000, active: true, img: getCutoutFoodSvg('shisha'), desc: '1 bình Shisha vị tự chọn + bóng bay trang trí & bảng đèn LED.', descEn: '1x Premium Shisha flavor + birthday balloons & LED table sign.' }
         ],
-        bookings: [],
-        currentUser: null,
-        registeredUsers: []
+        bookings: []
       };
     }
 
     // =========================================================================
-    // 3. TIME FRAMES (A / B / C) & RUNTIME VARIABLES
+    // 3. TIME FRAMES (A / B / C), DURATION HELPERS & RUNTIME VARIABLES
     // =========================================================================
     const TIME_FRAMES = [
       {
@@ -2436,6 +2405,8 @@
         labelEn: 'Frame A',
         range: '10:00 – 15:00',
         shortRange: '10:00–15:00',
+        endTime: '15:00',
+        endMin: 15 * 60,
         cutoffMin: 14 * 60 + 30,
         slots: ['10:00', '11:00', '12:00', '13:00', '14:00'],
         icon: 'sun'
@@ -2446,6 +2417,8 @@
         labelEn: 'Frame B',
         range: '15:00 – 21:00',
         shortRange: '15:00–21:00',
+        endTime: '21:00',
+        endMin: 21 * 60,
         cutoffMin: 20 * 60 + 30,
         slots: ['15:00', '16:00', '17:00', '18:00', '19:00', '20:00'],
         icon: 'sunset'
@@ -2456,11 +2429,67 @@
         labelEn: 'Frame C',
         range: '21:00 – 03:00',
         shortRange: '21:00–03:00',
+        endTime: '03:00',
+        endMin: 27 * 60,
         cutoffMin: null,
         slots: ['21:00', '22:00', '23:00', '00:00', '01:00'],
         icon: 'moon'
       }
     ];
+
+    function getNextConsecutiveFrameId(frameId) {
+      if (frameId === 'A') return 'B';
+      if (frameId === 'B') return 'C';
+      return null;
+    }
+
+    function getSelectedFramesList(tableId = selectedTableId, dateIso = state.selectedDate) {
+      const base = state.selectedTimeFrame || 'B';
+      if (extendNextFrame) {
+        const nextId = getNextConsecutiveFrameId(base);
+        if (nextId) {
+          const nextAv = getTableFrameAvailability(tableId, dateIso, nextId);
+          if (nextAv === 'available' || nextAv === 'held_by_me') {
+            return [base, nextId];
+          }
+        }
+      }
+      return [base];
+    }
+
+    function formatFramesLabel(framesList, lang = state.lang) {
+      const list = Array.isArray(framesList) && framesList.length ? framesList : [state.selectedTimeFrame || 'B'];
+      return list.map(fId => getFrameLabel(fId, lang)).join(' + ');
+    }
+
+    function computeTableUsageInfo(arrivalSlot, framesList) {
+      if (!arrivalSlot || !/^\d{2}:\d{2}$/.test(arrivalSlot)) return null;
+      const list = Array.isArray(framesList) && framesList.length ? framesList : [state.selectedTimeFrame || 'B'];
+      const lastFrame = getFrameMeta(list[list.length - 1]);
+      const [h, m] = arrivalSlot.split(':').map(Number);
+      const startMin = (h < 6 ? h + 24 : h) * 60 + (m || 0);
+      const totalMins = Math.max(30, lastFrame.endMin - startMin);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      let durationLabel = '';
+      if (state.lang === 'en') {
+        durationLabel = mins > 0 ? `${hrs}h ${mins}m` : `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
+      } else {
+        durationLabel = mins > 0 ? `${hrs} giờ ${mins} phút` : `${hrs} giờ`;
+      }
+      return {
+        arrivalTime: arrivalSlot,
+        endTime: lastFrame.endTime,
+        totalMins,
+        durationLabel
+      };
+    }
+
+    function toggleExtendNextFrame(ev) {
+      if (ev) ev.stopPropagation();
+      extendNextFrame = !extendNextFrame;
+      renderSelectedTableCard();
+    }
 
     function getVietnamNowParts() {
       const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -2528,6 +2557,7 @@
     let activeZoneFilter = 'all';
     let selectedTableId = 'V04';
     let selectedArrivalTime = '';
+    let extendNextFrame = false;
     let arrivalDropdownOpen = false;
     let galleryIdx = 0;
     let dateStripStart = state.selectedDate;
@@ -2536,11 +2566,12 @@
     let dfModalStep = 1;
     let pendingDpDate = state.selectedDate;
     let calPendingAfterConfirm = false;
-    let dobDpYear = 1998;
-    let dobDpMonth = 0;
-    let dobDpDay = 1;
-    let dobDpMode = 'day'; // 'day' | 'month' | 'year'
-    let dobDpYearPageStart = 1992;
+    let termsScrolledToBottom = false;
+    let termsAcceptedAt = 0;
+    let termsOpenedFromCheckout = false;
+    let emailVerifyState = { email: '', verified: false, token: '', expiresAt: 0, cooldownUntil: 0, otpRequested: false };
+    let emailOtpCooldownTimer = null;
+    let pendingOnePaySession = null;
     let quickRebookReturnStep = null;
     let lastConflictTables = [];
     let mapRafPending = false;
@@ -2561,16 +2592,16 @@
     let activeOrderUnsub = null;
     let activeOrderCountdownTimer = null;
     const CHECKOUT_HOLD_STORAGE_KEY = 'columbo_checkout_hold_v1';
-    let activeCheckoutHold = null; // { holdToken, holdKey, date, tables, holdUntil }
+    const ONEPAY_RETURN_STORAGE_KEY = 'columbo_onepay_pending_v1';
+    let activeCheckoutHold = null; // { holdToken, holdKey, date, timeFrame, timeFrames, arrivalTime, tables, holdUntil }
     let checkoutHoldTimer = null;
     let checkoutHoldUnsub = null;
     let checkoutHoldExpiredBannerVisible = false;
     let isAcquiringHold = false;
     let selectedFbCategory = 'all';
     let depositPercent = 100;
-    let paymentMethod = 'card';
+    let paymentMethod = 'onepay_intl';
     let appliedPromo = null;
-    let authMode = 'login';
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
     let calSelectedDate = state.selectedDate;
@@ -2688,29 +2719,6 @@
       return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    async function hashLocalPassword(salt, password) {
-      const enc = new TextEncoder();
-      if (window.crypto && window.crypto.subtle) {
-        const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-        const bits = await crypto.subtle.deriveBits(
-          { name: 'PBKDF2', salt: enc.encode(`${salt}:columbo-member-v1`), iterations: 50000, hash: 'SHA-256' },
-          keyMaterial,
-          256
-        );
-        return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-      return '';
-    }
-
-    function sanitizeUserForSession(u) {
-      if (!u || typeof u !== 'object') return null;
-      const copy = { ...u };
-      delete copy.pass;
-      delete copy.passHash;
-      delete copy.passSalt;
-      return copy;
-    }
-
     function loadState() {
       const def = createDefaultState();
       try {
@@ -2723,15 +2731,8 @@
         if (!Array.isArray(merged.fbAddons) || !merged.fbAddons.length) merged.fbAddons = def.fbAddons;
         if (!merged.reservationsByDate) merged.reservationsByDate = def.reservationsByDate;
         if (!Array.isArray(merged.bookings)) merged.bookings = [];
-        if (!Array.isArray(merged.registeredUsers)) merged.registeredUsers = [];
-        // Strip any legacy plaintext passwords from persisted storage
-        merged.registeredUsers = merged.registeredUsers.map(u => {
-          if (!u || typeof u !== 'object') return u;
-          const cleaned = { ...u };
-          delete cleaned.pass;
-          return cleaned;
-        });
-        merged.currentUser = sanitizeUserForSession(merged.currentUser);
+        delete merged.currentUser;
+        delete merged.registeredUsers;
         if (merged.selectedDate < getTodayIso()) merged.selectedDate = getTodayIso();
         if (!['A', 'B', 'C'].includes(merged.selectedTimeFrame) || isFrameEndedForDate(merged.selectedDate, merged.selectedTimeFrame)) {
           merged.selectedTimeFrame = getDefaultFrameForDate(merged.selectedDate);
@@ -2744,16 +2745,9 @@
 
     function saveState() {
       try {
-        const safeState = {
-          ...state,
-          currentUser: sanitizeUserForSession(state.currentUser),
-          registeredUsers: (state.registeredUsers || []).map(u => {
-            if (!u || typeof u !== 'object') return u;
-            const cleaned = { ...u };
-            delete cleaned.pass;
-            return cleaned;
-          })
-        };
+        const safeState = { ...state };
+        delete safeState.currentUser;
+        delete safeState.registeredUsers;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(safeState));
       } catch (e) {}
     }
@@ -2903,7 +2897,7 @@
       const list = document.getElementById('phoneCodeList');
       if (!list) return;
       const q = (query || '').trim().toLowerCase();
-      const cur = document.getElementById('profPhoneCode')?.value || '+84';
+      const cur = document.getElementById('ckPhoneCode')?.value || '+84';
       const filtered = WORLD_COUNTRIES.filter(c =>
         c.name.toLowerCase().includes(q) ||
         c.code.toLowerCase().includes(q) ||
@@ -2921,7 +2915,7 @@
       const list = document.getElementById('nationalityList');
       if (!list) return;
       const q = (query || '').trim().toLowerCase();
-      const cur = document.getElementById('profNationality')?.value || '';
+      const cur = document.getElementById('ckNationality')?.value || '';
       const filtered = WORLD_COUNTRIES.filter(c =>
         c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
       );
@@ -2934,17 +2928,22 @@
     }
 
     function selectPhoneCode(code, dial) {
-      document.getElementById('profPhoneCode').value = dial;
-      document.getElementById('phoneCodeDisplay').textContent = `${code} ${dial}`;
+      const inp = document.getElementById('ckPhoneCode');
+      const disp = document.getElementById('phoneCodeDisplay');
+      if (inp) inp.value = dial;
+      if (disp) disp.textContent = `${code} ${dial}`;
       closeCountryDropdowns();
     }
 
     function selectNationality(name) {
-      document.getElementById('profNationality').value = name;
+      const inp = document.getElementById('ckNationality');
       const disp = document.getElementById('nationalityDisplay');
-      disp.textContent = name;
-      disp.classList.remove('text-slate-400');
-      disp.classList.add('text-slate-900');
+      if (inp) inp.value = name;
+      if (disp) {
+        disp.textContent = name;
+        disp.classList.remove('text-slate-400');
+        disp.classList.add('text-slate-900');
+      }
       closeCountryDropdowns();
     }
 
@@ -2994,17 +2993,6 @@
       if (!e.target.closest('#phoneCodePanel') && !e.target.closest('#phoneCodeTrigger') &&
           !e.target.closest('#nationalityPanel') && !e.target.closest('#nationalityTrigger')) {
         closeCountryDropdowns();
-      }
-      if (!e.target.closest('#globalDatePickerPanel') &&
-          !e.target.closest('#dateTriggerDesktop') &&
-          !e.target.closest('#dateTriggerMobile') &&
-          !e.target.closest('#frameTriggerDesktop') &&
-          !e.target.closest('#frameTriggerMobile')) {
-        closeGlobalDatePicker();
-      }
-      if (!e.target.closest('#dobDatePickerPanel') &&
-          !e.target.closest('#dobTriggerBtn')) {
-        closeDobDatePicker();
       }
       if (!e.target.closest('#occasionDropdownWrap')) {
         closeOccasionDropdown();
@@ -3113,7 +3101,6 @@
       if (ev) ev.stopPropagation();
       hideMapTableHoverCard();
       closeCountryDropdowns();
-      closeDobDatePicker();
       closeOccasionDropdown();
 
       const targetDate = preselectDate && preselectDate >= getTodayIso() ? preselectDate : state.selectedDate;
@@ -3128,8 +3115,7 @@
       }
 
       renderDateFrameModal();
-      document.getElementById('globalDatePickerBackdrop')?.classList.remove('hidden');
-      document.getElementById('globalDatePickerPanel')?.classList.remove('hidden');
+      document.getElementById('globalDatePickerModal')?.classList.remove('hidden');
     }
 
     function toggleGlobalDatePicker(triggerId, ev) {
@@ -3143,8 +3129,7 @@
     }
 
     function closeGlobalDatePicker() {
-      document.getElementById('globalDatePickerPanel')?.classList.add('hidden');
-      document.getElementById('globalDatePickerBackdrop')?.classList.add('hidden');
+      document.getElementById('globalDatePickerModal')?.classList.add('hidden');
       calPendingAfterConfirm = false;
     }
 
@@ -3155,7 +3140,7 @@
         if (res && res.date === dateIso && res.byFrame) {
           if (!state.reservationsByDate) state.reservationsByDate = {};
           state.reservationsByDate[dateIso] = res.byFrame;
-          if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2 && pendingDpDate === dateIso) {
+          if (!document.getElementById('globalDatePickerModal')?.classList.contains('hidden') && dfModalStep === 2 && pendingDpDate === dateIso) {
             renderDateFrameStep2();
           }
         }
@@ -3195,6 +3180,7 @@
       state.selectedTimeFrame = frameId;
       if (dateChanged || frameChanged) {
         selectedArrivalTime = '';
+        extendNextFrame = false;
         arrivalDropdownOpen = false;
       }
       dateStripStart = dateIso;
@@ -3313,239 +3299,6 @@
     }
 
     // =========================================================================
-    // 5B. MODERN SYNCHRONIZED DOB PICKER (DAY / MONTH / YEAR VIEWS)
-    // =========================================================================
-    function syncDobDisplay(isoVal) {
-      const inp = document.getElementById('profDob');
-      const disp = document.getElementById('dobDisplay');
-      const val = (isoVal !== undefined ? isoVal : (inp ? inp.value : '')) || '';
-      if (inp && isoVal !== undefined) inp.value = val;
-      if (!disp) return;
-      if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-        disp.textContent = formatDisplayDate(val);
-        disp.classList.remove('text-slate-400');
-        disp.classList.add('text-slate-900');
-      } else {
-        disp.textContent = I18N[state.lang].profDobPh;
-        disp.classList.remove('text-slate-900');
-        disp.classList.add('text-slate-400');
-      }
-    }
-
-    function toggleDobDatePicker(ev) {
-      if (ev) ev.stopPropagation();
-      const panel = document.getElementById('dobDatePickerPanel');
-      const trigger = document.getElementById('dobTriggerBtn');
-      if (!panel || !trigger) return;
-
-      closeCountryDropdowns();
-      closeGlobalDatePicker();
-
-      if (!panel.classList.contains('hidden')) {
-        closeDobDatePicker();
-        return;
-      }
-
-      const curVal = document.getElementById('profDob')?.value || '';
-      const todayY = new Date().getFullYear();
-      if (curVal && /^\d{4}-\d{2}-\d{2}$/.test(curVal)) {
-        const [y, m, d] = curVal.split('-').map(Number);
-        dobDpYear = y;
-        dobDpMonth = Math.max(0, Math.min(11, m - 1));
-        dobDpDay = Math.max(1, Math.min(31, d || 1));
-        dobDpMode = 'day';
-      } else {
-        dobDpYear = Math.min(todayY - 22, 2000);
-        dobDpMonth = 0;
-        dobDpDay = 1;
-        dobDpMode = 'day';
-      }
-      dobDpYearPageStart = Math.floor(dobDpYear / 12) * 12;
-      renderDobDpBody();
-
-      const backdrop = document.getElementById('dobDatePickerBackdrop');
-      panel.style.left = '50%';
-      panel.style.top = '50%';
-      panel.style.transform = 'translate(-50%, -50%)';
-      backdrop?.classList.remove('hidden');
-      panel.classList.remove('hidden');
-    }
-
-    function closeDobDatePicker() {
-      document.getElementById('dobDatePickerPanel')?.classList.add('hidden');
-      document.getElementById('dobDatePickerBackdrop')?.classList.add('hidden');
-    }
-
-    function setDobDpMode(mode) {
-      dobDpMode = mode;
-      if (dobDpMode === 'year') {
-        dobDpYearPageStart = Math.floor(dobDpYear / 12) * 12;
-      }
-      renderDobDpBody();
-    }
-
-    function shiftDobDpNav(delta) {
-      const todayY = new Date().getFullYear();
-      if (dobDpMode === 'year') {
-        const nextStart = dobDpYearPageStart + delta * 12;
-        if (nextStart + 11 < 1920 || nextStart > todayY) return;
-        dobDpYearPageStart = nextStart;
-      } else if (dobDpMode === 'month') {
-        const nextY = dobDpYear + delta;
-        if (nextY < 1920 || nextY > todayY) return;
-        dobDpYear = nextY;
-      } else {
-        const d = new Date(dobDpYear, dobDpMonth + delta, 1);
-        if (d.getFullYear() < 1920 || d.getFullYear() > todayY) return;
-        dobDpYear = d.getFullYear();
-        dobDpMonth = d.getMonth();
-      }
-      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
-      if (dobDpDay > maxD) dobDpDay = maxD;
-      renderDobDpBody();
-    }
-
-    function selectDobYear(y) {
-      dobDpYear = Number(y);
-      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
-      if (dobDpDay > maxD) dobDpDay = maxD;
-      dobDpMode = 'month';
-      renderDobDpBody();
-    }
-
-    function selectDobMonth(m) {
-      dobDpMonth = Number(m);
-      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
-      if (dobDpDay > maxD) dobDpDay = maxD;
-      dobDpMode = 'day';
-      renderDobDpBody();
-    }
-
-    function selectDobDayDraft(dayNum) {
-      const d = Number(dayNum);
-      if (!d) return;
-      const iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      if (iso > getTodayIso()) return;
-      dobDpDay = d;
-      renderDobDpBody();
-    }
-
-    function confirmDobDate() {
-      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
-      const safeDay = Math.max(1, Math.min(maxD, dobDpDay || 1));
-      let iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
-      const todayIso = getTodayIso();
-      if (iso > todayIso) iso = todayIso;
-      syncDobDisplay(iso);
-      closeDobDatePicker();
-    }
-
-    function clearDobDate() {
-      syncDobDisplay('');
-      closeDobDatePicker();
-    }
-
-    function renderDobDpBody() {
-      const t = I18N[state.lang];
-      const dBtn = document.getElementById('dobDpDayBtn');
-      const mBtn = document.getElementById('dobDpMonthBtn');
-      const yBtn = document.getElementById('dobDpYearBtn');
-      const dTxt = document.getElementById('dobDpDayBtnText');
-      const mTxt = document.getElementById('dobDpMonthBtnText');
-      const yTxt = document.getElementById('dobDpYearBtnText');
-      const wdRow = document.getElementById('dobDpWeekdays');
-      const grid = document.getElementById('dobDpBodyGrid');
-      const clearBtn = document.getElementById('btnDobDpClear');
-      const confirmBtn = document.getElementById('btnDobDpConfirm');
-      if (!grid) return;
-
-      const maxD = new Date(dobDpYear, dobDpMonth + 1, 0).getDate();
-      if (dobDpDay > maxD) dobDpDay = maxD;
-
-      const enShortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      if (dTxt) dTxt.textContent = state.lang === 'en' ? `Day ${String(dobDpDay).padStart(2, '0')}` : `Ngày ${String(dobDpDay).padStart(2, '0')}`;
-      if (mTxt) mTxt.textContent = state.lang === 'en' ? enShortMonths[dobDpMonth] : `Thg ${dobDpMonth + 1}`;
-      if (yTxt) yTxt.textContent = String(dobDpYear);
-      if (dBtn) {
-        dBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'day' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-slate-900'}`;
-      }
-      if (mBtn) {
-        mBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'month' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-slate-900'}`;
-      }
-      if (yBtn) {
-        yBtn.className = `px-2 py-1.5 rounded-xl border font-outfit font-extrabold text-[11px] transition flex items-center gap-0.5 whitespace-nowrap ${dobDpMode === 'year' ? 'bg-slate-900 text-[#FDE68A] border-slate-900' : 'bg-[#FAF6EE] hover:bg-[#FEF9EC] border-[#E6DAC6] text-[#9E720C]'}`;
-      }
-      if (clearBtn) clearBtn.textContent = t.dobClearBtn;
-      if (confirmBtn) confirmBtn.textContent = t.dobConfirmBtn;
-
-      const todayIso = getTodayIso();
-      const todayY = new Date().getFullYear();
-      const todayM = new Date().getMonth();
-
-      if (dobDpMode === 'year') {
-        if (wdRow) wdRow.classList.add('hidden');
-        grid.className = 'grid grid-cols-3 gap-1.5';
-        let html = '';
-        for (let y = dobDpYearPageStart; y < dobDpYearPageStart + 12; y++) {
-          const isDisabled = y > todayY || y < 1920;
-          const isSel = y === dobDpYear;
-          html += `
-            <button type="button" ${isDisabled ? 'disabled' : `onclick="selectDobYear(${y})"`}
-              class="dp-day-btn h-10 rounded-xl border font-outfit font-extrabold text-xs flex items-center justify-center ${isDisabled ? 'opacity-25 cursor-not-allowed text-slate-400 border-transparent' : isSel ? 'is-selected border-slate-900' : 'text-slate-800 border-slate-100 bg-[#FAF6EE]/50'}">
-              ${y}
-            </button>
-          `;
-        }
-        grid.innerHTML = html;
-        return;
-      }
-
-      if (dobDpMode === 'month') {
-        if (wdRow) wdRow.classList.add('hidden');
-        grid.className = 'grid grid-cols-3 gap-1.5';
-        let html = '';
-        for (let m = 0; m < 12; m++) {
-          const isFuture = dobDpYear > todayY || (dobDpYear === todayY && m > todayM);
-          const isSel = m === dobDpMonth;
-          const lbl = state.lang === 'en' ? enShortMonths[m] : `Thg ${m + 1}`;
-          html += `
-            <button type="button" ${isFuture ? 'disabled' : `onclick="selectDobMonth(${m})"`}
-              class="dp-day-btn h-10 rounded-xl border font-outfit font-extrabold text-xs flex items-center justify-center ${isFuture ? 'opacity-25 cursor-not-allowed text-slate-400 border-transparent' : isSel ? 'is-selected border-slate-900' : 'text-slate-800 border-slate-100 bg-[#FAF6EE]/50'}">
-              ${lbl}
-            </button>
-          `;
-        }
-        grid.innerHTML = html;
-        return;
-      }
-
-      // Day view
-      if (wdRow) {
-        wdRow.classList.remove('hidden');
-        wdRow.innerHTML = t.weekdays.map(w => `<div>${escHtml(w)}</div>`).join('');
-      }
-      grid.className = 'grid grid-cols-7 gap-1';
-      const firstDay = new Date(dobDpYear, dobDpMonth, 1).getDay();
-      const offset = (firstDay + 6) % 7;
-      const daysInMonth = maxD;
-      let html = '';
-      for (let i = 0; i < offset; i++) html += `<div></div>`;
-      for (let d = 1; d <= daysInMonth; d++) {
-        const iso = `${dobDpYear}-${String(dobDpMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const isFuture = iso > todayIso;
-        const isSel = d === dobDpDay;
-        const isToday = iso === todayIso;
-        html += `
-          <button type="button" ${isFuture ? 'disabled' : `onclick="selectDobDayDraft(${d})"`}
-            class="dp-day-btn h-9 rounded-xl border border-transparent font-outfit font-extrabold text-xs flex items-center justify-center ${isFuture ? 'opacity-25 cursor-not-allowed text-slate-400' : 'text-slate-800'} ${isSel ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}">
-            ${d}
-          </button>
-        `;
-      }
-      grid.innerHTML = html;
-    }
-
-    // =========================================================================
     // 6. LANGUAGE TOGGLE & UI TRANSLATION SYNC
     // =========================================================================
     function localizeDynamicText(raw, lang) {
@@ -3559,6 +3312,9 @@
         'Áp dụng cho tất cả các khu vực khi thanh toán trước.': 'Valid across all zones for prepaid online bookings.',
         'Happy Hour Hoàng Hôn (-15%)': 'Sunset Happy Hour (-15%)',
         'Áp dụng cho nhóm từ 4 khách đặt bàn VIP Pool.': 'Valid for groups of 4+ guests reserving VIP Pool tables.',
+        'Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ. Bạn có thể đặt 2 khung giờ liên tiếp (ví dụ: Khung B và Khung C). Nếu muốn đặt nhiều bàn, vui lòng liên hệ hotline +84 901 896 969 để được hỗ trợ.': 'Each booking applies to 1 table for 1 time frame. You may book 2 consecutive frames (e.g., Frame B and Frame C). To book multiple tables, please contact hotline +84 901 896 969 for assistance.',
+        'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.': 'Table deposit is 100% credited towards your bill on the same day, non-refundable; any spend above it is settled directly at the club.',
+        'Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.': 'Please arrive within 30 minutes of your scheduled time — call hotline +84 901 896 969 if you are running late.',
         'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.': 'Minimum Spend is 100% redeemable on food and beverages on the same day.',
         'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.': 'Reserved tables are held for up to 30 minutes past your expected check-in time.',
         'Hủy bàn miễn phí trước 24 giờ; sau thời gian này tiền cọc được bảo lưu đổi ngày 1 lần.': 'Free cancellation up to 24 hours prior; after that, deposits may be rescheduled once.',
@@ -3567,10 +3323,7 @@
       const enToVi = {
         'TONIGHT LIVE': 'SỰ KIỆN TỐI NAY',
         'Sunset General Entry (16:00 - 23:00)': 'Vé Phổ Thông Hoàng Hôn (16:00 - 23:00)',
-        'VIP Fast-Track & Pool Access': 'Vé VIP Vào Nhanh & Hồ Bơi',
-        'Male': 'Nam',
-        'Female': 'Nữ',
-        'Other': 'Khác'
+        'VIP Fast-Track & Pool Access': 'Vé VIP Vào Nhanh & Hồ Bơi'
       };
       if (lang === 'en') return viToEn[raw] || raw;
       return enToVi[raw] || raw;
@@ -3587,8 +3340,7 @@
       renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
-      updateAuthHeaderUI();
-      if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden')) renderDateFrameModal();
+      if (!document.getElementById('globalDatePickerModal')?.classList.contains('hidden')) renderDateFrameModal();
       if (!document.getElementById('menuModal')?.classList.contains('hidden')) renderMenuModalContent();
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
         if (checkoutStep === 1) renderCheckoutStep1();
@@ -3597,14 +3349,11 @@
       }
       if (!document.getElementById('calendarModal')?.classList.contains('hidden')) renderCalendarModal();
       if (!document.getElementById('privacyModal')?.classList.contains('hidden')) openPrivacyModal();
+      if (!document.getElementById('termsModal')?.classList.contains('hidden')) renderTermsModalContent();
       if (!document.getElementById('infoModal')?.classList.contains('hidden') && activeInfoModalType) {
         if (activeInfoModalType === 'tickets') openTicketsModal();
         else if (activeInfoModalType === 'events') openEventsModal();
         else if (activeInfoModalType === 'pricing') openPricingModal();
-      }
-      if (!document.getElementById('authModal')?.classList.contains('hidden')) {
-        if (!document.getElementById('authGuestView')?.classList.contains('hidden')) switchAuthMode(authMode);
-        if (!document.getElementById('authProfileView')?.classList.contains('hidden')) openProfileSummaryView();
       }
       setTimeout(() => document.body.classList.remove('is-lang-switching'), 160);
     }
@@ -3644,58 +3393,36 @@
         stepper3: t.step3Lbl,
         lblMinSpendTracker: t.minSpendTracker,
         btnStep1Skip: t.step1Skip,
-        lblGuestInfoHead: t.guestInfoHead,
+        lblGuestInfoHead: state.lang === 'en' ? '1. Guest Information & Email Verification' : '1. Thông tin khách hàng & Xác thực Email',
         lblCkName: t.ckName,
+        lblCkNationality: t.ckNationalityLbl,
         lblCkPhone: t.ckPhone,
-        lblCkEmail: t.ckEmail,
+        lblCkEmail: state.lang === 'en' ? 'Email for Verification & QR Pass *' : 'Email xác thực & nhận vé QR *',
         lblCkOccasion: t.ckOccasion,
-        lblPayMethodHead: t.payMethodHead,
-        lblCardGatewayNote: t.cardGatewayNote,
-        btnFillTestCard: t.fillTestCard,
-        lblQrGuide: t.qrGuide,
-        lblWalletGuide: t.walletGuide,
-        lblAgreeTerms: t.agreeTerms,
+        emailVerifiedBadge: t.emailVerifiedBadge,
+        emailOtpGuideTxt: t.emailOtpGuide,
+        btnVerifyEmailOtp: t.emailVerifyOtpBtn,
+        lblPayMethodHead: t.onepayHead,
+        lblOnepayEmailGate: t.onepayGateMsg,
+        lblPmIntl: t.onepayPmIntl,
+        lblPmDomestic: t.onepayPmDomestic,
+        lblPmQr: t.onepayPmQr,
+        lblOnepayDescTitle: t.onepayDescTitle,
+        lblOnepayDescSub: t.onepayDescSub,
+        lblAgreeTermsPrefix: t.agreeTermsPrefix,
+        lblAgreeTermsLink: t.agreeTermsLink,
+        lblAgreeTermsSuffix: t.agreeTermsSuffix,
         btnSidebarPrivacy: t.privacyLink,
-        lblAgreePrivacyPrefix: t.agreePrivacyPrefix,
-        lblAgreePrivacyLink: t.agreePrivacyLink,
-        lblAgreePrivacySuffix: t.agreePrivacySuffix,
-        lblAuthPrivacyPrefix: t.authPrivacyPrefix,
-        lblAuthPrivacyLink: t.agreePrivacyLink,
-        lblAuthPrivacySuffix: t.authPrivacySuffix,
-        btnAuthFooterPrivacy: t.privacyLink,
         btnPrivacyClose: t.privacyCloseBtn,
         lblOrderSumHead: t.orderSumHead,
         btnApplyPromo: t.applyPromo,
         btnStep2Back: t.step2Back,
-        btnConfirmPay: t.confirmPay,
+        btnConfirmPay: t.onepayPayBtn,
         qrSuccessTitle: t.qrSuccessTitle,
         qrSuccessSub: t.qrSuccessSub,
         btnQrDone: t.qrDone,
-        authModalTitle: t.authTitle,
-        authModalSub: t.authSub,
-        btnGoogleTxt: t.btnGoogle,
-        btnMetaTxt: t.btnMeta,
-        lblOrEmail: t.orEmail,
-        tabAuthLogin: t.tabLogin,
-        tabAuthReg: t.tabReg,
-        lblMyBookingsTitle: t.myBookingsTitle,
-        btnAuthLogout: t.logoutBtn,
-        lblProfFirstName: t.profFirstName,
-        lblProfLastName: t.profLastName,
-        lblProfGender: t.profGender,
-        btnGenderMale: t.genderMale,
-        btnGenderFemale: t.genderFemale,
-        btnGenderOther: t.genderOther,
-        lblProfHeroTitle: t.profHeroTitle,
-        lblProfHeroSub: t.profHeroSub,
-        lblProfVerified: t.profVerified,
-        lblProfDob: t.profDob,
-        lblProfEmail: t.profEmail,
-        lblProfPhone: t.profPhone,
-        lblProfNationality: t.profNationality,
-        btnProfSave: t.profSaveBtn,
-        btnEditProfile: t.profEditBtn,
-        btnViewMyPassesFromOnboard: t.myPassesShortcut,
+        termsModalTitle: t.termsModalTitle,
+        termsModalSub: t.termsModalSub,
         quickRebookBannerTitle: t.quickRebookTitle,
         quickRebookBannerDesc: t.quickRebookDesc,
         btnCancelQuickRebook: t.quickRebookCancel,
@@ -3709,15 +3436,9 @@
       });
       renderOccasionDropdown();
       const placeholders = {
-        profFirstName: t.profFirstNamePh,
-        profLastName: t.profLastNamePh,
-        profPhoneNumber: t.profPhonePh,
         ckName: t.ckNamePh,
+        ckEmailOtp: t.emailOtpPh,
         promoCodeInput: t.promoPh,
-        authNameInput: t.authNamePh,
-        authPhoneInput: t.authPhonePh,
-        authEmailInput: t.authEmailPh,
-        authPassInput: t.authPassPh,
         phoneCodeSearch: t.phoneSearchPh,
         nationalitySearch: t.natSearchPh
       };
@@ -3731,16 +3452,12 @@
       if (zIn) { zIn.title = t.zoomInLbl; zIn.setAttribute('aria-label', t.zoomInLbl); }
       if (zOut) { zOut.title = t.zoomOutLbl; zOut.setAttribute('aria-label', t.zoomOutLbl); }
       if (zRes) { zRes.title = t.resetViewLbl; zRes.setAttribute('aria-label', t.resetViewLbl); }
-      const natVal = document.getElementById('profNationality')?.value;
+      const natVal = document.getElementById('ckNationality')?.value;
       const natDisp = document.getElementById('nationalityDisplay');
       if (natDisp && !natVal) natDisp.textContent = t.profNationalityPh;
-      const authSubmitBtn = document.getElementById('btnEmailAuthSubmit');
-      if (authSubmitBtn) authSubmitBtn.textContent = authMode === 'register' ? t.tabReg : t.tabLogin;
-      syncDobDisplay();
-      if (!document.getElementById('dobDatePickerPanel')?.classList.contains('hidden')) {
-        renderDobDpBody();
-      }
       applyFbOrderingPolicyUI();
+      if (typeof syncEmailVerificationUI === 'function') syncEmailVerificationUI();
+      if (typeof syncTermsCheckboxUI === 'function') syncTermsCheckboxUI();
       if (typeof renderCheckoutHoldUI === 'function') renderCheckoutHoldUI();
     }
 
@@ -4049,6 +3766,7 @@
       selectedTableId = tableId;
       if (prevId !== tableId) {
         arrivalDropdownOpen = false;
+        extendNextFrame = false;
       }
       galleryIdx = 0;
       dateStripStart = state.selectedDate;
@@ -4261,6 +3979,7 @@
       }
       state.selectedTimeFrame = frameId;
       selectedArrivalTime = '';
+      extendNextFrame = false;
       arrivalDropdownOpen = false;
       saveState();
       syncDateDisplays();
@@ -4371,6 +4090,50 @@
         `;
       }).join('');
 
+      const nextFrameId = getNextConsecutiveFrameId(state.selectedTimeFrame);
+      const nextFrameMeta = nextFrameId ? getFrameMeta(nextFrameId) : null;
+      const nextFrameAv = nextFrameId ? getTableFrameAvailability(tb.id, state.selectedDate, nextFrameId) : null;
+      const canExtendNext = Boolean(isAvail && nextFrameId && (nextFrameAv === 'available' || nextFrameAv === 'held_by_me'));
+      if (!canExtendNext && extendNextFrame) extendNextFrame = false;
+      const selectedFramesList = getSelectedFramesList(tb.id, state.selectedDate);
+      const totalDepositForSelection = pricing.depositPrice * selectedFramesList.length;
+      const usageInfo = selectedArrivalTime ? computeTableUsageInfo(selectedArrivalTime, selectedFramesList) : null;
+
+      const extendNextFrameHtml = canExtendNext && nextFrameMeta ? `
+        <button type="button" onclick="toggleExtendNextFrame(event)"
+          class="w-full px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition ${extendNextFrame ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-[#FEF9EC]/80 hover:bg-[#FEF9EC] text-slate-800 border-[#E5CFA0]'}">
+          <div class="min-w-0">
+            <div class="text-[11.5px] font-extrabold truncate">${extendNextFrame ? '✓ ' : '+ '}${escHtml(t.extendNextFrameLbl(state.lang === 'en' ? nextFrameMeta.labelEn : nextFrameMeta.labelVi, nextFrameMeta.range))}</div>
+            <div class="text-[10.5px] font-semibold mt-0.5 ${extendNextFrame ? 'text-amber-200/85' : 'text-[#9E720C]'}">${escHtml(t.extendNextFrameSub(nextFrameMeta.endTime))}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${extendNextFrame ? 'bg-emerald-500 text-white' : 'bg-white text-[#9E720C] border border-[#E5CFA0]'}">+${escHtml(formatMoney(pricing.depositPrice))}</span>
+        </button>
+      ` : '';
+
+      const usageCardHtml = usageInfo ? `
+        <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            <div class="min-w-0 space-y-1">
+              <div class="font-outfit font-extrabold text-[13px] text-slate-900">${escHtml(t.usageDepositTitle(formatMoney(totalDepositForSelection)))}</div>
+              <p class="text-[11px] text-slate-600 leading-relaxed">${escHtml(t.usageDepositDesc)}</p>
+            </div>
+          </div>
+          <div class="pl-10 space-y-1.5">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-extrabold">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>
+              <span>${escHtml(t.usageDurationPill(usageInfo.durationLabel))}</span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              ${escHtml(t.usageDurationSub(usageInfo.arrivalTime, usageInfo.endTime))}
+              <button type="button" onclick="openTermsModal(false)" class="font-extrabold text-slate-800 underline underline-offset-2 hover:text-[#9E720C] ml-0.5">${escHtml(t.usageReadPolicyBtn)}</button>
+            </p>
+          </div>
+        </div>
+      ` : '';
+
       const arrivalIcon = getArrivalIconSvg(activeFrame.icon);
       const arrivalSectionHtml = isAvail ? `
         <div class="arrival-dd-wrap space-y-1.5 pt-0.5">
@@ -4405,6 +4168,8 @@
               </div>
             ` : ''}
           </div>
+          ${extendNextFrameHtml}
+          ${usageCardHtml}
         </div>
       ` : '';
 
@@ -4493,7 +4258,7 @@
                   const shortD = `${parts[2]}/${parts[1]}`;
                   const dotCol = anyAvail ? 'bg-emerald-500' : curFrameSt === 'holding' ? 'bg-amber-400' : 'bg-slate-400';
                   return `
-                    <button type="button" data-date-iso="${escHtml(dIso)}" onclick="selectStripDate(this.dataset.dateIso)" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
+                    <button type="button" data-date-iso="${escHtml(dIso)}" onclick="selectStripDate(this.dataset.dateIso, event)" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
                       <div class="text-[9px] font-semibold uppercase ${isCur ? 'text-amber-200/80' : 'text-slate-400'}">${escHtml(wdLbl)}</div>
                       <div class="font-outfit text-[11px] font-bold leading-tight mt-0.5">${escHtml(shortD)}</div>
                       <span class="inline-block w-1.5 h-1.5 rounded-full ${dotCol} mt-1"></span>
@@ -4527,10 +4292,16 @@
                 ${escHtml(t.addToCart)}
               </button>
             `) : `
-              <button type="button" disabled class="w-full py-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs uppercase tracking-wider cursor-not-allowed">
-                ${escHtml(curAv === 'ended' ? t.dfEnded : t.soldOutBtn)}
+              <button type="button" disabled class="w-full py-3.5 rounded-2xl ${curAv === 'holding' ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-slate-100 border border-slate-200 text-slate-500'} font-bold text-xs uppercase tracking-wider cursor-not-allowed">
+                ${escHtml(curAv === 'ended' ? t.frameEndedBtn : curAv === 'holding' ? t.holdingFrameBtn : t.soldOutFrameBtn)}
               </button>
             `}
+
+            <!-- 1-Table Policy Micro-Notice -->
+            <div class="text-[10.5px] text-slate-500 font-medium text-center leading-relaxed pt-0.5">
+              ${escHtml(t.singleTablePolicyHint)}
+              <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] hover:underline whitespace-nowrap">+84 901 896 969</a>.
+            </div>
           </div>
         </div>
       `;
@@ -4550,14 +4321,12 @@
     // 8B. FINNS-STYLE 10-MINUTE CHECKOUT TABLE SOFT-LOCK ENGINE
     // =========================================================================
     function isTableHeldByMe(tableId, dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
-      return Boolean(
-        activeCheckoutHold &&
-        activeCheckoutHold.date === dateIso &&
-        (activeCheckoutHold.timeFrame || 'B') === frameId &&
-        activeCheckoutHold.holdUntil > Date.now() &&
-        Array.isArray(activeCheckoutHold.tables) &&
-        activeCheckoutHold.tables.includes(tableId)
-      );
+      if (!activeCheckoutHold || activeCheckoutHold.date !== dateIso || activeCheckoutHold.holdUntil <= Date.now()) return false;
+      if (!Array.isArray(activeCheckoutHold.tables) || !activeCheckoutHold.tables.includes(tableId)) return false;
+      const heldFrames = Array.isArray(activeCheckoutHold.timeFrames) && activeCheckoutHold.timeFrames.length
+        ? activeCheckoutHold.timeFrames
+        : [activeCheckoutHold.timeFrame || 'B'];
+      return heldFrames.includes(frameId);
     }
 
     function saveCheckoutHoldToStorage() {
@@ -4615,8 +4384,11 @@
         const remainMs = Math.max(0, activeCheckoutHold.holdUntil - Date.now());
         const cdStr = formatCountdownMs(remainMs);
         const isUrgent = remainMs <= 2 * 60 * 1000;
+        const heldFramesArr = Array.isArray(activeCheckoutHold.timeFrames) && activeCheckoutHold.timeFrames.length
+          ? activeCheckoutHold.timeFrames
+          : (activeCheckoutHold.timeFrame ? [activeCheckoutHold.timeFrame] : []);
         const tablesStr = activeCheckoutHold.tables.join(', ')
-          + (activeCheckoutHold.timeFrame ? ` (${getFrameLabel(activeCheckoutHold.timeFrame)}${activeCheckoutHold.arrivalTime ? ` • ${activeCheckoutHold.arrivalTime}` : ''})` : '');
+          + (heldFramesArr.length ? ` (${formatFramesLabel(heldFramesArr)}${activeCheckoutHold.arrivalTime ? ` • ${activeCheckoutHold.arrivalTime}` : ''})` : '');
 
         if (modalBanner) {
           const showInModal = checkoutStep !== 3;
@@ -4669,15 +4441,19 @@
     function handleCheckoutHoldExpired() {
       const expiredTables = activeCheckoutHold?.tables ? [...activeCheckoutHold.tables] : [];
       const expiredDate = activeCheckoutHold?.date || state.selectedDate;
-      const expiredFrame = activeCheckoutHold?.timeFrame || state.selectedTimeFrame;
+      const expiredFrames = Array.isArray(activeCheckoutHold?.timeFrames) && activeCheckoutHold.timeFrames.length
+        ? activeCheckoutHold.timeFrames
+        : [activeCheckoutHold?.timeFrame || state.selectedTimeFrame];
       const expiredToken = activeCheckoutHold?.holdToken;
       if (expiredToken && convexClient && convexApi) {
         convexClient.mutation(convexApi.bookings.releaseTableHold, { holdToken: expiredToken }).catch(() => {});
       }
       expiredTables.forEach(tid => {
-        if (getTableStatus(tid, expiredDate, expiredFrame) === 'holding') {
-          setTableStatus(tid, 'available', expiredDate, expiredFrame);
-        }
+        expiredFrames.forEach(f => {
+          if (getTableStatus(tid, expiredDate, f) === 'holding') {
+            setTableStatus(tid, 'available', expiredDate, f);
+          }
+        });
       });
       cartTables = cartTables.filter(id => !expiredTables.includes(id));
       checkoutIdempotencyKey = '';
@@ -4736,6 +4512,7 @@
           activeCheckoutHold.holdUntil = live.holdUntil;
           activeCheckoutHold.tables = [...live.tableCodes];
           if (live.timeFrame) activeCheckoutHold.timeFrame = live.timeFrame;
+          if (Array.isArray(live.timeFrames) && live.timeFrames.length) activeCheckoutHold.timeFrames = [...live.timeFrames];
           if (live.arrivalTime) activeCheckoutHold.arrivalTime = live.arrivalTime;
           cartTables = [...live.tableCodes];
           saveCheckoutHoldToStorage();
@@ -4750,16 +4527,21 @@
       const held = activeCheckoutHold;
       const heldTables = held?.tables ? [...held.tables] : [...cartTables];
       const heldDate = held?.date || state.selectedDate;
-      const heldFrame = held?.timeFrame || state.selectedTimeFrame;
+      const heldFrames = Array.isArray(held?.timeFrames) && held.timeFrames.length
+        ? held.timeFrames
+        : [held?.timeFrame || state.selectedTimeFrame];
       const token = held?.holdToken;
 
       clearCheckoutHoldLocal(false);
       cartTables = [];
+      extendNextFrame = false;
       checkoutIdempotencyKey = '';
       heldTables.forEach(tid => {
-        if (getTableStatus(tid, heldDate, heldFrame) === 'holding') {
-          setTableStatus(tid, 'available', heldDate, heldFrame);
-        }
+        heldFrames.forEach(f => {
+          if (getTableStatus(tid, heldDate, f) === 'holding') {
+            setTableStatus(tid, 'available', heldDate, f);
+          }
+        });
       });
 
       if (token && convexClient && convexApi) {
@@ -4799,17 +4581,22 @@
             sessionStorage.removeItem(CHECKOUT_HOLD_STORAGE_KEY);
             return;
           }
+          const liveFrames = Array.isArray(live.timeFrames) && live.timeFrames.length
+            ? [...live.timeFrames]
+            : [live.timeFrame || parsed.timeFrame || getDefaultFrameForDate(live.date)];
           activeCheckoutHold = {
             holdToken: parsed.holdToken,
             holdKey: live.holdKey,
             date: live.date,
-            timeFrame: live.timeFrame || parsed.timeFrame || getDefaultFrameForDate(live.date),
+            timeFrame: liveFrames[0],
+            timeFrames: liveFrames,
             arrivalTime: live.arrivalTime || parsed.arrivalTime || '',
             tables: [...live.tableCodes],
             holdUntil: live.holdUntil
           };
           state.selectedDate = live.date;
-          state.selectedTimeFrame = activeCheckoutHold.timeFrame;
+          state.selectedTimeFrame = liveFrames[0];
+          extendNextFrame = liveFrames.length === 2;
           if (activeCheckoutHold.arrivalTime) selectedArrivalTime = activeCheckoutHold.arrivalTime;
           dateStripStart = live.date;
           cartTables = [...live.tableCodes];
@@ -4828,27 +4615,41 @@
       }
     }
 
-    function selectStripDate(dIso) {
-      if (dIso < getTodayIso()) return;
-      if (dIso === state.selectedDate) return;
-      openDateFrameModal(2, null, dIso);
+    function selectStripDate(dIso, ev) {
+      if (ev) ev.stopPropagation();
+      if (!dIso || dIso < getTodayIso()) return;
+      openDateFrameModal(2, ev, dIso);
     }
 
     async function bookSelectedTable(tableId) {
       if (isAcquiringHold) return;
       const t = I18N[state.lang];
+      const framesToBook = getSelectedFramesList(tableId, state.selectedDate);
 
-      if (isFrameEndedForDate(state.selectedDate, state.selectedTimeFrame)) {
-        showToast(t.frameEndedToast);
+      for (const f of framesToBook) {
+        if (isFrameEndedForDate(state.selectedDate, f)) {
+          showToast(t.frameEndedToast);
+          return;
+        }
+      }
+
+      // Chính sách 1 bàn / đơn: nếu đang giữ 1 bàn khác thì thông báo rõ + hotline +84 901 896 969
+      if (cartTables.length > 0 && !cartTables.includes(tableId)) {
+        showToast(t.singleTableOnlyToast);
         return;
       }
 
-      // Nếu bàn đã nằm trong phiên giữ 10 phút của chính mình -> mở thẳng cửa sổ thanh toán!
-      if (isTableHeldByMe(tableId)) {
+      // Nếu bàn đã nằm trong phiên giữ 10 phút của chính mình với đúng khung giờ -> mở thẳng cửa sổ thanh toán!
+      const heldFramesMatch = activeCheckoutHold &&
+        activeCheckoutHold.date === state.selectedDate &&
+        isTableHeldByMe(tableId) &&
+        ((activeCheckoutHold.timeFrames || [activeCheckoutHold.timeFrame || 'B']).join('+') === framesToBook.join('+'));
+
+      if (heldFramesMatch) {
         if (!selectedArrivalTime && activeCheckoutHold?.arrivalTime) {
           selectedArrivalTime = activeCheckoutHold.arrivalTime;
         }
-        if (!cartTables.includes(tableId)) cartTables.push(tableId);
+        if (!cartTables.includes(tableId)) cartTables = [tableId];
         closeMobileTableSheet();
         const fbEnabled = state.allowFbOrdering !== false;
         const targetStep = (!fbEnabled || quickRebookReturnStep === 2) ? 2 : 1;
@@ -4868,48 +4669,49 @@
         return;
       }
 
-      if (!cartTables.includes(tableId) && cartTables.length >= 5) {
-        showToast(t.maxTablesToast);
-        return;
-      }
-
       isAcquiringHold = true;
       try {
         if (convexClient && convexApi) {
           const existingToken =
             activeCheckoutHold &&
-            activeCheckoutHold.date === state.selectedDate &&
-            (activeCheckoutHold.timeFrame || 'B') === state.selectedTimeFrame &&
             activeCheckoutHold.holdUntil > Date.now()
               ? activeCheckoutHold.holdToken
               : undefined;
 
           const res = await convexClient.mutation(convexApi.bookings.acquireTableHold, {
             date: state.selectedDate,
-            timeFrame: state.selectedTimeFrame,
+            timeFrame: framesToBook[0],
+            timeFrames: framesToBook,
             arrivalTime: selectedArrivalTime,
             tableCode: tableId,
             holdToken: existingToken
           });
 
+          const lockedFrames = Array.isArray(res.timeFrames) && res.timeFrames.length
+            ? [...res.timeFrames]
+            : [res.timeFrame || framesToBook[0]];
+
           activeCheckoutHold = {
             holdToken: res.holdToken,
             holdKey: res.holdKey,
             date: res.date,
-            timeFrame: res.timeFrame || state.selectedTimeFrame,
+            timeFrame: lockedFrames[0],
+            timeFrames: lockedFrames,
             arrivalTime: res.arrivalTime || selectedArrivalTime,
             tables: [...res.tableCodes],
             holdUntil: res.holdUntil
           };
           cartTables = [...res.tableCodes];
           checkoutHoldExpiredBannerVisible = false;
-          res.tableCodes.forEach(code => setTableStatus(code, 'holding', res.date, activeCheckoutHold.timeFrame));
+          res.tableCodes.forEach(code => {
+            lockedFrames.forEach(f => setTableStatus(code, 'holding', res.date, f));
+          });
           saveCheckoutHoldToStorage();
           startCheckoutHoldCountdown();
           subscribeActiveCheckoutHold();
         } else {
           // Fallback offline
-          if (!cartTables.includes(tableId)) cartTables.push(tableId);
+          cartTables = [tableId];
           const fallbackUntil = (activeCheckoutHold && activeCheckoutHold.holdUntil > Date.now())
             ? activeCheckoutHold.holdUntil
             : Date.now() + 10 * 60 * 1000;
@@ -4917,30 +4719,43 @@
             holdToken: activeCheckoutHold?.holdToken || ('LOCAL-' + Date.now()),
             holdKey: 'LOCAL',
             date: state.selectedDate,
-            timeFrame: state.selectedTimeFrame,
+            timeFrame: framesToBook[0],
+            timeFrames: [...framesToBook],
             arrivalTime: selectedArrivalTime,
-            tables: [...cartTables],
+            tables: [tableId],
             holdUntil: fallbackUntil
           };
-          setTableStatus(tableId, 'holding', state.selectedDate, state.selectedTimeFrame);
+          framesToBook.forEach(f => setTableStatus(tableId, 'holding', state.selectedDate, f));
           startCheckoutHoldCountdown();
         }
       } catch (err) {
         const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('MULTIPLE_TABLES_NOT_ALLOWED')) {
+          showToast(t.singleTableOnlyToast);
+          return;
+        }
         if (msg.includes('TIME_FRAME_ENDED')) {
           showToast(t.frameEndedToast);
           return;
         }
         if (msg.includes('TABLE_UNAVAILABLE')) {
-          setTableStatus(tableId, 'holding', state.selectedDate, state.selectedTimeFrame);
+          framesToBook.forEach(f => {
+            if (getTableStatus(tableId, state.selectedDate, f) === 'available') {
+              setTableStatus(tableId, 'holding', state.selectedDate, f);
+            }
+          });
           renderZonePills();
           renderMapMarkers();
           renderSelectedTableCard();
           showToast(t.tableConflictToast(tableId));
           return;
         }
+        if (msg.includes('BOOKING_RATE_LIMITED')) {
+          showToast(t.rateLimitedToast);
+          return;
+        }
         if (msg.includes('INVALID_TABLE_COUNT')) {
-          showToast(t.maxTablesToast);
+          showToast(t.singleTableOnlyToast);
           return;
         }
         console.warn('[Convex] acquireTableHold error:', err);
@@ -5006,26 +4821,32 @@
     }
 
     function resetBookingPolicyCheckboxes() {
+      termsScrolledToBottom = false;
+      termsAcceptedAt = 0;
       const terms = document.getElementById('ckAgreeTerms');
-      const priv = document.getElementById('ckAgreePrivacy');
       if (terms) terms.checked = false;
-      if (priv) priv.checked = false;
+      if (typeof syncTermsCheckboxUI === 'function') syncTermsCheckboxUI();
     }
 
     async function removeTableFromCart(tableId) {
       const idx = cartTables.indexOf(tableId);
       if (idx < 0) return;
       cartTables.splice(idx, 1);
+      extendNextFrame = false;
       checkoutIdempotencyKey = '';
 
       if (activeCheckoutHold && activeCheckoutHold.tables) {
         const token = activeCheckoutHold.holdToken;
         const holdDate = activeCheckoutHold.date || state.selectedDate;
-        const holdFrame = activeCheckoutHold.timeFrame || state.selectedTimeFrame;
+        const holdFrames = Array.isArray(activeCheckoutHold.timeFrames) && activeCheckoutHold.timeFrames.length
+          ? activeCheckoutHold.timeFrames
+          : [activeCheckoutHold.timeFrame || state.selectedTimeFrame];
         activeCheckoutHold.tables = activeCheckoutHold.tables.filter(id => id !== tableId);
-        if (getTableStatus(tableId, holdDate, holdFrame) === 'holding') {
-          setTableStatus(tableId, 'available', holdDate, holdFrame);
-        }
+        holdFrames.forEach(f => {
+          if (getTableStatus(tableId, holdDate, f) === 'holding') {
+            setTableStatus(tableId, 'available', holdDate, f);
+          }
+        });
         if (activeCheckoutHold.tables.length === 0) {
           clearCheckoutHoldLocal(false);
         } else {
@@ -5142,11 +4963,12 @@
       }
     }
 
-    function confirmCalendarAndBook() {
+    function confirmCalendarAndBook(ev) {
+      if (ev) ev.stopPropagation();
       if (calSelectedDate < getTodayIso()) return;
       closeModal('calendarModal');
       calPendingAfterConfirm = true;
-      openDateFrameModal(2, null, calSelectedDate);
+      openDateFrameModal(2, ev, calSelectedDate);
     }
 
     // =========================================================================
@@ -5261,18 +5083,11 @@
       resetBookingPolicyCheckboxes();
       hideCheckoutConflictBanner();
       applyFbOrderingPolicyUI();
-      if (state.currentUser) {
-        const u = state.currentUser;
-        const nInp = document.getElementById('ckName');
-        const pInp = document.getElementById('ckPhone');
-        const eInp = document.getElementById('ckEmail');
-        if (nInp && !nInp.value) nInp.value = u.name || '';
-        if (pInp && !pInp.value) pInp.value = u.phone || '';
-        if (eInp && !eInp.value) eInp.value = u.email || '';
-      }
       const effectiveStep = (state.allowFbOrdering === false && step === 1) ? 2 : step;
       document.getElementById('cartModal')?.classList.remove('hidden');
       goCheckoutStep(effectiveStep);
+      syncEmailVerificationUI();
+      syncTermsCheckboxUI();
     }
 
     function goCheckoutStep(step) {
@@ -5409,24 +5224,45 @@
       if (nextBtn) nextBtn.textContent = totalQty > 0 ? t.step1NextCount(totalQty) : t.step1Next;
     }
 
-    function setPaymentMethod(pm) {
-      paymentMethod = pm;
-      ['Card', 'Qr', 'Wallet'].forEach(k => {
-        const key = k.toLowerCase();
-        document.getElementById(`payPanel${k}`)?.classList.toggle('hidden', key !== pm);
-        const btn = document.getElementById(`pmBtn${k}`);
-        if (btn) {
-          btn.className = key === pm
-            ? 'py-2.5 px-2 rounded-xl border border-slate-900 bg-slate-900 text-amber-300 text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition'
-            : 'py-2.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition';
-        }
-      });
+    function getActiveBookingFrames() {
+      if (Array.isArray(activeCheckoutHold?.timeFrames) && activeCheckoutHold.timeFrames.length) {
+        return [...activeCheckoutHold.timeFrames];
+      }
+      if (cartTables.length === 1 && typeof getSelectedFramesList === 'function') {
+        return getSelectedFramesList(cartTables[0], state.selectedDate);
+      }
+      return [activeCheckoutHold?.timeFrame || state.selectedTimeFrame || 'B'];
     }
 
-    function fillSandboxCard() {
-      document.getElementById('cardNumber').value = '4242 4242 4242 4242';
-      document.getElementById('cardExpiry').value = '12/29';
-      document.getElementById('cardCvc').value = '888';
+    function formatFramesDisplay(framesArr, includeRange = true) {
+      const list = Array.isArray(framesArr) && framesArr.length ? framesArr : [state.selectedTimeFrame || 'B'];
+      const names = list.map(fid => {
+        const meta = getFrameMeta(fid);
+        return state.lang === 'en' ? meta.labelEn : meta.labelVi;
+      });
+      if (!includeRange) return names.join(' + ');
+      const firstMeta = getFrameMeta(list[0]);
+      const lastMeta = getFrameMeta(list[list.length - 1]);
+      const startTime = firstMeta.range.split('–')[0].trim();
+      const endTime = lastMeta.endTime || firstMeta.range.split('–')[1]?.trim() || '';
+      return `${names.join(' + ')} (${startTime} – ${endTime})`;
+    }
+
+    function setPaymentMethod(pm) {
+      const valid = ['onepay_intl', 'onepay_domestic', 'onepay_qr'];
+      paymentMethod = valid.includes(pm) ? pm : 'onepay_intl';
+      const btnMap = {
+        pmBtnIntl: 'onepay_intl',
+        pmBtnDomestic: 'onepay_domestic',
+        pmBtnQr: 'onepay_qr'
+      };
+      Object.entries(btnMap).forEach(([id, key]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.className = key === paymentMethod
+          ? 'py-2.5 px-2.5 rounded-xl border border-slate-900 bg-slate-900 text-[#FDE68A] text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition'
+          : 'py-2.5 px-2.5 rounded-xl border border-slate-200 hover:border-[#C59B27] bg-white text-slate-700 text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition';
+      });
     }
 
     function applyPromoCode() {
@@ -5444,9 +5280,11 @@
     }
 
     function computeOrderTotals() {
+      const activeFrames = getActiveBookingFrames();
+      const frameMult = Math.max(1, activeFrames.length);
       const tableSubtotal = cartTables.reduce((sum, tid) => {
         const tb = state.tables.find(x => x.id === tid);
-        return sum + (tb ? getEffectiveTablePricing(tb).depositPrice : 0);
+        return sum + (tb ? getEffectiveTablePricing(tb).depositPrice * frameMult : 0);
       }, 0);
       const fbSubtotal = state.allowFbOrdering === false ? 0 : Object.entries(cartAddons).reduce((sum, [id, q]) => {
         const it = state.fbAddons.find(x => x.id === id);
@@ -5457,29 +5295,33 @@
       const net = Math.max(0, gross - discount);
       const payable = net;
       const minDepPerTable = Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0);
-      return { tableSubtotal, fbSubtotal, gross, discount, net, payable, minDepPerTable };
+      return { tableSubtotal, fbSubtotal, gross, discount, net, payable, minDepPerTable, frameMult };
     }
 
     function renderCheckoutStep2() {
       setPaymentMethod(paymentMethod);
       renderOccasionDropdown();
+      syncEmailVerificationUI();
+      syncTermsCheckboxUI();
 
       const itemsBox = document.getElementById('checkoutSummaryItems');
       const totBox = document.getElementById('checkoutTotalsBox');
       if (!itemsBox || !totBox) return;
 
       const t = I18N[state.lang];
-      const activeFrame = getFrameMeta(state.selectedTimeFrame);
-      const frameLbl = state.lang === 'en' ? activeFrame.labelEn : activeFrame.labelVi;
+      const activeFrames = getActiveBookingFrames();
+      const frameMult = Math.max(1, activeFrames.length);
+      const frameLbl = formatFramesDisplay(activeFrames, false);
       const arrTime = selectedArrivalTime || activeCheckoutHold?.arrivalTime || '';
       const slotMeta = `${formatDisplayDate(state.selectedDate)} • ${frameLbl}${arrTime ? ` • ${arrTime}` : ''}`;
 
       let rows = cartTables.map(tid => {
         const tb = state.tables.find(x => x.id === tid);
-        const dep = tb ? getEffectiveTablePricing(tb).depositPrice : 0;
+        const dep = tb ? getEffectiveTablePricing(tb).depositPrice * frameMult : 0;
+        const multBadge = frameMult > 1 ? ` (${frameMult}×)` : '';
         return `
           <div class="flex items-center justify-between gap-2 font-bold text-slate-800">
-            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(slotMeta)}) <span class="text-[10px] font-semibold text-[#9E720C]">• ${escHtml(t.sumDepositTag)}</span></span>
+            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(slotMeta)}) <span class="text-[10px] font-semibold text-[#9E720C]">• ${escHtml(t.sumDepositTag)}${escHtml(multBadge)}</span></span>
             <span class="flex items-center gap-2 shrink-0">
               <span>${escHtml(formatMoney(dep))}</span>
               <button type="button" data-table-id="${escHtml(tid)}" onclick="removeTableFromCart(this.dataset.tableId)" class="w-5 h-5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center text-[10px] font-black transition" title="${escHtml(t.removeTableBtn)}">✕</button>
@@ -5576,15 +5418,16 @@
       const codeLbl = isFbOnly ? t.qrFbCodeLbl : t.qrCodeLbl;
       const paidLbl = isFbOnly ? t.qrFbPaidLbl : (st === 'PAID' ? t.qrPaidConfirmedLbl : t.qrPaidLbl);
       const bookedAtStr = formatDateTimeDisplay(w.createdAt, w.orderCode);
-      const wFrame = w.timeFrame ? getFrameMeta(w.timeFrame) : null;
-      const wFrameTxt = wFrame ? `${state.lang === 'en' ? wFrame.labelEn : wFrame.labelVi} (${wFrame.range})` : '';
+      const wFrames = Array.isArray(w.timeFrames) && w.timeFrames.length
+        ? w.timeFrames
+        : (w.timeFrame ? [w.timeFrame] : []);
+      const wFrameTxt = wFrames.length ? formatFramesDisplay(wFrames, true) : '';
 
-      const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
       let qrSvgHtml = '';
       if (typeof window.qrcode === 'function' && w.orderCode) {
         try {
           const qr = window.qrcode(0, 'M');
-          qr.addData(`COLUMBO|${w.orderCode}|${w.date || ''}|${w.timeFrame || ''}|${w.arrivalTime || ''}|${(w.tables || []).join(',')}`);
+          qr.addData(`COLUMBO|${w.orderCode}|${w.date || ''}|${wFrames.join('+')}|${w.arrivalTime || ''}|${(w.tables || []).join(',')}`);
           qr.make();
           qrSvgHtml = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
         } catch (_) {}
@@ -5633,6 +5476,7 @@
       if (typeof live.payableAmount === 'number') activeOrderWatch.payable = live.payableAmount;
       if (live.createdAt && !activeOrderWatch.createdAt) activeOrderWatch.createdAt = live.createdAt;
       if (live.timeFrame && !activeOrderWatch.timeFrame) activeOrderWatch.timeFrame = live.timeFrame;
+      if (Array.isArray(live.timeFrames) && live.timeFrames.length) activeOrderWatch.timeFrames = [...live.timeFrames];
       if (live.arrivalTime && !activeOrderWatch.arrivalTime) activeOrderWatch.arrivalTime = live.arrivalTime;
 
       if (activeOrderWatch.status !== 'PENDING' && activeOrderCountdownTimer) {
@@ -5648,10 +5492,10 @@
         if (typeof live.payableAmount === 'number' && localRec.paid !== live.payableAmount) { localRec.paid = live.payableAmount; dirty = true; }
         if (live.createdAt && !localRec.createdAt) { localRec.createdAt = new Date(live.createdAt).toISOString(); dirty = true; }
         if (live.timeFrame && !localRec.timeFrame) { localRec.timeFrame = live.timeFrame; dirty = true; }
+        if (Array.isArray(live.timeFrames) && live.timeFrames.length) { localRec.timeFrames = [...live.timeFrames]; dirty = true; }
         if (live.arrivalTime && !localRec.arrivalTime) { localRec.arrivalTime = live.arrivalTime; dirty = true; }
         if (dirty) {
           saveState();
-          renderProfileBookingsList();
         }
       }
       renderActiveOrderTicketCard();
@@ -5695,7 +5539,7 @@
         if (res && res.paid) {
           activeOrderWatch.status = 'PAID';
           const localRec = (state.bookings || []).find(b => b.id === activeOrderWatch.orderCode);
-          if (localRec) { localRec.status = 'PAID'; saveState(); renderProfileBookingsList(); }
+          if (localRec) { localRec.status = 'PAID'; saveState(); }
           renderActiveOrderTicketCard();
           showToast(t.qrBankVerifiedPaidToast);
         } else if (res && res.reason === 'AWAITING_MANUAL_APPROVAL') {
@@ -5747,22 +5591,61 @@
         showToast(t.emptyCartToast);
         return;
       }
-      if (!document.getElementById('ckAgreePrivacy')?.checked) {
-        showToast(t.privacyRequiredErr);
+      if (cartTables.length > 1) {
+        showToast(t.singleTableOnlyToast);
         return;
       }
 
       const name = document.getElementById('ckName').value.trim();
-      const phone = document.getElementById('ckPhone').value.trim();
-      const email = document.getElementById('ckEmail').value.trim();
+      const nationality = (document.getElementById('ckNationality')?.value || '').trim();
+      const phoneCode = (document.getElementById('ckPhoneCode')?.value || '+84').trim();
+      const phoneRaw = document.getElementById('ckPhone').value.trim();
+      const phone = phoneRaw.startsWith('+') ? phoneRaw : `${phoneCode} ${phoneRaw}`.trim();
+      const email = document.getElementById('ckEmail').value.trim().toLowerCase();
       const occasion = document.getElementById('ckOccasion').value;
-      const privacyConsentAt = Date.now();
+
+      if (!nationality) {
+        showToast(t.ckNationalityRequired);
+        return;
+      }
+
+      // 1. Mandatory Email OTP Verification before payment
+      const emailVerifiedValid =
+        emailVerifyState.verified &&
+        Boolean(emailVerifyState.token) &&
+        emailVerifyState.email === email &&
+        (!emailVerifyState.expiresAt || emailVerifyState.expiresAt > Date.now());
+      if (!emailVerifiedValid) {
+        if (emailVerifyState.verified && emailVerifyState.expiresAt && emailVerifyState.expiresAt <= Date.now()) {
+          emailVerifyState.verified = false;
+          emailVerifyState.token = '';
+          syncEmailVerificationUI();
+        }
+        showToast(t.emailOtpRequiredToast);
+        const focusEl = emailVerifyState.otpRequested
+          ? document.getElementById('ckEmailOtp')
+          : document.getElementById('ckEmail');
+        focusEl?.focus();
+        return;
+      }
+
+      // 2. Mandatory Scroll-to-Bottom Terms Acceptance
+      const termsCk = document.getElementById('ckAgreeTerms');
+      if (!termsScrolledToBottom || !termsCk?.checked || !termsAcceptedAt) {
+        showToast(t.termsNeedReadToast);
+        openTermsModal(true);
+        return;
+      }
+
+      const activeFrames = getActiveBookingFrames();
+      const privacyConsentAt = termsAcceptedAt;
       let { net, payable } = computeOrderTotals();
       let orderId = 'CLB-' + Date.now().toString().slice(-6);
       let orderSecret = null;
       let holdUntil = 0;
       let orderStatus = 'PENDING';
       let createdAtMs = Date.now();
+      let confirmedFrames = [...activeFrames];
 
       const submitBtn = e.target?.querySelector('button[type="submit"]');
       isSubmittingCheckout = true;
@@ -5778,19 +5661,23 @@
                 .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
                 .filter(a => a.qty >= 1)
             : [];
-          const effectiveFrame = activeCheckoutHold?.timeFrame || state.selectedTimeFrame || 'B';
           const effectiveArrival = selectedArrivalTime || activeCheckoutHold?.arrivalTime || undefined;
           const res = await convexClient.action(convexApi.bookings.createVerifiedOrder, {
             date: state.selectedDate,
-            timeFrame: effectiveFrame,
+            timeFrame: activeFrames[0],
+            timeFrames: activeFrames,
             arrivalTime: effectiveArrival,
             tableCodes: [...cartTables],
             addons: addonList,
-            depositPercent,
+            depositPercent: 100,
             promoCode: appliedPromo ? appliedPromo.code : undefined,
             guestName: name,
             guestPhone: phone,
             guestEmail: email,
+            guestNationality: nationality,
+            paymentChannel: paymentMethod,
+            emailVerifyToken: emailVerifyState.token,
+            termsAcceptedAt,
             privacyConsentAt,
             idempotencyKey: checkoutIdempotencyKey,
             holdToken: activeCheckoutHold?.holdToken || undefined,
@@ -5801,6 +5688,7 @@
           if (typeof res.payableAmount === 'number') payable = res.payableAmount;
           if (typeof res.holdUntil === 'number') holdUntil = res.holdUntil;
           if (typeof res.createdAt === 'number') createdAtMs = res.createdAt;
+          if (Array.isArray(res.timeFrames) && res.timeFrames.length) confirmedFrames = [...res.timeFrames];
           if (res.orderSecret) orderSecret = res.orderSecret;
           if (res.status) orderStatus = res.status;
           checkoutIdempotencyKey = '';
@@ -5809,6 +5697,24 @@
       } catch (err) {
         resetCheckoutTurnstile();
         const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('EMAIL_NOT_VERIFIED')) {
+          emailVerifyState.verified = false;
+          emailVerifyState.token = '';
+          emailVerifyState.expiresAt = 0;
+          syncEmailVerificationUI();
+          showToast(t.emailOtpRequiredToast);
+          return;
+        }
+        if (msg.includes('TERMS_NOT_ACCEPTED')) {
+          resetBookingPolicyCheckboxes();
+          showToast(t.termsNeedReadToast);
+          openTermsModal(true);
+          return;
+        }
+        if (msg.includes('MULTIPLE_TABLES_NOT_ALLOWED')) {
+          showToast(t.singleTableOnlyToast);
+          return;
+        }
         if (msg.includes('FB_ORDERING_DISABLED')) {
           cartAddons = {};
           state.allowFbOrdering = false;
@@ -5829,7 +5735,7 @@
           const match = msg.match(/TABLE_UNAVAILABLE:([A-Z0-9_-]+)/i);
           const code = match ? match[1].toUpperCase() : '';
           if (code) {
-            setTableStatus(code, 'holding', state.selectedDate, state.selectedTimeFrame);
+            activeFrames.forEach(f => setTableStatus(code, 'holding', state.selectedDate, f));
             cartTables = cartTables.filter(id => id !== code);
             checkoutIdempotencyKey = '';
             updateCartBadge();
@@ -5851,10 +5757,10 @@
           return;
         }
         if (msg.includes('INVALID_TABLE_COUNT')) {
-          showToast(t.maxTablesToast);
+          showToast(t.singleTableOnlyToast);
           return;
         }
-        if (msg.includes('INVALID_')) {
+        if (msg.includes('INVALID_') || msg.includes('NON_CONSECUTIVE_FRAMES')) {
           showToast(t.invalidBookingToast);
           return;
         }
@@ -5866,25 +5772,36 @@
         if (submitBtn) submitBtn.disabled = false;
       }
 
+      // Single-use Email OTP token consumed on server -> reset client state
+      emailVerifyState = { email: '', verified: false, token: '', expiresAt: 0, cooldownUntil: emailVerifyState.cooldownUntil, otpRequested: false };
+      const otpInput = document.getElementById('ckEmailOtp');
+      if (otpInput) otpInput.value = '';
+      document.getElementById('emailOtpVerifyBox')?.classList.add('hidden');
+      syncEmailVerificationUI();
+
       const bookedTables = [...cartTables];
-      const bookedFrame = bookedTables.length ? (activeCheckoutHold?.timeFrame || state.selectedTimeFrame || 'B') : undefined;
+      const bookedFrames = bookedTables.length ? [...confirmedFrames] : [];
+      const bookedFrame = bookedFrames[0] || undefined;
       const bookedArrival = bookedTables.length ? (selectedArrivalTime || activeCheckoutHold?.arrivalTime || undefined) : undefined;
-      bookedTables.forEach(tid => setTableStatus(tid, orderStatus === 'PAID' ? 'reserved' : 'holding', state.selectedDate, bookedFrame || state.selectedTimeFrame));
+      bookedTables.forEach(tid => {
+        bookedFrames.forEach(f => setTableStatus(tid, orderStatus === 'PAID' ? 'reserved' : 'holding', state.selectedDate, f));
+      });
       const booking = {
         id: orderId,
         date: state.selectedDate,
         timeFrame: bookedFrame,
+        timeFrames: bookedFrames,
         arrivalTime: bookedArrival,
         tables: bookedTables,
         addons: { ...cartAddons },
         name,
+        nationality,
         phone,
         email,
-        accountEmail: state.currentUser?.email || '',
         orderSecret: orderSecret || undefined,
         holdUntil,
         occasion,
-        depositPercent,
+        depositPercent: 100,
         paymentMethod,
         total: net,
         paid: payable,
@@ -5893,7 +5810,7 @@
       };
       state.bookings.unshift(booking);
 
-      startActiveOrderWatch({
+      const orderWatchPayload = {
         orderCode: orderId,
         orderSecret,
         holdUntil,
@@ -5901,14 +5818,17 @@
         guestName: name,
         date: state.selectedDate,
         timeFrame: bookedFrame,
+        timeFrames: bookedFrames,
         arrivalTime: bookedArrival,
         tables: bookedTables,
         payable,
         createdAt: createdAtMs
-      });
+      };
+      startActiveOrderWatch(orderWatchPayload);
 
       clearCheckoutHoldLocal(false);
       selectedArrivalTime = '';
+      extendNextFrame = false;
       arrivalDropdownOpen = false;
       cartTables = [];
       cartAddons = {};
@@ -5922,441 +5842,593 @@
       renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
-      goCheckoutStep(3);
+
+      // 3. Direct OnePay Payment Gateway Flow (Live redirect or Fail-Closed Sandbox Preview)
+      if (bookedTables.length > 0 && convexClient && convexApi && orderSecret && orderStatus !== 'PAID') {
+        await launchOnePayFlow({
+          ...orderWatchPayload,
+          paymentChannel: paymentMethod
+        });
+      } else {
+        goCheckoutStep(3);
+      }
     }
 
     // =========================================================================
-    // 11. AUTHENTICATION & PERSONAL PROFILE ONBOARDING
+    // 11A. SERVER-SIDE EMAIL OTP VERIFICATION (MANDATORY BEFORE ONEPAY)
     // =========================================================================
-    function openAuthModal() {
-      if (state.currentUser) {
-        if (state.currentUser.profileCompleted || getAccountBookings().length > 0) {
-          openProfileSummaryView();
-        } else {
-          openProfileOnboardingView();
-        }
-      } else {
-        showAuthGuestView();
+    function onCheckoutEmailInputChange() {
+      const val = (document.getElementById('ckEmail')?.value || '').trim().toLowerCase();
+      if (val !== emailVerifyState.email) {
+        emailVerifyState.verified = false;
+        emailVerifyState.token = '';
+        emailVerifyState.expiresAt = 0;
+        emailVerifyState.otpRequested = false;
+        const otpInp = document.getElementById('ckEmailOtp');
+        if (otpInp) otpInp.value = '';
+        document.getElementById('emailOtpVerifyBox')?.classList.add('hidden');
+        document.getElementById('emailOtpSandboxNote')?.classList.add('hidden');
       }
-      document.getElementById('authModal')?.classList.remove('hidden');
+      syncEmailVerificationUI();
     }
 
-    function showAuthGuestView() {
-      document.getElementById('authGuestView')?.classList.remove('hidden');
-      document.getElementById('authProfileView')?.classList.add('hidden');
-      document.getElementById('authOnboardingView')?.classList.add('hidden');
-      switchAuthMode(authMode);
-    }
-
-    function switchAuthMode(mode) {
-      authMode = mode;
-      const regFields = document.getElementById('authRegFields');
-      const tabL = document.getElementById('tabAuthLogin');
-      const tabR = document.getElementById('tabAuthReg');
-      const subBtn = document.getElementById('btnEmailAuthSubmit');
+    function syncEmailVerificationUI() {
       const t = I18N[state.lang];
-      document.getElementById('authErrorBox')?.classList.add('hidden');
+      const currentEmail = (document.getElementById('ckEmail')?.value || '').trim().toLowerCase();
+      const isVerified =
+        emailVerifyState.verified &&
+        Boolean(emailVerifyState.token) &&
+        emailVerifyState.email === currentEmail &&
+        (!emailVerifyState.expiresAt || emailVerifyState.expiresAt > Date.now());
 
-      if (regFields) regFields.classList.toggle('hidden', mode !== 'register');
-      const authPrivWrap = document.getElementById('authPrivacyWrap');
-      if (authPrivWrap) authPrivWrap.classList.toggle('hidden', mode !== 'register');
-      if (tabL) tabL.className = `py-1.5 rounded-lg text-xs font-extrabold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`;
-      if (tabR) tabR.className = `py-1.5 rounded-lg text-xs font-extrabold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`;
-      if (subBtn) subBtn.textContent = mode === 'login' ? t.tabLogin : t.tabReg;
-    }
+      const badge = document.getElementById('emailVerifiedBadge');
+      const sendBtn = document.getElementById('btnSendEmailOtp');
+      const otpBox = document.getElementById('emailOtpVerifyBox');
+      const gateBanner = document.getElementById('onepayEmailGateBanner');
+      const channelsWrap = document.getElementById('onepayChannelsWrap');
 
-    function socialLogin(provider) {
-      const email = provider === 'google' ? 'vip.guest@gmail.com' : 'member.meta@facebook.com';
-      const existing = state.registeredUsers.find(u => u.email === email);
-      if (existing) {
-        state.currentUser = sanitizeUserForSession(existing);
-      } else {
-        state.currentUser = {
-          email,
-          provider: provider === 'google' ? 'Google' : 'Meta',
-          name: provider === 'google' ? 'Columbo VIP Guest' : 'Meta VIP Guest',
-          firstName: '',
-          lastName: '',
-          gender: 'Male',
-          dob: '',
-          phoneCode: '+84',
-          phoneNumber: '',
-          phone: '',
-          nationality: 'Vietnam',
-          profileCompleted: false
-        };
-        state.registeredUsers.push({ ...state.currentUser });
+      if (badge) {
+        badge.textContent = t.emailVerifiedBadge;
+        badge.classList.toggle('hidden', !isVerified);
       }
-      saveState();
-      updateAuthHeaderUI();
-      showToast(I18N[state.lang].authLoginSuccess(state.currentUser.name));
-      if (!state.currentUser.profileCompleted) openProfileOnboardingView();
-      else openProfileSummaryView();
-    }
+      if (otpBox) {
+        otpBox.classList.toggle('hidden', isVerified || !emailVerifyState.otpRequested);
+      }
+      if (gateBanner) {
+        gateBanner.classList.toggle('hidden', isVerified);
+      }
+      if (channelsWrap) {
+        channelsWrap.classList.toggle('opacity-45', !isVerified);
+        channelsWrap.classList.toggle('pointer-events-none', !isVerified);
+        channelsWrap.classList.toggle('select-none', !isVerified);
+      }
 
-    async function handleEmailAuthSubmit(e) {
-      e.preventDefault();
-      const t = I18N[state.lang];
-      const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
-      const pass = document.getElementById('authPassInput').value;
-      const errBox = document.getElementById('authErrorBox');
-
-      if (authMode === 'register') {
-        const fullName = document.getElementById('authNameInput').value.trim();
-        const phone = document.getElementById('authPhoneInput').value.trim();
-        if (!fullName) {
-          errBox.textContent = t.authErrNeedName;
-          errBox.classList.remove('hidden');
-          return;
-        }
-        if (!document.getElementById('authAgreePrivacy')?.checked) {
-          errBox.textContent = t.privacyRequiredErr;
-          errBox.classList.remove('hidden');
-          return;
-        }
-        const parts = fullName.split(' ');
-        const lastName = parts.pop() || '';
-        const firstName = parts.join(' ') || lastName;
-        const passSalt = randomLocalSalt();
-        const passHash = await hashLocalPassword(passSalt, pass);
-        const userObj = {
-          email,
-          passSalt,
-          passHash,
-          provider: 'Email',
-          name: fullName,
-          firstName,
-          lastName,
-          gender: 'Male',
-          dob: '',
-          phoneCode: '+84',
-          phoneNumber: phone,
-          phone,
-          nationality: 'Vietnam',
-          profileCompleted: false
-        };
-        state.registeredUsers = state.registeredUsers.filter(u => u.email !== email);
-        state.registeredUsers.push(userObj);
-        state.currentUser = sanitizeUserForSession(userObj);
-      } else {
-        const found = state.registeredUsers.find(u => u.email === email);
-        if (found) {
-          if (found.passHash && found.passSalt) {
-            const candidateHash = await hashLocalPassword(found.passSalt, pass);
-            if (candidateHash !== found.passHash) {
-              errBox.textContent = t.authErrWrongCreds;
-              errBox.classList.remove('hidden');
-              return;
-            }
-          }
-          state.currentUser = sanitizeUserForSession(found);
+      if (sendBtn && !sendBtn.dataset.busy) {
+        const remainSec = Math.max(0, Math.ceil(((emailVerifyState.cooldownUntil || 0) - Date.now()) / 1000));
+        if (isVerified) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = t.emailVerifiedBadge;
+          sendBtn.className = 'px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-extrabold text-[11px] whitespace-nowrap shrink-0 cursor-default';
+        } else if (remainSec > 0) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = t.emailResendOtpBtn(remainSec);
+          sendBtn.className = 'px-4 py-2 rounded-xl bg-slate-200 text-slate-500 font-extrabold text-[11px] whitespace-nowrap shrink-0 cursor-not-allowed';
         } else {
-          const passSalt = randomLocalSalt();
-          const passHash = await hashLocalPassword(passSalt, pass);
-          const newUser = {
-            email,
-            passSalt,
-            passHash,
-            provider: 'Email',
-            name: email.split('@')[0],
-            firstName: '',
-            lastName: '',
-            gender: 'Male',
-            dob: '',
-            phoneCode: '+84',
-            phoneNumber: '',
-            phone: '',
-            nationality: 'Vietnam',
-            profileCompleted: false
-          };
-          state.registeredUsers.push(newUser);
-          state.currentUser = sanitizeUserForSession(newUser);
+          sendBtn.disabled = false;
+          sendBtn.textContent = t.emailSendOtpBtn;
+          sendBtn.className = 'px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FDE68A] font-extrabold text-[11px] whitespace-nowrap transition shrink-0';
         }
       }
-
-      saveState();
-      updateAuthHeaderUI();
-      showToast(t.authLoginSuccess(state.currentUser.name));
-      if (!state.currentUser.profileCompleted) openProfileOnboardingView();
-      else openProfileSummaryView();
     }
 
-    function selectProfileGender(gender) {
-      document.getElementById('profGender').value = gender;
-      document.querySelectorAll('.gender-pill').forEach(btn => {
-        btn.classList.toggle('is-active', btn.dataset.gender === gender);
-      });
-    }
-
-    function openProfileOnboardingView() {
-      const u = state.currentUser;
-      if (!u) return;
-      document.getElementById('authGuestView')?.classList.add('hidden');
-      document.getElementById('authProfileView')?.classList.add('hidden');
-      document.getElementById('authOnboardingView')?.classList.remove('hidden');
-
-      document.getElementById('profFirstName').value = u.firstName || '';
-      document.getElementById('profLastName').value = u.lastName || '';
-      selectProfileGender(u.gender || 'Male');
-      syncDobDisplay(u.dob || '');
-      document.getElementById('profEmail').value = u.email || '';
-      document.getElementById('profPhoneNumber').value = u.phoneNumber || '';
-
-      const cObj = WORLD_COUNTRIES.find(c => c.dial === (u.phoneCode || '+84')) || WORLD_COUNTRIES[0];
-      selectPhoneCode(cObj.code, cObj.dial);
-
-      if (u.nationality) {
-        selectNationality(u.nationality);
-      } else {
-        document.getElementById('profNationality').value = '';
-        const disp = document.getElementById('nationalityDisplay');
-        disp.textContent = I18N[state.lang].profNationalityPh;
-        disp.classList.add('text-slate-400');
+    function startEmailOtpCooldownTick() {
+      if (emailOtpCooldownTimer) {
+        clearInterval(emailOtpCooldownTimer);
+        emailOtpCooldownTimer = null;
       }
+      emailOtpCooldownTimer = setInterval(() => {
+        if (!emailVerifyState.cooldownUntil || emailVerifyState.cooldownUntil <= Date.now()) {
+          clearInterval(emailOtpCooldownTimer);
+          emailOtpCooldownTimer = null;
+        }
+        syncEmailVerificationUI();
+      }, 1000);
     }
 
-    function saveUserProfileDetails(e) {
-      e.preventDefault();
-      if (!state.currentUser) return;
-      const firstName = document.getElementById('profFirstName').value.trim();
-      const lastName = document.getElementById('profLastName').value.trim();
-      const gender = document.getElementById('profGender').value || 'Male';
-      const dob = document.getElementById('profDob').value;
-      if (!dob) {
-        showToast(I18N[state.lang].profDobRequired);
-        toggleDobDatePicker();
+    async function sendCheckoutEmailOtp() {
+      const t = I18N[state.lang];
+      const emailEl = document.getElementById('ckEmail');
+      const sendBtn = document.getElementById('btnSendEmailOtp');
+      const email = (emailEl?.value || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast(t.invalidBookingToast);
+        emailEl?.focus();
         return;
       }
-      const phoneCode = document.getElementById('profPhoneCode').value || '+84';
-      const phoneNumber = document.getElementById('profPhoneNumber').value.trim();
-      const nationality = document.getElementById('profNationality').value || 'Vietnam';
-
-      state.currentUser = {
-        ...state.currentUser,
-        firstName,
-        lastName,
-        name: `${firstName} ${lastName}`.trim(),
-        gender,
-        dob,
-        phoneCode,
-        phoneNumber,
-        phone: `${phoneCode} ${phoneNumber}`.trim(),
-        nationality,
-        profileCompleted: true
-      };
-
-      const idx = state.registeredUsers.findIndex(u => u.email === state.currentUser.email);
-      if (idx >= 0) state.registeredUsers[idx] = { ...state.registeredUsers[idx], ...state.currentUser };
-      else state.registeredUsers.push({ ...state.currentUser });
-
-      saveState();
-      updateAuthHeaderUI();
-      showToast(I18N[state.lang].profSavedToast);
-      openProfileSummaryView();
-    }
-
-    function openProfileSummaryView() {
-      const u = state.currentUser;
-      if (!u) return;
-      const t = I18N[state.lang];
-      document.getElementById('authGuestView')?.classList.add('hidden');
-      document.getElementById('authOnboardingView')?.classList.add('hidden');
-      document.getElementById('authProfileView')?.classList.remove('hidden');
-
-      document.getElementById('profileAvatarCircle').textContent = (u.name || 'V').charAt(0).toUpperCase();
-      document.getElementById('profileNameText').textContent = u.name || 'VIP Guest';
-      document.getElementById('profileProviderBadge').textContent = u.provider || 'VIP';
-      document.getElementById('profileEmailText').textContent = u.email || '';
-      document.getElementById('profilePhoneText').textContent = u.phone || '';
-      document.getElementById('profileMetaText').textContent = [localizeDynamicText(u.gender, state.lang), u.dob ? formatDisplayDate(u.dob) : '', u.nationality].filter(Boolean).join(' • ');
-
-      renderProfileBookingsList();
-      syncProfileBookingsFromConvex();
-    }
-
-    function getAccountBookings() {
-      const u = state.currentUser;
-      if (!u) return [];
-      const uEmail = (u.email || '').trim().toLowerCase();
-      const uPhoneDigits = String(u.phoneNumber || u.phone || '').replace(/\D/g, '');
-      return (state.bookings || []).filter(b => {
-        const bAcc = (b.accountEmail || '').trim().toLowerCase();
-        const bEmail = (b.email || '').trim().toLowerCase();
-        if (uEmail && (bAcc === uEmail || bEmail === uEmail)) return true;
-        if (uPhoneDigits.length >= 7) {
-          const bPhoneDigits = String(b.phone || '').replace(/\D/g, '');
-          if (bPhoneDigits && (bPhoneDigits.endsWith(uPhoneDigits.slice(-8)) || uPhoneDigits.endsWith(bPhoneDigits.slice(-8)))) return true;
+      if (!convexClient || !convexApi) {
+        showToast(t.invalidBookingToast);
+        return;
+      }
+      if (sendBtn) {
+        sendBtn.dataset.busy = '1';
+        sendBtn.disabled = true;
+        sendBtn.textContent = t.emailSendingBtn;
+      }
+      try {
+        const res = await convexClient.action(convexApi.bookings.requestEmailVerification, {
+          email,
+          lang: state.lang === 'en' ? 'en' : 'vi'
+        });
+        emailVerifyState = {
+          email,
+          verified: false,
+          token: '',
+          expiresAt: res?.expiresAt || (Date.now() + 10 * 60 * 1000),
+          cooldownUntil: Date.now() + 30 * 1000,
+          otpRequested: true
+        };
+        const sbNote = document.getElementById('emailOtpSandboxNote');
+        if (sbNote) {
+          if (res?.deliveryMode === 'sandbox' && res?.devOtpPreview) {
+            sbNote.textContent = t.emailOtpSandboxMsg(res.devOtpPreview);
+            sbNote.classList.remove('hidden');
+          } else {
+            sbNote.textContent = '';
+            sbNote.classList.add('hidden');
+          }
         }
-        return false;
-      });
+        startEmailOtpCooldownTick();
+        showToast(t.emailOtpSentToast);
+        setTimeout(() => document.getElementById('ckEmailOtp')?.focus(), 40);
+      } catch (err) {
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('OTP_COOLDOWN')) showToast(t.emailOtpCooldownToast);
+        else if (msg.includes('OTP_RATE_LIMITED')) showToast(t.rateLimitedToast);
+        else showToast(t.invalidBookingToast);
+      } finally {
+        if (sendBtn) delete sendBtn.dataset.busy;
+        syncEmailVerificationUI();
+      }
     }
 
-    function renderProfileBookingsList() {
+    async function confirmCheckoutEmailOtp() {
       const t = I18N[state.lang];
-      const myList = document.getElementById('profileBookingsList');
-      if (!myList) return;
-      const mine = getAccountBookings();
-      myList.innerHTML = mine.length ? mine.map(b => {
-        const st = b.status || 'PAID';
-        const badgeCls =
-          st === 'PAID' ? 'bg-emerald-100 text-emerald-700'
-          : st === 'PENDING' ? 'bg-amber-100 text-amber-800'
-          : 'bg-slate-200 text-slate-600';
-        const badgeTxt =
-          st === 'PAID' ? t.paidBadge
-          : st === 'PENDING' ? t.pendingBadge
-          : st === 'CANCELLED' ? t.cancelledBadge
-          : t.expiredBadge;
-        const bookedTime = formatTimeOnly(b.createdAt, b.id);
-        const bFrameMeta = b.timeFrame ? getFrameMeta(b.timeFrame) : null;
-        const bSlotStr = bFrameMeta ? `${state.lang === 'en' ? bFrameMeta.labelEn : bFrameMeta.labelVi}${b.arrivalTime ? ` (${b.arrivalTime})` : ''}` : '';
-        return `
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="font-outfit font-extrabold text-slate-900 text-xs truncate">${escHtml(b.id)}</div>
-                <div class="text-[11px] font-bold text-[#9E720C] mt-0.5">${escHtml(t.qrTableLbl)} ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}${bSlotStr ? ` • ${escHtml(bSlotStr)}` : ''}</div>
-                <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))}${bookedTime ? ` • ${escHtml(t.bookedAtShort)} ${escHtml(bookedTime)}` : ''} • ${escHtml(formatMoney(b.paid))}</div>
-              </div>
-              <span class="inline-flex items-center justify-center text-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${badgeCls} font-extrabold text-[10px]">${escHtml(badgeTxt)}</span>
+      const email = (document.getElementById('ckEmail')?.value || '').trim().toLowerCase();
+      const otpInput = document.getElementById('ckEmailOtp');
+      const verifyBtn = document.getElementById('btnVerifyEmailOtp');
+      const code = (otpInput?.value || '').trim().replace(/\s+/g, '');
+      if (!/^\d{6}$/.test(code)) {
+        showToast(t.emailOtpInvalidToast);
+        otpInput?.focus();
+        return;
+      }
+      if (!convexClient || !convexApi) return;
+
+      if (verifyBtn) {
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = t.emailVerifyingBtn;
+      }
+      try {
+        const res = await convexClient.mutation(convexApi.bookings.verifyEmailOtp, {
+          email,
+          code
+        });
+        if (res && res.verified && res.emailVerifyToken) {
+          emailVerifyState = {
+            ...emailVerifyState,
+            email: res.email || email,
+            verified: true,
+            token: res.emailVerifyToken,
+            expiresAt: res.expiresAt || (Date.now() + 30 * 60 * 1000),
+            otpRequested: false
+          };
+          if (otpInput) otpInput.value = '';
+          showToast(t.emailOtpVerifiedToast);
+        } else {
+          showToast(t.emailOtpInvalidToast);
+        }
+      } catch (err) {
+        const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('OTP_EXPIRED') || msg.includes('OTP_NOT_FOUND')) showToast(t.emailOtpExpiredToast);
+        else if (msg.includes('OTP_TOO_MANY_ATTEMPTS')) showToast(t.emailOtpTooManyToast);
+        else showToast(t.emailOtpInvalidToast);
+      } finally {
+        if (verifyBtn) {
+          verifyBtn.disabled = false;
+          verifyBtn.textContent = t.emailVerifyOtpBtn;
+        }
+        syncEmailVerificationUI();
+      }
+    }
+
+    // =========================================================================
+    // 11B. MANDATORY SCROLL-TO-BOTTOM BOOKING TERMS & POLICY MODAL
+    // =========================================================================
+    function handleTermsCheckboxClick(ev) {
+      const ck = document.getElementById('ckAgreeTerms');
+      if (!termsScrolledToBottom) {
+        if (ev) ev.preventDefault();
+        if (ck) ck.checked = false;
+        openTermsModal(true);
+        return;
+      }
+      if (ck && ck.checked) {
+        termsAcceptedAt = Date.now();
+      } else {
+        termsAcceptedAt = 0;
+      }
+      syncTermsCheckboxUI();
+    }
+
+    function syncTermsCheckboxUI() {
+      const t = I18N[state.lang];
+      const ck = document.getElementById('ckAgreeTerms');
+      const hint = document.getElementById('termsScrollHintBadge');
+      if (!hint) return;
+      if (termsScrolledToBottom && ck?.checked && termsAcceptedAt > 0) {
+        hint.textContent = t.termsScrollHintDone;
+        hint.className = 'mt-1 text-[10px] font-bold text-emerald-700';
+      } else {
+        hint.textContent = t.termsScrollHintLocked;
+        hint.className = 'mt-1 text-[10px] font-bold text-amber-700';
+      }
+    }
+
+    function renderTermsModalContent() {
+      const isEn = state.lang === 'en';
+      const t = I18N[state.lang];
+      const titleEl = document.getElementById('termsModalTitle');
+      const subEl = document.getElementById('termsModalSub');
+      const bodyEl = document.getElementById('termsScrollBody');
+      if (titleEl) titleEl.textContent = t.termsModalTitle;
+      if (subEl) subEl.textContent = t.termsModalSub;
+      if (!bodyEl) return;
+
+      const minDepStr = formatMoney(Math.max(0, Number(state.minDepositPerTable ?? 500000) || 0));
+      bodyEl.innerHTML = isEn ? `
+        <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E5CFA0] text-slate-800 space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">1. Table &amp; Time Frame Policy (1 Table / Booking)</div>
+          <p><strong>Each booking applies to 01 table in 01 time frame</strong> (Frame A: 10:00–15:00, Frame B: 15:00–21:00, Frame C: 21:00–03:00). You may book <strong>2 consecutive time frames</strong> on the same table (e.g., Frame B + Frame C).</p>
+          <p>To reserve multiple tables or arrange group/VIP events, please contact our hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a> for direct assistance.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">2. Booking Deposit &amp; Minimum Spend</div>
+          <p>The standard booking deposit starts from <strong>${escHtml(minDepStr)} / table / time frame</strong> (2 consecutive frames incur 2× the frame deposit). Your deposit is <strong>100% credited towards your food &amp; beverage bill</strong> on the booking date. The deposit is non-refundable, and any spend exceeding the deposit or Minimum Spend is settled directly at Columbo Beach Club.</p>
+          <p>During the checkout flow, your selected table is temporarily held for <strong>10 minutes</strong> so no other guest can reserve the same slot while you verify your email and complete payment.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">3. Arrival Time &amp; 30-Minute Late Policy</div>
+          <p>Your table usage lasts from your selected arrival time until the closing time of your reserved time frame(s). Please arrive within <strong>30 minutes</strong> of your scheduled arrival time.</p>
+          <p>If you are running late, please notify reception via hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a>. Unannounced no-shows past 30 minutes may result in the table being released without refund of the deposit.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">4. Email Verification &amp; OnePay Payment Security</div>
+          <p>Guests must verify their email via a one-time 6-digit verification code (OTP) before selecting a payment channel. Payments are processed directly via <strong>OnePay Payment Gateway</strong> (Visa, Mastercard, JCB, Amex, Domestic Napas ATM &amp; VietQR) protected by PCI-DSS &amp; HMAC-SHA256 signature verification.</p>
+          <p>Once confirmed, please present your Reservation QR Pass at reception. Rescheduling requests made at least 24 hours in advance may be accommodated once, subject to table availability.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">5. Club Etiquette &amp; House Rules</div>
+          <p>• Outside food, beverages, or prohibited items are not permitted inside Columbo Beach Club.<br/>• Smart resort / beachwear dress code applies. Guests must respect safety instructions from lifeguards and club staff.<br/>• In the event of severe weather or force majeure affecting beachfront/poolside seating, Columbo Beach Club will prioritize relocating your party to a shaded/indoor area or rescheduling your credit.</p>
+        </div>
+        <div class="space-y-1.5 pb-2">
+          <div class="font-outfit font-extrabold text-slate-900">6. Personal Data Protection (Vietnam PDPL Compliance)</div>
+          <p>By confirming your booking, you voluntarily consent to Columbo Beach Club Da Nang collecting and processing your full name, phone number, nationality, verified email address, booking schedule, and payment reference solely to lock your table, issue your QR pass, reconcile OnePay transactions, and support your visit. Data is transmitted via encrypted HTTPS/TLS and stored securely on Convex Cloud &amp; Cloudflare infrastructure. You retain full legal rights to access, rectify, or request deletion of your personal data via hotline <strong>+84 901 896 969</strong>.</p>
+        </div>
+      ` : `
+        <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E5CFA0] text-slate-800 space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">1. Quy định đặt bàn &amp; Khung giờ (01 bàn / lần đặt)</div>
+          <p><strong>Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ</strong> (Khung A: 10:00–15:00, Khung B: 15:00–21:00, Khung C: 21:00–03:00). Quý khách có thể đặt <strong>2 khung giờ liên tiếp</strong> cho cùng 1 bàn (ví dụ: Khung B và Khung C).</p>
+          <p>Nếu muốn đặt nhiều bàn hoặc tiệc đoàn đông, vui lòng liên hệ hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a> để được đội ngũ Columbo hỗ trợ trực tiếp.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">2. Tiền cọc bàn &amp; Mức chi tiêu tối thiểu (Minimum Spend)</div>
+          <p>Mức tiền cọc bàn mặc định từ <strong>${escHtml(minDepStr)} / bàn / khung giờ</strong> (đặt nối tiếp 2 khung giờ áp dụng 2× mức cọc khung). Tiền cọc được <strong>khấu trừ 100% vào hóa đơn đồ ăn &amp; thức uống</strong> trong ngày, không hoàn lại; phần chi tiêu vượt mức sẽ thanh toán trực tiếp tại club.</p>
+          <p>Khi quý khách bấm đặt bàn, hệ thống sẽ tạm giữ bàn trong <strong>10 phút</strong> để đảm bảo không bị trùng bàn trong lúc xác thực email và hoàn tất thanh toán.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">3. Thời gian sử dụng bàn &amp; Chính sách đến trễ 30 phút</div>
+          <p>Thời gian sử dụng bàn tính từ giờ đến Quý khách đã chọn cho đến hết khung giờ đã đặt. Vui lòng đến trong vòng <strong>30 phút</strong> so với giờ đặt.</p>
+          <p>Nếu có thay đổi hoặc đến trễ, vui lòng báo ngay qua hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a>. Trường hợp vắng mặt quá 30 phút không thông báo, Columbo có quyền mở lại bàn cho khách khác và không hoàn tiền cọc.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">4. Xác thực Email &amp; Bảo mật thanh toán OnePay</div>
+          <p>Quý khách cần xác thực email bằng mã OTP 6 chữ số trước khi chọn phương thức thanh toán. Giao dịch được thực hiện trực tiếp qua cổng thanh toán <strong>OnePay</strong> (Thẻ quốc tế Visa/Mastercard/JCB/Amex, thẻ ATM nội địa Napas &amp; VietQR) chuẩn bảo mật PCI-DSS &amp; xác thực chữ ký HMAC-SHA256.</p>
+          <p>Sau khi hoàn tất, vui lòng xuất trình mã QR đặt bàn tại quầy lễ tân. Các yêu cầu đổi ngày trước tối thiểu 24 giờ sẽ được hỗ trợ bảo lưu 01 lần tùy tình trạng bàn trống.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-outfit font-extrabold text-slate-900">5. Nội quy chung tại Columbo Beach Club</div>
+          <p>• Không mang đồ ăn, thức uống từ bên ngoài hoặc vật phẩm cấm vào khuôn viên club.<br/>• Tuân thủ hướng dẫn an toàn khu vực hồ bơi và bãi biển từ nhân viên cứu hộ &amp; an ninh.<br/>• Trường hợp thời tiết xấu hoặc bất khả kháng, Columbo ưu tiên sắp xếp khu vực có mái che tương đương hoặc bảo lưu đổi ngày cho Quý khách.</p>
+        </div>
+        <div class="space-y-1.5 pb-2">
+          <div class="font-outfit font-extrabold text-slate-900">6. Bảo vệ dữ liệu cá nhân (Tuân thủ Luật BVDLCN Việt Nam)</div>
+          <p>Khi bấm đồng ý, Quý khách tự nguyện cho phép Columbo Beach Club Đà Nẵng thu thập và xử lý họ tên, số điện thoại, quốc tịch, email đã xác thực, lịch đặt bàn và mã đối soát thanh toán nhằm giữ bàn thời gian thực, cấp vé QR và chăm sóc khách hàng. Dữ liệu được mã hóa HTTPS/TLS trên hạ tầng đám mây Convex Cloud &amp; Cloudflare. Quý khách có đầy đủ quyền xem, chỉnh sửa hoặc yêu cầu xóa dữ liệu qua hotline <strong>+84 901 896 969</strong>.</p>
+        </div>
+      `;
+    }
+
+    function openTermsModal(fromCheckout = false) {
+      termsOpenedFromCheckout = Boolean(fromCheckout);
+      renderTermsModalContent();
+      document.getElementById('termsModal')?.classList.remove('hidden');
+
+      const body = document.getElementById('termsScrollBody');
+      const bar = document.getElementById('termsScrollProgressBar');
+      const btn = document.getElementById('btnTermsAccept');
+      const statusTxt = document.getElementById('termsScrollStatusTxt');
+      const t = I18N[state.lang];
+
+      if (body) body.scrollTop = 0;
+      if (bar) bar.style.width = termsScrolledToBottom ? '100%' : '0%';
+
+      if (termsScrolledToBottom) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = t.termsAcceptReadyBtn;
+          btn.className = 'px-5 py-2.5 rounded-xl bg-gold-lux text-white font-extrabold text-xs shadow-md hover:brightness-105 transition whitespace-nowrap cursor-pointer';
+        }
+        if (statusTxt) {
+          statusTxt.textContent = t.termsScrollReady;
+          statusTxt.className = 'text-[11px] font-bold text-emerald-700';
+        }
+      } else {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = t.termsAcceptLockedBtn;
+          btn.className = 'px-5 py-2.5 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-xs cursor-not-allowed transition whitespace-nowrap';
+        }
+        if (statusTxt) {
+          statusTxt.textContent = t.termsScrollNeedBottom;
+          statusTxt.className = 'text-[11px] font-bold text-amber-700';
+        }
+        requestAnimationFrame(() => onTermsBodyScroll());
+      }
+    }
+
+    function onTermsBodyScroll() {
+      const body = document.getElementById('termsScrollBody');
+      const bar = document.getElementById('termsScrollProgressBar');
+      const btn = document.getElementById('btnTermsAccept');
+      const statusTxt = document.getElementById('termsScrollStatusTxt');
+      if (!body) return;
+
+      const maxScroll = Math.max(0, body.scrollHeight - body.clientHeight);
+      const pct = maxScroll <= 4 ? 100 : Math.min(100, Math.round((body.scrollTop / maxScroll) * 100));
+      if (bar) bar.style.width = pct + '%';
+
+      const reachedBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 24;
+      if (reachedBottom) {
+        const t = I18N[state.lang];
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = t.termsAcceptReadyBtn;
+          btn.className = 'px-5 py-2.5 rounded-xl bg-gold-lux text-white font-extrabold text-xs shadow-md hover:brightness-105 transition whitespace-nowrap cursor-pointer';
+        }
+        if (statusTxt) {
+          statusTxt.textContent = t.termsScrollReady;
+          statusTxt.className = 'text-[11px] font-bold text-emerald-700';
+        }
+      }
+    }
+
+    function acceptTermsAfterScroll() {
+      const body = document.getElementById('termsScrollBody');
+      if (body && !termsScrolledToBottom && (body.scrollTop + body.clientHeight < body.scrollHeight - 24)) {
+        showToast(I18N[state.lang].termsNeedReadToast);
+        return;
+      }
+      termsScrolledToBottom = true;
+      termsAcceptedAt = Date.now();
+      const ck = document.getElementById('ckAgreeTerms');
+      if (ck) ck.checked = true;
+      syncTermsCheckboxUI();
+      closeModal('termsModal');
+    }
+
+    // =========================================================================
+    // 11C. DIRECT ONEPAY PAYMENT GATEWAY REDIRECT, SANDBOX PREVIEW & RETURN CHECK
+    // =========================================================================
+    function getOnePayChannelLabel(channel) {
+      const t = I18N[state.lang];
+      if (channel === 'onepay_domestic') return t.onepayPmDomestic;
+      if (channel === 'onepay_qr') return t.onepayPmQr;
+      return t.onepayPmIntl;
+    }
+
+    async function launchOnePayFlow(orderInfo) {
+      const t = I18N[state.lang];
+      try {
+        const sessionRes = await convexClient.action(convexApi.onepay.createOnePayPaymentUrl, {
+          orderCode: orderInfo.orderCode,
+          orderSecret: orderInfo.orderSecret,
+          paymentChannel: orderInfo.paymentChannel || 'onepay_intl',
+          locale: state.lang === 'en' ? 'en' : 'vn',
+          returnOrigin: window.location.origin
+        });
+
+        if (sessionRes && sessionRes.mode === 'live' && sessionRes.paymentUrl) {
+          try {
+            sessionStorage.setItem(ONEPAY_RETURN_STORAGE_KEY, JSON.stringify({
+              orderCode: orderInfo.orderCode,
+              orderSecret: orderInfo.orderSecret,
+              guestName: orderInfo.guestName,
+              date: orderInfo.date,
+              timeFrames: orderInfo.timeFrames,
+              arrivalTime: orderInfo.arrivalTime,
+              tables: orderInfo.tables,
+              payable: orderInfo.payable,
+              createdAt: orderInfo.createdAt
+            }));
+          } catch (_) {}
+          showToast(t.onepayRedirectingToast);
+          window.location.href = sessionRes.paymentUrl;
+          return;
+        }
+
+        openOnePaySandboxModal(sessionRes, orderInfo);
+      } catch (err) {
+        console.warn('[OnePay] createOnePayPaymentUrl error:', err);
+        goCheckoutStep(3);
+      }
+    }
+
+    function openOnePaySandboxModal(sessionRes, orderInfo) {
+      pendingOnePaySession = { sessionRes, orderInfo };
+      const isEn = state.lang === 'en';
+      const subEl = document.getElementById('opModalSub');
+      const bodyEl = document.getElementById('onepaySandboxBody');
+      if (subEl) {
+        subEl.textContent = isEn
+          ? 'Secure Electronic Payment Gateway (VPC v2 • HMAC-SHA256)'
+          : 'Cổng thanh toán điện tử bảo mật (VPC v2 • HMAC-SHA256)';
+      }
+      const framesLabel = formatFramesDisplay(orderInfo.timeFrames || [orderInfo.timeFrame || 'B'], true);
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500 font-semibold">${isEn ? 'Order Code' : 'Mã đơn đặt'}</span>
+              <span class="font-mono font-extrabold text-slate-900">${escHtml(orderInfo.orderCode)}</span>
             </div>
-            <div class="flex justify-end pt-1 border-t border-slate-200/60">
-              <button type="button" data-order-id="${escHtml(b.id)}" onclick="openSavedBookingTicket(this.dataset.orderId)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-[11px] transition flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
-                <span>${escHtml(t.viewTicketBtn)}</span>
-              </button>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500 font-semibold">${isEn ? 'Table & Slot' : 'Bàn & Khung giờ'}</span>
+              <span class="font-bold text-slate-800 text-right">${escHtml((orderInfo.tables || []).join(', '))} • ${escHtml(framesLabel)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500 font-semibold">${isEn ? 'Payment Channel' : 'Kênh thanh toán'}</span>
+              <span class="font-extrabold text-[#0B2D5C]">${escHtml(getOnePayChannelLabel(orderInfo.paymentChannel))}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-sky-200/80">
+              <span class="font-extrabold text-slate-800">${isEn ? 'Amount Due' : 'Số tiền thanh toán'}</span>
+              <span class="font-outfit font-black text-base text-[#9E720C]">${escHtml(formatMoney(orderInfo.payable))}</span>
             </div>
           </div>
+
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1 leading-relaxed">
+            <div class="font-extrabold flex items-center gap-1.5">
+              <span>⚡</span>
+              <span>${isEn ? 'OnePay Gateway Ready (Awaiting Merchant Keys)' : 'Luồng OnePay đã sẵn sàng (Chờ gắn Merchant Key)'}</span>
+            </div>
+            <p class="text-[11px] font-medium text-amber-800">
+              ${isEn
+                ? 'OnePay Merchant credentials are not yet activated on the server. For security, unpaid sandbox bookings remain PENDING until confirmed via live OnePay HMAC-SHA256 IPN or Columbo reception.'
+                : 'Hệ thống chưa gắn khóa Merchant OnePay thực tế. Để đảm bảo bảo mật thanh toán, đơn ở chế độ chờ kích hoạt sẽ giữ trạng thái CHỜ XÁC NHẬN cho đến khi đối soát qua OnePay IPN hoặc lễ tân Columbo.'}
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-2 pt-1">
+            <button type="button" onclick="confirmOnePaySandboxToQr()" class="w-full py-3 rounded-2xl bg-[#0B2D5C] hover:bg-[#082246] text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition">
+              ${isEn ? 'Continue to QR Reservation Pass →' : 'Tiếp tục xem Vé QR Đặt Bàn →'}
+            </button>
+            <button type="button" onclick="cancelOnePaySandboxOrder()" class="w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs transition">
+              ${isEn ? 'Cancel Order & Release Table' : 'Hủy đơn & nhả bàn ngay'}
+            </button>
+          </div>
         `;
-      }).join('') : `<div class="p-3 rounded-2xl bg-slate-50 text-slate-400 text-center">${escHtml(t.noBookingsYet)}</div>`;
+      }
+      document.getElementById('onepaySandboxModal')?.classList.remove('hidden');
     }
 
-    async function syncProfileBookingsFromConvex() {
-      if (!convexClient || !convexApi) return;
-      const mine = getAccountBookings().slice(0, 15);
-      if (!mine.length) return;
-      let changed = false;
-      await Promise.all(mine.map(async (b) => {
-        if (!b.tables || b.tables.length === 0) return;
-        try {
-          const live = b.orderSecret
-            ? await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
-                orderCode: b.id,
-                orderSecret: b.orderSecret
-              })
-            : await convexClient.query(convexApi.bookings.getOrderBasicStatus, {
-                orderCode: b.id,
-                date: b.date || ''
-              });
-          if (live) {
-            if (live.status && live.status !== b.status) {
-              b.status = live.status;
-              changed = true;
-            }
-            if (live.holdUntil != null && live.holdUntil !== b.holdUntil) {
-              b.holdUntil = live.holdUntil;
-              changed = true;
-            }
-            if (typeof live.payableAmount === 'number' && live.payableAmount !== b.paid) {
-              b.paid = live.payableAmount;
-              changed = true;
-            }
-            if (live.createdAt && !b.createdAt) {
-              b.createdAt = new Date(live.createdAt).toISOString();
-              changed = true;
-            }
-            if (live.timeFrame && !b.timeFrame) {
-              b.timeFrame = live.timeFrame;
-              changed = true;
-            }
-            if (live.arrivalTime && !b.arrivalTime) {
-              b.arrivalTime = live.arrivalTime;
-              changed = true;
-            }
-          }
-        } catch (_) {}
-      }));
-      if (changed) {
-        saveState();
-        renderProfileBookingsList();
-      }
-    }
-
-    async function openSavedBookingTicket(orderId) {
-      const b = (state.bookings || []).find(x => x.id === orderId);
-      if (!b) return;
-      closeModal('authModal');
-
-      // Kiểm tra tức thì trạng thái mới nhất từ Convex trước khi hiển thị để tránh hiện nhầm "giữ bàn 10 phút"
-      let resolvedStatus = b.status || 'PENDING';
-      let resolvedHoldUntil = b.holdUntil || 0;
-      let resolvedPaid = b.paid || 0;
-      let resolvedCreatedAt = b.createdAt || null;
-
-      if (convexClient && convexApi && Array.isArray(b.tables) && b.tables.length > 0) {
-        try {
-          const live = b.orderSecret
-            ? await convexClient.query(convexApi.bookings.getGuestOrderStatus, {
-                orderCode: b.id,
-                orderSecret: b.orderSecret
-              })
-            : await convexClient.query(convexApi.bookings.getOrderBasicStatus, {
-                orderCode: b.id,
-                date: b.date || ''
-              });
-          if (live) {
-            if (live.status) resolvedStatus = live.status;
-            if (live.holdUntil != null) resolvedHoldUntil = live.holdUntil;
-            if (typeof live.payableAmount === 'number') resolvedPaid = live.payableAmount;
-            if (live.createdAt && !resolvedCreatedAt) resolvedCreatedAt = new Date(live.createdAt).toISOString();
-            if (live.timeFrame && !b.timeFrame) b.timeFrame = live.timeFrame;
-            if (live.arrivalTime && !b.arrivalTime) b.arrivalTime = live.arrivalTime;
-            b.status = resolvedStatus;
-            b.holdUntil = resolvedHoldUntil;
-            b.paid = resolvedPaid;
-            if (resolvedCreatedAt && !b.createdAt) b.createdAt = resolvedCreatedAt;
-            saveState();
-            renderProfileBookingsList();
-          }
-        } catch (_) {}
-      }
-
-      startActiveOrderWatch({
-        orderCode: b.id,
-        orderSecret: b.orderSecret || null,
-        holdUntil: resolvedHoldUntil,
-        status: resolvedStatus,
-        guestName: b.name || (state.currentUser?.name || ''),
-        date: b.date,
-        timeFrame: b.timeFrame || undefined,
-        arrivalTime: b.arrivalTime || undefined,
-        tables: b.tables || [],
-        payable: resolvedPaid,
-        createdAt: resolvedCreatedAt
-      });
+    function confirmOnePaySandboxToQr() {
+      document.getElementById('onepaySandboxModal')?.classList.add('hidden');
+      pendingOnePaySession = null;
       goCheckoutStep(3);
-      document.getElementById('cartModal')?.classList.remove('hidden');
     }
 
-    function logoutAccount() {
-      state.currentUser = null;
-      saveState();
-      updateAuthHeaderUI();
-      showToast(I18N[state.lang].authLoggedOut);
-      showAuthGuestView();
+    async function cancelOnePaySandboxOrder() {
+      const info = pendingOnePaySession?.orderInfo;
+      document.getElementById('onepaySandboxModal')?.classList.add('hidden');
+      pendingOnePaySession = null;
+      if (info && info.orderCode && info.orderSecret && convexClient && convexApi) {
+        try {
+          await convexClient.mutation(convexApi.bookings.cancelPendingOrder, {
+            orderCode: info.orderCode,
+            orderSecret: info.orderSecret
+          });
+          if (activeOrderWatch && activeOrderWatch.orderCode === info.orderCode) {
+            activeOrderWatch.status = 'CANCELLED';
+          }
+          (info.tables || []).forEach(tid => {
+            (info.timeFrames || [info.timeFrame || state.selectedTimeFrame]).forEach(f => {
+              if (getTableStatus(tid, info.date, f) === 'holding') {
+                setTableStatus(tid, 'available', info.date, f);
+              }
+            });
+          });
+          renderZonePills();
+          renderMapMarkers();
+          renderSelectedTableCard();
+          showToast(I18N[state.lang].cancelHoldSuccess);
+        } catch (err) {
+          console.warn('[OnePay] cancelPendingOrder error:', err);
+        }
+      }
+      closeModal('cartModal');
     }
 
-    function updateAuthHeaderUI() {
+    async function handleOnePayReturnOnLoad() {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('onepay_return') !== '1' || !qs.has('vpc_SecureHash')) return;
+
+      const vpcParams = {};
+      qs.forEach((val, key) => {
+        if (key.startsWith('vpc_') || key.startsWith('user_')) {
+          vpcParams[key] = val;
+        }
+      });
+
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch (_) {}
+
+      let savedMeta = null;
+      try {
+        const raw = sessionStorage.getItem(ONEPAY_RETURN_STORAGE_KEY);
+        if (raw) savedMeta = JSON.parse(raw);
+        sessionStorage.removeItem(ONEPAY_RETURN_STORAGE_KEY);
+      } catch (_) {}
+
+      if (!convexClient || !convexApi) return;
       const t = I18N[state.lang];
-      const lbl = document.getElementById('authHeaderLabel');
-      const av = document.getElementById('authHeaderAvatar');
-      if (!lbl || !av) return;
-      if (state.currentUser) {
-        lbl.textContent = state.currentUser.lastName || state.currentUser.name || 'VIP';
-        av.textContent = (state.currentUser.name || 'V').charAt(0).toUpperCase();
-      } else {
-        lbl.textContent = t.login;
-        av.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+      try {
+        const res = await convexClient.action(convexApi.onepay.verifyOnePayReturn, {
+          params: vpcParams
+        });
+        if (res && res.verified && res.order) {
+          const ord = res.order;
+          const frames = Array.isArray(ord.timeFrames) && ord.timeFrames.length
+            ? ord.timeFrames
+            : (ord.timeFrame ? [ord.timeFrame] : []);
+          if (res.paid) {
+            (ord.tableCodes || []).forEach(tid => {
+              frames.forEach(f => setTableStatus(tid, 'reserved', ord.date, f));
+            });
+            renderZonePills();
+            renderMapMarkers();
+            renderSelectedTableCard();
+          }
+          startActiveOrderWatch({
+            orderCode: ord.orderCode,
+            orderSecret: (savedMeta && savedMeta.orderCode === ord.orderCode) ? savedMeta.orderSecret : null,
+            holdUntil: 0,
+            status: res.paid ? 'PAID' : ord.status,
+            guestName: ord.guestName,
+            date: ord.date,
+            timeFrame: frames[0],
+            timeFrames: frames,
+            arrivalTime: ord.arrivalTime,
+            tables: ord.tableCodes || [],
+            payable: ord.payableAmount,
+            createdAt: ord.createdAt
+          });
+          document.getElementById('cartModal')?.classList.remove('hidden');
+          goCheckoutStep(3);
+          showToast(res.paid ? t.onepayReturnPaidToast : t.onepayReturnFailedToast);
+        } else {
+          showToast(t.onepayReturnFailedToast);
+        }
+      } catch (err) {
+        console.warn('[OnePay] verifyOnePayReturn error:', err);
+        showToast(t.onepayReturnFailedToast);
       }
     }
 
@@ -6461,19 +6533,19 @@
       if (bodyEl) {
         bodyEl.innerHTML = isEn ? `
           <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E4D5B8] text-slate-800">
-            <strong>Data Controller:</strong> Columbo Beach Club Da Nang. By booking a table or registering an account, you voluntarily consent to the processing of your personal data as described below.
+            <strong>Data Controller:</strong> Columbo Beach Club Da Nang. By verifying your email and booking a table, you voluntarily consent to the processing of your personal data as described below.
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">1. Personal Data Collected</div>
-            <p>Full name, phone number, email address, booking date, selected table(s), pre-ordered F&amp;B items, special occasion note, and optional member profile details (date of birth, nationality) voluntarily provided by you.</p>
+            <p>Full name, phone number, nationality, verified email address, booking date &amp; time frame(s), selected table, pre-ordered F&amp;B items, and special occasion note voluntarily provided by you. We do not collect date of birth or require member account registration.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">2. Purpose of Processing</div>
-            <p>To lock your table in real time, issue QR check-in passes, coordinate F&amp;B service, process payment reconciliation, and provide customer support regarding your reservation.</p>
+            <p>To verify your email via OTP, lock your table in real time, process payment via OnePay, issue QR check-in passes, coordinate F&amp;B service, and provide customer support regarding your reservation.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">3. Storage Location &amp; Cross-Border Data Transfer</div>
-            <p>Booking records and consent timestamps are stored and synchronized via encrypted HTTPS/TLS on international cloud infrastructure (<strong>Convex Cloud</strong> and <strong>Cloudflare</strong>) with strict server-side access controls. Local convenience preferences may be stored in your browser.</p>
+            <p>Booking records and consent timestamps are stored and synchronized via encrypted HTTPS/TLS on international cloud infrastructure (<strong>Convex Cloud</strong> and <strong>Cloudflare</strong>) with strict server-side access controls. Payment details are processed directly by <strong>OnePay</strong>.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">4. Retention Period</div>
@@ -6484,7 +6556,7 @@
             <p>Under Vietnamese law, you have the right to be informed, give or withdraw consent, access, rectify, restrict processing, or request deletion of your personal data, and to file complaints with competent authorities.</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-            <strong>Privacy &amp; Data Deletion Requests:</strong> Please contact Columbo Beach Club Reception / Management directly via our official booking hotline or email to exercise any of your data rights.
+            <strong>Privacy &amp; Data Deletion Requests:</strong> Please contact Columbo Beach Club Reception / Management directly via hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a> or our official booking email to exercise any of your data rights.
           </div>
         ` : `
           <div class="p-3.5 rounded-2xl bg-[#FEF9EC] border border-[#E4D5B8] text-slate-800">
@@ -6492,15 +6564,15 @@
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">1. Loại dữ liệu cá nhân được thu thập</div>
-            <p>Họ và tên, số điện thoại, địa chỉ email, ngày đến, mã bàn đặt, món F&amp;B đặt trước, ghi chú dịp đặc biệt và thông tin hồ sơ thành viên tự nguyện cung cấp (ngày sinh, quốc tịch).</p>
+            <p>Họ và tên, số điện thoại, quốc tịch, địa chỉ email đã xác thực OTP, ngày và khung giờ đến, mã bàn đặt, món F&amp;B đặt trước và ghi chú dịp đặc biệt. Chúng tôi không thu thập ngày tháng năm sinh và không yêu cầu đăng ký tài khoản cá nhân.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">2. Mục đích xử lý dữ liệu</div>
-            <p>Xác nhận giữ bàn theo thời gian thực, phát hành mã QR check-in, chuẩn bị thực đơn đặt trước, đối soát thanh toán và liên hệ hỗ trợ Quý khách trong quá trình sử dụng dịch vụ.</p>
+            <p>Xác thực email chống đặt ảo, khóa giữ bàn theo thời gian thực, thanh toán bảo mật qua cổng OnePay, phát hành mã QR check-in, chuẩn bị thực đơn đặt trước và liên hệ hỗ trợ Quý khách trong quá trình sử dụng dịch vụ.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">3. Địa điểm lưu trữ &amp; Chuyển dữ liệu xuyên biên giới</div>
-            <p>Dữ liệu đơn đặt bàn và thời điểm đồng ý của Quý khách được mã hóa đường truyền (HTTPS/TLS) và lưu trữ đồng bộ trên hạ tầng đám mây quốc tế (<strong>Convex Cloud</strong> và <strong>Cloudflare</strong>) với cơ chế xác thực quản trị chặt chẽ. Một số tùy chọn hiển thị được lưu cục bộ trên trình duyệt của Quý khách.</p>
+            <p>Dữ liệu đơn đặt bàn và thời điểm đồng ý điều khoản của Quý khách được mã hóa đường truyền (HTTPS/TLS) và lưu trữ đồng bộ trên hạ tầng đám mây quốc tế (<strong>Convex Cloud</strong> và <strong>Cloudflare</strong>) với cơ chế xác thực quản trị chặt chẽ. Thông tin thẻ được xử lý trực tiếp trên cổng <strong>OnePay</strong>.</p>
           </div>
           <div class="space-y-1">
             <div class="font-outfit font-extrabold text-slate-900">4. Thời gian lưu trữ</div>
@@ -6511,7 +6583,7 @@
             <p>Quý khách có đầy đủ quyền được biết, đồng ý hoặc rút lại sự đồng ý, quyền xem, chỉnh sửa, yêu cầu hạn chế xử lý, yêu cầu xóa dữ liệu cá nhân và quyền khiếu nại theo quy định của Luật Bảo vệ dữ liệu cá nhân Việt Nam.</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-            <strong>Kênh tiếp nhận yêu cầu quyền dữ liệu:</strong> Quý khách có thể liên hệ trực tiếp bộ phận Lễ tân / Quản lý Columbo Beach Club Đà Nẵng qua hotline hoặc email đặt bàn chính thức để yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu cá nhân.
+            <strong>Kênh tiếp nhận yêu cầu quyền dữ liệu:</strong> Quý khách có thể liên hệ trực tiếp bộ phận Lễ tân / Quản lý Columbo Beach Club Đà Nẵng qua hotline <a href="tel:+84901896969" class="font-extrabold text-[#9E720C] underline">+84 901 896 969</a> hoặc email đặt bàn chính thức để yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu cá nhân.
           </div>
         `;
       }
@@ -6620,12 +6692,15 @@
 
     function syncCartConflictsWithLiveStatuses() {
       if (isSubmittingCheckout || !cartTables.length) return;
+      const checkFrames = getActiveBookingFrames();
       const taken = cartTables.filter(tid => {
-        const st = getTableStatus(tid, state.selectedDate, state.selectedTimeFrame);
-        if (st === 'available') return false;
-        // Không báo xung đột cho chính bàn đang nằm trong phiên tạm khóa 10 phút của chính khách!
-        if (st === 'holding' && isTableHeldByMe(tid, state.selectedDate, state.selectedTimeFrame)) return false;
-        return true;
+        return checkFrames.some(f => {
+          const st = getTableStatus(tid, state.selectedDate, f);
+          if (st === 'available') return false;
+          // Không báo xung đột cho chính bàn đang nằm trong phiên tạm khóa 10 phút của chính khách!
+          if (st === 'holding' && isTableHeldByMe(tid, state.selectedDate, f)) return false;
+          return true;
+        });
       });
       if (!taken.length) return;
       cartTables = cartTables.filter(tid => !taken.includes(tid));
@@ -6657,7 +6732,7 @@
       if (!document.getElementById('calendarModal')?.classList.contains('hidden')) {
         renderCalendarModal();
       }
-      if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2) {
+      if (!document.getElementById('globalDatePickerModal')?.classList.contains('hidden') && dfModalStep === 2) {
         renderDateFrameStep2();
       }
     }
@@ -6685,7 +6760,7 @@
           renderZonePills();
           renderMapMarkers();
           renderSelectedTableCard();
-          if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2) {
+          if (!document.getElementById('globalDatePickerModal')?.classList.contains('hidden') && dfModalStep === 2) {
             renderDateFrameStep2();
           }
         },
@@ -6736,7 +6811,6 @@
       }
       hideMapTableHoverCard();
       closeCountryDropdowns();
-      closeDobDatePicker();
       closeOccasionDropdown();
     }
 
@@ -6752,10 +6826,10 @@
       renderMapMarkers();
       renderSelectedTableCard();
       updateCartBadge();
-      updateAuthHeaderUI();
       initMapInteractions();
       resetMapView();
       initConvexRealtime();
+      handleOnePayReturnOnLoad();
     };
   </script>
 </body>

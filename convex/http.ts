@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { verifyOnePaySecureHash } from "./onepay";
 
 const http = httpRouter();
 
@@ -230,6 +231,91 @@ http.route({
       }
     );
   }),
+});
+
+// ============================================================================
+// ONEPAY VIETNAM IPN WEBHOOK (GET & POST — OFFICIAL HMAC-SHA256 SPEC)
+// ============================================================================
+const handleOnePayIpn = httpAction(async (ctx, request) => {
+  const merchantId = (process.env.ONEPAY_MERCHANT_ID || "").trim();
+  const hashSecret = (process.env.ONEPAY_HASH_SECRET || "").trim();
+
+  if (!merchantId || !hashSecret) {
+    return new Response("responsecode=0&desc=onepay-not-configured", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const params: Record<string, string> = {};
+  const url = new URL(request.url);
+  url.searchParams.forEach((val, key) => {
+    params[key] = val;
+  });
+
+  if (request.method === "POST") {
+    const bodyText = await request.text();
+    const formParams = new URLSearchParams(bodyText);
+    formParams.forEach((val, key) => {
+      params[key] = val;
+    });
+  }
+
+  const sigValid = await verifyOnePaySecureHash(params, hashSecret);
+  if (!sigValid) {
+    return new Response("responsecode=0&desc=invalid-signature", {
+      status: 401,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const providedMerchant = (params.vpc_Merchant || "").trim();
+  if (!constantTimeEqualStr(providedMerchant, merchantId)) {
+    return new Response("responsecode=0&desc=merchant-mismatch", {
+      status: 401,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const orderCode = (params.vpc_MerchTxnRef || params.vpc_OrderInfo || "").trim();
+  const responseCode = (params.vpc_TxnResponseCode || "").trim();
+  const txnNo = (params.vpc_TransactionNo || `OP-${Date.now()}`).trim();
+  const rawAmt = Number(params.vpc_Amount || "0");
+  const paidVnd = Number.isFinite(rawAmt) ? Math.round(rawAmt / 100) : 0;
+
+  if (!orderCode) {
+    return new Response("responsecode=0&desc=missing-order-code", {
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  if (responseCode === "0" && paidVnd > 0) {
+    await ctx.runMutation(internal.bookings.markOrderPaid, {
+      orderCode,
+      gatewayTxnRef: `ONEPAY-${txnNo}`,
+      paidAmount: paidVnd,
+      source: "webhook:onepay-ipn",
+      forceGatewayConfirm: true,
+    });
+  }
+
+  return new Response("responsecode=1&desc=confirm-success", {
+    status: 200,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+});
+
+http.route({
+  path: "/webhooks/onepay-ipn",
+  method: "GET",
+  handler: handleOnePayIpn,
+});
+
+http.route({
+  path: "/webhooks/onepay-ipn",
+  method: "POST",
+  handler: handleOnePayIpn,
 });
 
 export default http;

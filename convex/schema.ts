@@ -32,6 +32,9 @@ export default defineSchema({
     timeFrame: v.optional(
       v.union(v.literal("A"), v.literal("B"), v.literal("C"))
     ),
+    timeFrames: v.optional(
+      v.array(v.union(v.literal("A"), v.literal("B"), v.literal("C")))
+    ),
     arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     holdUntil: v.number(),
@@ -39,13 +42,33 @@ export default defineSchema({
   })
     .index("by_holdToken", ["holdToken"])
     .index("by_holdKey", ["holdKey"])
-    .index("by_holdUntil", ["holdUntil"]),
+    .index("by_holdUntil", ["holdUntil"])
+    .index("by_createdAt", ["createdAt"]),
+
+  emailVerifications: defineTable({
+    email: v.string(),
+    salt: v.string(),
+    codeHash: v.string(),
+    expiresAt: v.number(),
+    attempts: v.number(),
+    verified: v.boolean(),
+    verifiedTokenHash: v.optional(v.string()),
+    verifiedExpiresAt: v.optional(v.number()),
+    consumedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_verifiedTokenHash", ["verifiedTokenHash"])
+    .index("by_expiresAt", ["expiresAt"]),
 
   orders: defineTable({
     orderCode: v.string(),
     date: v.string(),
     timeFrame: v.optional(
       v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
+    timeFrames: v.optional(
+      v.array(v.union(v.literal("A"), v.literal("B"), v.literal("C")))
     ),
     arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
@@ -59,6 +82,11 @@ export default defineSchema({
     guestName: v.string(),
     guestPhone: v.string(),
     guestEmail: v.string(),
+    guestNationality: v.optional(v.string()),
+    paymentChannel: v.optional(v.string()),
+    onepayTxnRef: v.optional(v.string()),
+    emailVerifiedAt: v.optional(v.number()),
+    termsAcceptedAt: v.optional(v.number()),
     depositPercent: v.union(v.literal(30), v.literal(50), v.literal(100)),
     grossAmount: v.number(),
     discountAmount: v.number(),

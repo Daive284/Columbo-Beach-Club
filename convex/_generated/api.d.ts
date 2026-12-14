@@ -12,6 +12,7 @@ import type * as admin from "../admin.js";
 import type * as bookings from "../bookings.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
+import type * as onepay from "../onepay.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   bookings: typeof bookings;
   crons: typeof crons;
   http: typeof http;
+  onepay: typeof onepay;
 }>;
 
 /**

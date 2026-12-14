@@ -13,7 +13,14 @@ import { v, ConvexError } from "convex/values";
 
 const HOLD_TTL_MS = 10 * 60 * 1000; // 10 minutes Atomic Soft-Lock
 const DEFAULT_MIN_DEPOSIT_PER_TABLE = 500000; // 500,000 VND / bàn mặc định
-const MAX_TABLES_PER_ORDER = 5;
+const MAX_TABLES_PER_ORDER = 1; // Mỗi lần đặt chỉ áp dụng cho 01 chỗ (đặt nhiều bàn liên hệ hotline +84 901896969)
+const MAX_NEW_HOLDS_PER_MINUTE = 30; // Anti-inventory-DoS sliding window
+const EMAIL_OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes OTP expiry
+const EMAIL_VERIFY_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes verified session
+const EMAIL_OTP_COOLDOWN_MS = 30 * 1000; // 30 seconds between OTP requests per email
+const EMAIL_OTP_MAX_PER_WINDOW = 5; // max 5 OTP sends per 15 minutes per email
+const EMAIL_OTP_WINDOW_MS = 15 * 60 * 1000;
+const EMAIL_OTP_MAX_ATTEMPTS = 5;
 const MAX_ADDON_ITEMS = 30;
 const MAX_ADDON_QTY = 50;
 const MAX_BOOKING_DAYS_AHEAD = 365;
@@ -71,6 +78,22 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(input)
+  );
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function generateSixDigitOtp(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 1000000).padStart(6, "0");
+}
+
 function generateOrderCode(nowMs: number): string {
   return `CLB-${nowMs}-${randomHex(4).toUpperCase()}`;
 }
@@ -99,6 +122,48 @@ const TIME_FRAME_VALIDATOR = v.union(
   v.literal("B"),
   v.literal("C")
 );
+
+function normalizeConsecutiveFrames(
+  timeFrame: TimeFrameId | undefined,
+  timeFrames: TimeFrameId[] | undefined
+): TimeFrameId[] {
+  const rawList: TimeFrameId[] =
+    Array.isArray(timeFrames) && timeFrames.length > 0
+      ? timeFrames
+      : [timeFrame || "B"];
+  const dedup = Array.from(new Set(rawList)).sort(
+    (a, b) => ALL_TIME_FRAMES.indexOf(a) - ALL_TIME_FRAMES.indexOf(b)
+  );
+  if (dedup.length < 1 || dedup.length > 2) {
+    throw new ConvexError("INVALID_TIME_FRAMES");
+  }
+  if (dedup.length === 2) {
+    const idx0 = ALL_TIME_FRAMES.indexOf(dedup[0]);
+    const idx1 = ALL_TIME_FRAMES.indexOf(dedup[1]);
+    if (idx1 - idx0 !== 1) {
+      // Only consecutive frames (A+B or B+C) are permitted
+      throw new ConvexError("NON_CONSECUTIVE_FRAMES");
+    }
+  }
+  return dedup;
+}
+
+function getOrderFrames(order: {
+  timeFrame?: TimeFrameId;
+  timeFrames?: TimeFrameId[];
+}): Array<TimeFrameId | undefined> {
+  if (Array.isArray(order.timeFrames) && order.timeFrames.length > 0) {
+    return order.timeFrames;
+  }
+  return [order.timeFrame];
+}
+
+function doesLockOverlapAnyFrame(
+  lockFrame: TimeFrameId | undefined,
+  targetFrames: Array<TimeFrameId | undefined>
+): boolean {
+  return targetFrames.some((tf) => doesLockOverlapFrame(lockFrame, tf));
+}
 
 function doesLockOverlapFrame(
   lockFrame: TimeFrameId | undefined,
@@ -240,17 +305,23 @@ export const getCheckoutHoldStatus = query({
       .query("tableLocks")
       .withIndex("by_order", (q) => q.eq("orderCode", hold.holdKey))
       .collect();
-    const aliveCodes = locks
-      .filter((lk) => lk.status === "holding" && !isExpiredTableLock(lk, now))
-      .map((lk) => lk.tableCode);
+    const aliveLocks = locks.filter(
+      (lk) => lk.status === "holding" && !isExpiredTableLock(lk, now)
+    );
+    const aliveCodes = Array.from(new Set(aliveLocks.map((lk) => lk.tableCode)));
     if (aliveCodes.length === 0) {
       return { active: false, serverNow: now };
     }
+    const frames =
+      Array.isArray(hold.timeFrames) && hold.timeFrames.length > 0
+        ? hold.timeFrames
+        : [hold.timeFrame || "B"];
     return {
       active: true,
       holdKey: hold.holdKey,
       date: hold.date,
-      timeFrame: hold.timeFrame || "B",
+      timeFrame: frames[0],
+      timeFrames: frames,
       arrivalTime: hold.arrivalTime,
       tableCodes: aliveCodes,
       holdUntil: hold.holdUntil,
@@ -260,29 +331,41 @@ export const getCheckoutHoldStatus = query({
 });
 
 /**
- * Khóa tạm bàn 10 phút theo đúng ngày + khung giờ A/B/C ngay khi khách bấm "Đặt bàn này ngay".
+ * Khóa tạm 01 bàn trong 10 phút theo 01 khung giờ (hoặc 02 khung giờ liên tiếp A+B / B+C)
+ * ngay khi khách bấm "Đặt bàn này ngay".
  */
 export const acquireTableHold = mutation({
   args: {
     date: v.string(),
     tableCode: v.string(),
     timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    timeFrames: v.optional(v.array(TIME_FRAME_VALIDATOR)),
     arrivalTime: v.optional(v.string()),
     holdToken: v.optional(v.string()),
   },
-  handler: async (ctx, { date, tableCode, timeFrame, arrivalTime, holdToken }) => {
+  handler: async (
+    ctx,
+    { date, tableCode, timeFrame, timeFrames, arrivalTime, holdToken }
+  ) => {
     const now = Date.now();
     const dateStr = date.trim();
     const code = tableCode.trim().toUpperCase();
-    const frame: TimeFrameId = timeFrame || "B";
-    const cleanArrival = arrivalTime?.trim().slice(0, 16) || undefined;
+    const frames = normalizeConsecutiveFrames(timeFrame, timeFrames);
+    const primaryFrame = frames[0];
+    const rawArrival = arrivalTime?.trim().slice(0, 16) || undefined;
+    if (rawArrival && !/^\d{2}:\d{2}$/.test(rawArrival)) {
+      throw new ConvexError("INVALID_ARRIVAL_TIME");
+    }
+
     const todayVn = getVietnamTodayIso(now);
     const maxDateVn = addDaysToIso(todayVn, MAX_BOOKING_DAYS_AHEAD);
     if (!isValidIsoDate(dateStr) || dateStr < todayVn || dateStr > maxDateVn) {
       throw new ConvexError("INVALID_BOOKING_DATE");
     }
-    if (isFrameEndedVietnam(dateStr, frame, now)) {
-      throw new ConvexError("TIME_FRAME_ENDED");
+    for (const f of frames) {
+      if (isFrameEndedVietnam(dateStr, f, now)) {
+        throw new ConvexError("TIME_FRAME_ENDED");
+      }
     }
 
     const tb = await ctx.db
@@ -291,7 +374,7 @@ export const acquireTableHold = mutation({
       .unique();
     if (!tb) throw new ConvexError("TABLE_NOT_FOUND");
 
-    // Kiểm tra phiên giữ bàn hiện có của chính khách (nếu khác ngày hoặc khác khung giờ thì nhả sạch lock cũ)
+    // Kiểm tra phiên giữ bàn hiện có của chính khách
     let existingHold = null;
     const cleanToken = (holdToken || "").trim();
     if (cleanToken) {
@@ -300,11 +383,25 @@ export const acquireTableHold = mutation({
         .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanToken))
         .unique();
       if (found) {
-        if (
-          found.holdUntil <= now ||
-          found.date !== dateStr ||
-          (found.timeFrame || "B") !== frame
-        ) {
+        const foundFrames =
+          Array.isArray(found.timeFrames) && found.timeFrames.length > 0
+            ? found.timeFrames
+            : [found.timeFrame || "B"];
+        const sameFrames =
+          foundFrames.length === frames.length &&
+          foundFrames.every((f, idx) => f === frames[idx]);
+
+        if (found.holdUntil <= now) {
+          const oldLocks = await ctx.db
+            .query("tableLocks")
+            .withIndex("by_order", (q) => q.eq("orderCode", found.holdKey))
+            .collect();
+          for (const lk of oldLocks) await ctx.db.delete(lk._id);
+          await ctx.db.delete(found._id);
+        } else if (found.tableCodes.length > 0 && !found.tableCodes.includes(code)) {
+          // Chính sách: Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 (hoặc 02 liên tiếp) khung giờ
+          throw new ConvexError("MULTIPLE_TABLES_NOT_ALLOWED");
+        } else if (found.date !== dateStr || !sameFrames) {
           const oldLocks = await ctx.db
             .query("tableLocks")
             .withIndex("by_order", (q) => q.eq("orderCode", found.holdKey))
@@ -317,7 +414,19 @@ export const acquireTableHold = mutation({
       }
     }
 
-    const activeHoldKey = existingHold?.holdKey || `HOLD-${now}-${randomHex(4).toUpperCase()}`;
+    // Chống spam khóa toàn bộ sơ đồ (Inventory DoS protection) khi tạo phiên mới
+    if (!existingHold) {
+      const recentHolds = await ctx.db
+        .query("checkoutHolds")
+        .withIndex("by_createdAt", (q) => q.gte("createdAt", now - 60 * 1000))
+        .collect();
+      if (recentHolds.length >= MAX_NEW_HOLDS_PER_MINUTE) {
+        throw new ConvexError("BOOKING_RATE_LIMITED");
+      }
+    }
+
+    const activeHoldKey =
+      existingHold?.holdKey || `HOLD-${now}-${randomHex(4).toUpperCase()}`;
     const activeHoldToken = existingHold?.holdToken || randomHex(24);
 
     if (existingHold && existingHold.tableCodes.includes(code)) {
@@ -325,36 +434,34 @@ export const acquireTableHold = mutation({
         .query("tableLocks")
         .withIndex("by_order", (q) => q.eq("orderCode", activeHoldKey))
         .collect();
-      const hasMyLock = myLocks.some(
-        (lk) =>
-          lk.tableCode === code &&
-          lk.status === "holding" &&
-          doesLockOverlapFrame(lk.timeFrame, frame) &&
-          !isExpiredTableLock(lk, now)
+      const allFramesLocked = frames.every((f) =>
+        myLocks.some(
+          (lk) =>
+            lk.tableCode === code &&
+            lk.status === "holding" &&
+            doesLockOverlapFrame(lk.timeFrame, f) &&
+            !isExpiredTableLock(lk, now)
+        )
       );
-      if (hasMyLock) {
-        if (cleanArrival && cleanArrival !== existingHold.arrivalTime) {
-          await ctx.db.patch(existingHold._id, { arrivalTime: cleanArrival });
+      if (allFramesLocked) {
+        if (rawArrival && rawArrival !== existingHold.arrivalTime) {
+          await ctx.db.patch(existingHold._id, { arrivalTime: rawArrival });
         }
         return {
           holdToken: activeHoldToken,
           holdKey: activeHoldKey,
           date: dateStr,
-          timeFrame: frame,
-          arrivalTime: cleanArrival || existingHold.arrivalTime,
-          tableCodes: existingHold.tableCodes,
+          timeFrame: primaryFrame,
+          timeFrames: frames,
+          arrivalTime: rawArrival || existingHold.arrivalTime,
+          tableCodes: [code],
           holdUntil: existingHold.holdUntil,
           serverNow: now,
         };
       }
     }
 
-    const currentCodes = existingHold ? [...existingHold.tableCodes] : [];
-    if (!currentCodes.includes(code) && currentCodes.length >= MAX_TABLES_PER_ORDER) {
-      throw new ConvexError("INVALID_TABLE_COUNT");
-    }
-
-    // Kiểm tra xung đột nguyên tử CHỈ trong khung giờ đang chọn (trừ đơn cũ khóa cả ngày)
+    // Kiểm tra xung đột nguyên tử trên TẤT CẢ khung giờ yêu cầu
     const existingLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) =>
@@ -363,7 +470,7 @@ export const acquireTableHold = mutation({
       .collect();
     for (const lk of existingLocks) {
       if (lk.orderCode === activeHoldKey) continue;
-      if (!doesLockOverlapFrame(lk.timeFrame, frame)) continue;
+      if (!doesLockOverlapAnyFrame(lk.timeFrame, frames)) continue;
       if (isExpiredTableLock(lk, now)) {
         await ctx.db.delete(lk._id);
       } else {
@@ -372,29 +479,29 @@ export const acquireTableHold = mutation({
     }
 
     const holdUntil = existingHold ? existingHold.holdUntil : now + HOLD_TTL_MS;
-    const alreadyHasLock = existingLocks.some(
-      (lk) => lk.orderCode === activeHoldKey && lk.timeFrame === frame
-    );
-    if (!alreadyHasLock) {
-      await ctx.db.insert("tableLocks", {
-        date: dateStr,
-        tableCode: code,
-        timeFrame: frame,
-        status: "holding",
-        orderCode: activeHoldKey,
-        holdUntil,
-      });
+    for (const f of frames) {
+      const alreadyHasLock = existingLocks.some(
+        (lk) => lk.orderCode === activeHoldKey && lk.timeFrame === f
+      );
+      if (!alreadyHasLock) {
+        await ctx.db.insert("tableLocks", {
+          date: dateStr,
+          tableCode: code,
+          timeFrame: f,
+          status: "holding",
+          orderCode: activeHoldKey,
+          holdUntil,
+        });
+      }
     }
 
-    const nextCodes = currentCodes.includes(code)
-      ? currentCodes
-      : [...currentCodes, code];
-
+    const nextCodes = [code];
     if (existingHold) {
       await ctx.db.patch(existingHold._id, {
         tableCodes: nextCodes,
-        timeFrame: frame,
-        arrivalTime: cleanArrival || existingHold.arrivalTime,
+        timeFrame: primaryFrame,
+        timeFrames: frames,
+        arrivalTime: rawArrival || existingHold.arrivalTime,
         holdUntil,
       });
     } else {
@@ -402,8 +509,9 @@ export const acquireTableHold = mutation({
         holdKey: activeHoldKey,
         holdToken: activeHoldToken,
         date: dateStr,
-        timeFrame: frame,
-        arrivalTime: cleanArrival,
+        timeFrame: primaryFrame,
+        timeFrames: frames,
+        arrivalTime: rawArrival,
         tableCodes: nextCodes,
         holdUntil,
         createdAt: now,
@@ -419,11 +527,191 @@ export const acquireTableHold = mutation({
       holdToken: activeHoldToken,
       holdKey: activeHoldKey,
       date: dateStr,
-      timeFrame: frame,
-      arrivalTime: cleanArrival || existingHold?.arrivalTime,
+      timeFrame: primaryFrame,
+      timeFrames: frames,
+      arrivalTime: rawArrival || existingHold?.arrivalTime,
       tableCodes: nextCodes,
       holdUntil,
       serverNow: now,
+    };
+  },
+});
+
+// ============================================================================
+// SERVER-SIDE EMAIL OTP VERIFICATION (MANDATORY BEFORE PAYMENT)
+// ============================================================================
+
+export const createEmailOtpRecordInternal = internalMutation({
+  args: {
+    email: v.string(),
+    salt: v.string(),
+    codeHash: v.string(),
+  },
+  handler: async (ctx, { email, salt, codeHash }) => {
+    const now = Date.now();
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = await ctx.db
+      .query("emailVerifications")
+      .withIndex("by_email", (q) => q.eq("email", cleanEmail))
+      .collect();
+
+    const recent = existing.filter((r) => now - r.createdAt < EMAIL_OTP_WINDOW_MS);
+    if (recent.some((r) => now - r.createdAt < EMAIL_OTP_COOLDOWN_MS)) {
+      throw new ConvexError("OTP_COOLDOWN");
+    }
+    if (recent.length >= EMAIL_OTP_MAX_PER_WINDOW) {
+      throw new ConvexError("OTP_RATE_LIMITED");
+    }
+
+    // Invalidate older unverified records for this email
+    for (const r of existing) {
+      if (!r.verified || r.expiresAt <= now) {
+        await ctx.db.delete(r._id);
+      }
+    }
+
+    await ctx.db.insert("emailVerifications", {
+      email: cleanEmail,
+      salt,
+      codeHash,
+      expiresAt: now + EMAIL_OTP_TTL_MS,
+      attempts: 0,
+      verified: false,
+      createdAt: now,
+    });
+
+    return { ok: true, expiresAt: now + EMAIL_OTP_TTL_MS };
+  },
+});
+
+export const requestEmailVerification = action({
+  args: {
+    email: v.string(),
+    lang: v.optional(v.union(v.literal("vi"), v.literal("en"))),
+  },
+  handler: async (
+    ctx,
+    { email, lang }
+  ): Promise<{
+    sent: boolean;
+    deliveryMode: "email" | "sandbox";
+    expiresAt: number;
+    devOtpPreview?: string;
+  }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (
+      cleanEmail.length < 3 ||
+      cleanEmail.length > 160 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
+      throw new ConvexError("INVALID_GUEST_EMAIL");
+    }
+
+    const otp = generateSixDigitOtp();
+    const salt = randomHex(16);
+    const codeHash = await sha256Hex(`${salt}:${otp}`);
+
+    const rec = await ctx.runMutation(
+      internal.bookings.createEmailOtpRecordInternal,
+      { email: cleanEmail, salt, codeHash }
+    );
+
+    const resendKey = (process.env.RESEND_API_KEY || "").trim();
+    const emailFrom = (
+      process.env.EMAIL_FROM || "Columbo Beach Club <booking@columbobeach.vn>"
+    ).trim();
+
+    if (resendKey) {
+      const isEn = lang === "en";
+      const subject = isEn
+        ? `[Columbo Beach Club] Your verification code: ${otp}`
+        : `[Columbo Beach Club] Mã xác thực email đặt bàn: ${otp}`;
+      const html = isEn
+        ? `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #E6DAC6;border-radius:16px;"><h2 style="color:#0F172A;margin:0 0 8px;">Columbo Beach Club Da Nang</h2><p style="color:#475569;font-size:14px;">Enter the 6-digit code below to verify your email and proceed to OnePay checkout:</p><div style="font-size:32px;font-weight:900;letter-spacing:8px;color:#9E720C;background:#FEF9EC;border:1px solid #E5CFA0;padding:16px;text-align:center;border-radius:12px;margin:16px 0;">${otp}</div><p style="color:#64748B;font-size:12px;">This code expires in 10 minutes. Never share it with anyone.</p></div>`
+        : `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #E6DAC6;border-radius:16px;"><h2 style="color:#0F172A;margin:0 0 8px;">Columbo Beach Club Đà Nẵng</h2><p style="color:#475569;font-size:14px;">Nhập mã 6 số dưới đây để xác thực email và chuyển sang cổng thanh toán OnePay:</p><div style="font-size:32px;font-weight:900;letter-spacing:8px;color:#9E720C;background:#FEF9EC;border:1px solid #E5CFA0;padding:16px;text-align:center;border-radius:12px;margin:16px 0;">${otp}</div><p style="color:#64748B;font-size:12px;">Mã có hiệu lực trong 10 phút. Không chia sẻ mã này cho bất kỳ ai.</p></div>`;
+
+      const mailRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          from: emailFrom,
+          to: [cleanEmail],
+          subject,
+          html,
+        }),
+      });
+      if (!mailRes.ok) {
+        throw new ConvexError("EMAIL_DELIVERY_FAILED");
+      }
+      return {
+        sent: true,
+        deliveryMode: "email",
+        expiresAt: rec.expiresAt,
+      };
+    }
+
+    // Sandbox mode (when RESEND_API_KEY is not yet configured): return preview code for testing
+    return {
+      sent: true,
+      deliveryMode: "sandbox",
+      expiresAt: rec.expiresAt,
+      devOtpPreview: otp,
+    };
+  },
+});
+
+export const verifyEmailOtp = mutation({
+  args: {
+    email: v.string(),
+    code: v.string(),
+  },
+  handler: async (ctx, { email, code }) => {
+    const now = Date.now();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = code.trim().replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(cleanCode)) {
+      throw new ConvexError("OTP_INVALID");
+    }
+
+    const records = await ctx.db
+      .query("emailVerifications")
+      .withIndex("by_email", (q) => q.eq("email", cleanEmail))
+      .collect();
+    const latest = records
+      .filter((r) => !r.consumedAt)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+
+    if (!latest) throw new ConvexError("OTP_NOT_FOUND");
+    if (latest.expiresAt <= now) throw new ConvexError("OTP_EXPIRED");
+    if (latest.attempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+      throw new ConvexError("OTP_TOO_MANY_ATTEMPTS");
+    }
+
+    const candidateHash = await sha256Hex(`${latest.salt}:${cleanCode}`);
+    if (!constantTimeEqual(candidateHash, latest.codeHash)) {
+      await ctx.db.patch(latest._id, { attempts: latest.attempts + 1 });
+      throw new ConvexError("OTP_INVALID");
+    }
+
+    const emailVerifyToken = randomHex(24);
+    const verifiedTokenHash = await sha256Hex(emailVerifyToken);
+    const verifiedExpiresAt = now + EMAIL_VERIFY_TOKEN_TTL_MS;
+
+    await ctx.db.patch(latest._id, {
+      verified: true,
+      verifiedTokenHash,
+      verifiedExpiresAt,
+    });
+
+    return {
+      verified: true,
+      email: cleanEmail,
+      emailVerifyToken,
+      expiresAt: verifiedExpiresAt,
     };
   },
 });
@@ -547,6 +835,8 @@ async function resolveEffectiveOrderStatus(
     orderCode: string;
     status: "PENDING" | "PAID" | "EXPIRED" | "CANCELLED";
     tableCodes: string[];
+    timeFrame?: TimeFrameId;
+    timeFrames?: TimeFrameId[];
     holdUntil: number;
   },
   now: number
@@ -557,12 +847,18 @@ async function resolveEffectiveOrderStatus(
       .query("tableLocks")
       .withIndex("by_order", (q) => q.eq("orderCode", order.orderCode))
       .collect();
-    const reservedCodes = new Set(
-      orderLocks
-        .filter((lk) => lk.status === "reserved")
-        .map((lk) => lk.tableCode)
+    const frames = getOrderFrames(order);
+    const allReserved = order.tableCodes.every((code) =>
+      frames.every((f) =>
+        orderLocks.some(
+          (lk) =>
+            lk.tableCode === code &&
+            lk.status === "reserved" &&
+            doesLockOverlapFrame(lk.timeFrame, f)
+        )
+      )
     );
-    if (order.tableCodes.every((code) => reservedCodes.has(code))) {
+    if (allReserved) {
       return "PAID";
     }
   }
@@ -604,6 +900,7 @@ export const getGuestOrderStatus = query({
       orderCode: order.orderCode,
       date: order.date,
       timeFrame: order.timeFrame,
+      timeFrames: order.timeFrames,
       arrivalTime: order.arrivalTime,
       tableCodes: order.tableCodes,
       status: effectiveStatus,
@@ -612,6 +909,7 @@ export const getGuestOrderStatus = query({
       holdUntil: order.holdUntil,
       createdAt: order._creationTime,
       bankVerifiedAt: order.bankVerifiedAt,
+      paymentChannel: order.paymentChannel,
       paymentIssue: order.paymentIssue,
       serverNow: now,
     };
@@ -645,6 +943,7 @@ export const getOrderBasicStatus = query({
       orderCode: order.orderCode,
       date: order.date,
       timeFrame: order.timeFrame,
+      timeFrames: order.timeFrames,
       arrivalTime: order.arrivalTime,
       status: effectiveStatus,
       payableAmount: order.payableAmount,
@@ -696,6 +995,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
   args: {
     date: v.string(),
     timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    timeFrames: v.optional(v.array(TIME_FRAME_VALIDATOR)),
     arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     addons: v.array(
@@ -709,6 +1009,10 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     guestName: v.string(),
     guestPhone: v.string(),
     guestEmail: v.string(),
+    guestNationality: v.optional(v.string()),
+    paymentChannel: v.optional(v.string()),
+    emailVerifyToken: v.string(),
+    termsAcceptedAt: v.number(),
     privacyConsentAt: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
     holdToken: v.optional(v.string()),
@@ -731,6 +1035,9 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
           payableAmount: existingOrder.payableAmount,
           netAmount: existingOrder.netAmount,
           holdUntil: existingOrder.holdUntil,
+          timeFrame: existingOrder.timeFrame,
+          timeFrames: existingOrder.timeFrames,
+          arrivalTime: existingOrder.arrivalTime,
           status: existingOrder.status,
           orderSecret: existingOrder.orderSecret,
           createdAt: existingOrder._creationTime,
@@ -745,6 +1052,9 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     }
 
     // 0b. Strict Input & Business Logic Validation
+    if (!Number.isFinite(args.termsAcceptedAt) || args.termsAcceptedAt <= 0) {
+      throw new ConvexError("TERMS_NOT_ACCEPTED");
+    }
     const dateStr = args.date.trim();
     const todayVn = getVietnamTodayIso(now);
     const maxDateVn = addDaysToIso(todayVn, MAX_BOOKING_DAYS_AHEAD);
@@ -759,11 +1069,11 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
           .filter((c) => c.length > 0)
       )
     );
-    if (
-      uniqueTableCodes.length < 1 ||
-      uniqueTableCodes.length > MAX_TABLES_PER_ORDER
-    ) {
+    if (uniqueTableCodes.length < 1) {
       throw new ConvexError("INVALID_TABLE_COUNT");
+    }
+    if (uniqueTableCodes.length > MAX_TABLES_PER_ORDER) {
+      throw new ConvexError("MULTIPLE_TABLES_NOT_ALLOWED");
     }
 
     if (args.addons.length > MAX_ADDON_ITEMS) {
@@ -773,6 +1083,8 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     const guestName = args.guestName.trim();
     const guestPhone = args.guestPhone.trim();
     const guestEmail = args.guestEmail.trim().toLowerCase();
+    const guestNationality = args.guestNationality?.trim().slice(0, 80) || undefined;
+    const paymentChannel = args.paymentChannel?.trim().slice(0, 40) || "onepay_intl";
     if (guestName.length < 1 || guestName.length > 120) {
       throw new ConvexError("INVALID_GUEST_NAME");
     }
@@ -785,6 +1097,29 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)
     ) {
       throw new ConvexError("INVALID_GUEST_EMAIL");
+    }
+
+    // 0b-bis. Mandatory Server-Side Email OTP Verification Token Check (Fail-Closed & Single-Use)
+    const rawVerifyToken = (args.emailVerifyToken || "").trim();
+    if (!rawVerifyToken || rawVerifyToken.length < 16 || rawVerifyToken.length > 128) {
+      throw new ConvexError("EMAIL_NOT_VERIFIED");
+    }
+    const verifyTokenHash = await sha256Hex(rawVerifyToken);
+    const emailVerRec = await ctx.db
+      .query("emailVerifications")
+      .withIndex("by_verifiedTokenHash", (q) =>
+        q.eq("verifiedTokenHash", verifyTokenHash)
+      )
+      .unique();
+    if (
+      !emailVerRec ||
+      !emailVerRec.verified ||
+      emailVerRec.email !== guestEmail ||
+      Boolean(emailVerRec.consumedAt) ||
+      !emailVerRec.verifiedExpiresAt ||
+      emailVerRec.verifiedExpiresAt <= now
+    ) {
+      throw new ConvexError("EMAIL_NOT_VERIFIED");
     }
 
     // 0c. Anti-Spam Active Hold Limit per Phone & Email (prevents mass-holding all 123 tables)
@@ -862,10 +1197,16 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         ? (zonesCfgRow.value as Record<string, { depositPrice?: unknown }>)
         : {};
 
-    const frame: TimeFrameId = args.timeFrame || "B";
+    const frames = normalizeConsecutiveFrames(args.timeFrame, args.timeFrames);
+    const frame: TimeFrameId = frames[0];
     const cleanArrivalTime = args.arrivalTime?.trim().slice(0, 16) || undefined;
-    if (isFrameEndedVietnam(dateStr, frame, now)) {
-      throw new ConvexError("TIME_FRAME_ENDED");
+    if (cleanArrivalTime && !/^\d{2}:\d{2}$/.test(cleanArrivalTime)) {
+      throw new ConvexError("INVALID_ARRIVAL_TIME");
+    }
+    for (const f of frames) {
+      if (isFrameEndedVietnam(dateStr, f, now)) {
+        throw new ConvexError("TIME_FRAME_ENDED");
+      }
     }
 
     // Kiểm tra phiên tạm giữ 10 phút của chính khách (nếu có) để chuyển quyền sang đơn chính thức
@@ -876,11 +1217,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         .query("checkoutHolds")
         .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanHoldToken))
         .unique();
-      if (
-        foundHold &&
-        foundHold.date === dateStr &&
-        (foundHold.timeFrame || "B") === frame
-      ) {
+      if (foundHold && foundHold.date === dateStr) {
         ownCheckoutHold = foundHold;
       }
     }
@@ -910,7 +1247,8 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
               ? Math.max(0, Math.round(tb.depositPrice))
               : bookingSettings.minDepositPerTable;
 
-      tableDepositSubtotal += effectiveTableDeposit;
+      // Tiền cọc bàn tính theo số khung giờ đặt (1 khung = 1x, 2 khung liên tiếp = 2x)
+      tableDepositSubtotal += effectiveTableDeposit * frames.length;
 
       const existingLocks = await ctx.db
         .query("tableLocks")
@@ -924,7 +1262,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
           await ctx.db.delete(existingLock._id);
           continue;
         }
-        if (!doesLockOverlapFrame(existingLock.timeFrame, frame)) {
+        if (!doesLockOverlapAnyFrame(existingLock.timeFrame, frames)) {
           continue;
         }
         if (!isExpiredTableLock(existingLock, now)) {
@@ -1032,28 +1370,37 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     const orderCode = generateOrderCode(now);
     const orderSecret = randomHex(24);
 
-    // 3. Atomic Write Locks + Pending Order (theo đúng khung giờ A/B/C, không hẹn giờ tự hủy sau khi đặt)
+    // 3. Atomic Write Locks + Pending Order + Consume Single-Use Email Verify Token
+    await ctx.db.patch(emailVerRec._id, { consumedAt: now });
+
     for (const code of uniqueTableCodes) {
-      await ctx.db.insert("tableLocks", {
-        date: dateStr,
-        tableCode: code,
-        timeFrame: frame,
-        status: "holding",
-        orderCode,
-        holdUntil: undefined,
-      });
+      for (const f of frames) {
+        await ctx.db.insert("tableLocks", {
+          date: dateStr,
+          tableCode: code,
+          timeFrame: f,
+          status: "holding",
+          orderCode,
+          holdUntil: undefined,
+        });
+      }
     }
 
     await ctx.db.insert("orders", {
       orderCode,
       date: dateStr,
       timeFrame: frame,
+      timeFrames: frames,
       arrivalTime: cleanArrivalTime,
       tableCodes: uniqueTableCodes,
       addons: normalizedAddons,
       guestName,
       guestPhone,
       guestEmail,
+      guestNationality,
+      paymentChannel,
+      emailVerifiedAt: emailVerRec.createdAt,
+      termsAcceptedAt: args.termsAcceptedAt,
       depositPercent: 100,
       grossAmount,
       discountAmount,
@@ -1071,7 +1418,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       orderCode,
       date: dateStr,
       actor: `guest:${guestEmail}`,
-      details: `frame=${frame}${cleanArrivalTime ? `; arrival=${cleanArrivalTime}` : ""}; tables=${uniqueTableCodes.join(",")}; payable=${payableAmount}`,
+      details: `frames=${frames.join("+")}${cleanArrivalTime ? `; arrival=${cleanArrivalTime}` : ""}; tables=${uniqueTableCodes.join(",")}; channel=${paymentChannel}; payable=${payableAmount}`,
     });
 
     return {
@@ -1080,6 +1427,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       netAmount,
       holdUntil: postOrderHoldUntil,
       timeFrame: frame,
+      timeFrames: frames,
       arrivalTime: cleanArrivalTime,
       status: "PENDING",
       orderSecret,
@@ -1099,6 +1447,7 @@ export const createVerifiedOrder = action({
   args: {
     date: v.string(),
     timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    timeFrames: v.optional(v.array(TIME_FRAME_VALIDATOR)),
     arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     addons: v.array(
@@ -1112,6 +1461,10 @@ export const createVerifiedOrder = action({
     guestName: v.string(),
     guestPhone: v.string(),
     guestEmail: v.string(),
+    guestNationality: v.optional(v.string()),
+    paymentChannel: v.optional(v.string()),
+    emailVerifyToken: v.string(),
+    termsAcceptedAt: v.number(),
     privacyConsentAt: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
     holdToken: v.optional(v.string()),
@@ -1124,6 +1477,7 @@ export const createVerifiedOrder = action({
     holdUntil: number;
     status: string;
     timeFrame?: string;
+    timeFrames?: string[];
     arrivalTime?: string;
     orderSecret?: string;
     createdAt?: number;
@@ -1257,8 +1611,12 @@ export const markOrderPaid = internalMutation({
     gatewayTxnRef: v.optional(v.string()),
     paidAmount: v.optional(v.number()),
     source: v.optional(v.string()),
+    forceGatewayConfirm: v.optional(v.boolean()),
   },
-  handler: async (ctx, { orderCode, gatewayTxnRef, paidAmount, source }) => {
+  handler: async (
+    ctx,
+    { orderCode, gatewayTxnRef, paidAmount, source, forceGatewayConfirm }
+  ) => {
     const now = Date.now();
     const actor = source || "webhook:payment-ipn";
     const order = await ctx.db
@@ -1327,9 +1685,9 @@ export const markOrderPaid = internalMutation({
       };
     }
 
-    // 1b. Check Admin Toggle `settings.autoConfirmPayment`
+    // 1b. Check Admin Toggle `settings.autoConfirmPayment` (OnePay HMAC-verified payments auto-confirm immediately)
     const bookingSettings = await readPublicBookingSettings(ctx);
-    if (!bookingSettings.autoConfirmPayment) {
+    if (!forceGatewayConfirm && !bookingSettings.autoConfirmPayment) {
       await ctx.db.patch(order._id, {
         paidAmount,
         gatewayTxnRef: txnRef,
@@ -1351,7 +1709,8 @@ export const markOrderPaid = internalMutation({
       };
     }
 
-    // 2. Atomic Conflict Check across all requested tables (critical for late IPN recovery)
+    // 2. Atomic Conflict Check across all requested tables & all consecutive frames
+    const orderFrames = getOrderFrames(order);
     const conflictTables: string[] = [];
     const expiredLocksToDelete = [];
     for (const code of order.tableCodes) {
@@ -1363,7 +1722,7 @@ export const markOrderPaid = internalMutation({
         .collect();
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
-          if (!doesLockOverlapFrame(existing.timeFrame, order.timeFrame)) {
+          if (!doesLockOverlapAnyFrame(existing.timeFrame, orderFrames)) {
             continue;
           }
           if (isExpiredTableLock(existing, now)) {
@@ -1411,7 +1770,6 @@ export const markOrderPaid = internalMutation({
       .query("tableLocks")
       .withIndex("by_order", (q) => q.eq("orderCode", orderCode))
       .collect();
-    const lockedSet = new Set(existingOrderLocks.map((l) => l.tableCode));
 
     for (const lk of existingOrderLocks) {
       await ctx.db.patch(lk._id, {
@@ -1420,15 +1778,20 @@ export const markOrderPaid = internalMutation({
       });
     }
     for (const code of order.tableCodes) {
-      if (!lockedSet.has(code)) {
-        await ctx.db.insert("tableLocks", {
-          date: order.date,
-          tableCode: code,
-          timeFrame: order.timeFrame,
-          status: "reserved",
-          orderCode,
-          holdUntil: undefined,
-        });
+      for (const f of orderFrames) {
+        const hasLock = existingOrderLocks.some(
+          (l) => l.tableCode === code && doesLockOverlapFrame(l.timeFrame, f)
+        );
+        if (!hasLock) {
+          await ctx.db.insert("tableLocks", {
+            date: order.date,
+            tableCode: code,
+            timeFrame: f,
+            status: "reserved",
+            orderCode,
+            holdUntil: undefined,
+          });
+        }
       }
     }
 
@@ -1853,9 +2216,23 @@ export const cleanupExpiredHolds = internalMutation({
       }
     }
 
+    // Dọn dẹp emailVerifications đã hết hạn để không lưu dư thừa token/PII
+    const expiredVerifications = await ctx.db
+      .query("emailVerifications")
+      .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now))
+      .take(200);
+    let cleanedVerifications = 0;
+    for (const ev of expiredVerifications) {
+      if (!ev.verifiedExpiresAt || ev.verifiedExpiresAt <= now || ev.consumedAt) {
+        await ctx.db.delete(ev._id);
+        cleanedVerifications++;
+      }
+    }
+
     return {
       cleanedLocks: expiredLocks.length,
       cleanedCheckoutHolds: expiredCheckoutHolds.length,
+      cleanedVerifications,
     };
   },
 });

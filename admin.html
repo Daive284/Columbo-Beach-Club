@@ -790,8 +790,9 @@
           },
           menuUrls: { external: 'https://drive.google.com/drive/mobile/folders/1V3mUPUKt-TByjavQe0nC8s3xzlWoH7mW?usp=sharing' },
           rules: [
-            'Tiền Minimum Spend được quy đổi 100% sang đồ ăn và thức uống trong ngày.',
-            'Bàn đặt trước được giữ tối đa 30 phút so với giờ check-in dự kiến.',
+            'Mỗi lần đặt chỉ áp dụng cho 01 chỗ trong 01 khung giờ. Bạn có thể đặt 2 khung giờ liên tiếp (ví dụ: Khung B và Khung C). Nếu muốn đặt nhiều bàn, vui lòng liên hệ hotline +84 901 896 969 để được hỗ trợ.',
+            'Tiền cọc bàn được khấu trừ 100% vào hóa đơn trong ngày, không hoàn lại; phần chi tiêu vượt mức thanh toán trực tiếp tại club.',
+            'Vui lòng đến trong vòng 30 phút so với giờ đặt — gọi hotline +84 901 896 969 nếu bạn đến trễ.',
             'Hủy bàn miễn phí trước 24 giờ; sau thời gian này tiền cọc được bảo lưu đổi ngày 1 lần.',
             'Không mang đồ ăn & thức uống từ bên ngoài vào khuôn viên Columbo Beach Club.'
           ],
@@ -1700,16 +1701,37 @@
       return `"${str.replace(/"/g, '""')}"`;
     }
 
+    function formatAdminOrderFrames(o, includeRange = false) {
+      const list = Array.isArray(o?.timeFrames) && o.timeFrames.length
+        ? o.timeFrames
+        : (o?.timeFrame ? [o.timeFrame] : []);
+      if (!list.length) return '';
+      const shortLbl = `Khung ${list.join(' + ')}`;
+      if (!includeRange) return shortLbl;
+      const f0 = getAdminFrameMeta(list[0]);
+      const fLast = getAdminFrameMeta(list[list.length - 1]);
+      const start = (f0.range || '').split('–')[0]?.trim() || '';
+      const end = (fLast.range || '').split('–')[1]?.trim() || '';
+      return start && end ? `${shortLbl} (${start} – ${end})` : shortLbl;
+    }
+
+    function formatAdminPaymentChannel(ch) {
+      if (ch === 'onepay_intl') return 'OnePay Thẻ QT';
+      if (ch === 'onepay_domestic') return 'OnePay ATM/Napas';
+      if (ch === 'onepay_qr') return 'OnePay VietQR';
+      return ch ? String(ch) : '';
+    }
+
     function exportPeriodCsvReport() {
       const periodOrders = filterOrdersByPeriod(liveOrders, periodScope);
       const rows = [
-        ['Ma Don', 'Ngay Den', 'Khung Gio', 'Gio Den', 'Khach Hang', 'So Dien Thoai', 'Email', 'Ban Dat', 'Gia Tri Gop', 'Giam Gia', 'Tong Sau Giam', 'Tien Coc', 'Phan Tram Coc', 'Trang Thai']
+        ['Ma Don', 'Ngay Den', 'Khung Gio', 'Gio Den', 'Khach Hang', 'Quoc Tich', 'So Dien Thoai', 'Email', 'Kenh Thanh Toan', 'Ban Dat', 'Gia Tri Gop', 'Giam Gia', 'Tong Sau Giam', 'Tien Coc', 'Phan Tram Coc', 'Trang Thai']
       ];
       periodOrders.forEach(o => {
-        const tfLabel = o.timeFrame ? `Khung ${o.timeFrame} (${getAdminFrameMeta(o.timeFrame).range})` : '';
+        const tfLabel = formatAdminOrderFrames(o, true);
         rows.push([
-          o.orderCode, o.date, tfLabel, o.arrivalTime || '', o.guestName || '', o.guestPhone || '', o.guestEmail || '',
-          (o.tableCodes || []).join(' '), o.grossAmount || 0, o.discountAmount || 0,
+          o.orderCode, o.date, tfLabel, o.arrivalTime || '', o.guestName || '', o.guestNationality || '', o.guestPhone || '', o.guestEmail || '',
+          formatAdminPaymentChannel(o.paymentChannel), (o.tableCodes || []).join(' '), o.grossAmount || 0, o.discountAmount || 0,
           o.netAmount || 0, o.payableAmount || 0, (o.depositPercent || 0) + '%', o.status
         ]);
       });
@@ -2067,7 +2089,7 @@
                           <span class="w-9 h-9 rounded-full bg-[#1A150D] text-[#FDE68A] text-[11px] font-extrabold flex items-center justify-center shrink-0">${escHtml(initials)}</span>
                           <div class="min-w-0">
                             <div class="text-xs font-extrabold text-stone-900 truncate">${escHtml(o.guestName || 'Khách hàng')}${o.paymentIssue === 'AWAITING_MANUAL_APPROVAL' ? ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-extrabold">Tiền về</span>' : ''}</div>
-                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHMS(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)}${o.timeFrame ? ` • <strong class="text-stone-800">Khung ${escHtml(o.timeFrame)}</strong>${o.arrivalTime ? ` (${escHtml(o.arrivalTime)})` : ''}` : ''} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
+                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHMS(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)}${formatAdminOrderFrames(o) ? ` • <strong class="text-stone-800">${escHtml(formatAdminOrderFrames(o))}</strong>${o.arrivalTime ? ` (${escHtml(o.arrivalTime)})` : ''}` : ''} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
                           </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -2131,13 +2153,17 @@
                           <div class="font-extrabold text-stone-900">${escHtml(o.orderCode)}</div>
                           <div class="text-[11px] text-stone-500 flex flex-wrap items-center gap-1 mt-0.5">
                             <span>Ngày đến: <strong>${formatDisplayDate(o.date)}</strong></span>
-                            ${o.timeFrame ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100/90 text-[#9A6E08] font-extrabold text-[10px]">Khung ${escHtml(o.timeFrame)}${o.arrivalTime ? ` • ${escHtml(o.arrivalTime)}` : ''}</span>` : ''}
+                            ${formatAdminOrderFrames(o) ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100/90 text-[#9A6E08] font-extrabold text-[10px]">${escHtml(formatAdminOrderFrames(o))}${o.arrivalTime ? ` • ${escHtml(o.arrivalTime)}` : ''}</span>` : ''}
                           </div>
                           ${o.createdAt ? `<div class="text-[10px] font-mono text-stone-500 mt-0.5">Giờ đặt: <strong class="text-stone-700">${escHtml(formatDateTime(o.createdAt, true))}</strong></div>` : ''}
                         </td>
                         <td class="px-4 py-3">
-                          <div class="font-bold text-stone-900">${escHtml(o.guestName)}</div>
+                          <div class="font-bold text-stone-900 flex flex-wrap items-center gap-1.5">
+                            <span>${escHtml(o.guestName)}</span>
+                            ${o.guestNationality ? `<span class="px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 text-[9.5px] font-bold">${escHtml(o.guestNationality)}</span>` : ''}
+                          </div>
                           <div class="text-[11px] text-stone-500">${escHtml(o.guestPhone)} • ${escHtml(o.guestEmail)}</div>
+                          ${o.paymentChannel ? `<div class="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200/80 text-sky-800 text-[9.5px] font-extrabold">${escHtml(formatAdminPaymentChannel(o.paymentChannel))}</div>` : ''}
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex flex-wrap gap-1">
