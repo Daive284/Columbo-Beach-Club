@@ -617,8 +617,25 @@
       color: #9E720C;
     }
 
+    /* Map Table Floating 3-Frame Hover Card */
+    #mapTableHoverCard {
+      width: 280px;
+      border-radius: 18px;
+      background: #FFFFFF;
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 22px 44px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .tf-card-btn {
+      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+    }
+    .tf-card-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
     /* Mobile GPU & Smooth 60fps Optimizations (Touch / Small Viewports) */
     @media (max-width: 1023px), (hover: none) {
+      #mapTableHoverCard,
       .table-hover-cutout,
       .ting-tooltip {
         display: none !important;
@@ -675,12 +692,19 @@
       </div>
     </div>
 
-    <!-- Center Modern Date Picker Trigger -->
-    <div class="hidden md:flex items-center">
+    <!-- Center Modern Date & Time Frame Picker Triggers -->
+    <div class="hidden md:flex items-center gap-2">
       <input type="hidden" id="bookingDateDesktop" />
-      <button type="button" id="dateTriggerDesktop" onclick="toggleGlobalDatePicker('dateTriggerDesktop', event)" class="group h-9 flex items-center gap-2.5 bg-[#FAF6EE] hover:bg-white px-4 rounded-full border border-[#E4D8C3] hover:border-[#C59B27] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-sm transition cursor-pointer">
+      <button type="button" id="dateTriggerDesktop" onclick="openDateFrameModal(1, event)" class="group h-9 flex items-center gap-2 bg-[#FAF6EE] hover:bg-white px-3.5 rounded-full border border-[#E4D8C3] hover:border-[#C59B27] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-sm transition cursor-pointer">
         <svg class="w-4 h-4 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span id="dateDisplayDesktop" class="font-outfit text-xs font-bold text-slate-900 tracking-tight">11/12/2026</span>
+        <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#9E720C] transition shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+      </button>
+      <button type="button" id="frameTriggerDesktop" onclick="openDateFrameModal(2, event)" class="group h-9 flex items-center gap-2 bg-white hover:bg-[#FEF9EC] px-3.5 rounded-full border border-[#E4D8C3] hover:border-[#C59B27] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="frameDisplayDesktop" class="font-outfit text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">Khung B</span>
+        <span id="frameRangeDesktop" class="text-[11px] font-semibold text-slate-500 hidden lg:inline whitespace-nowrap">15:00 – 21:00</span>
+        <span id="frameAvailBadgeDesktop" class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10.5px] font-extrabold whitespace-nowrap">0 bàn</span>
         <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#9E720C] transition shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
       </button>
     </div>
@@ -710,12 +734,17 @@
 
   <!-- ==================== 2. COMPACT ZONE PILL BAR (WARM RESORT LUXURY) ==================== -->
   <div class="bg-[#FAF7F2]/95 border-b border-[#E6DAC6]/85 px-3 sm:px-5 py-2 flex items-center gap-2 shrink-0 z-20">
-    <!-- Mobile Modern Date Picker Trigger -->
-    <div class="flex md:hidden items-center shrink-0">
+    <!-- Mobile Modern Date & Time Frame Picker Triggers -->
+    <div class="flex md:hidden items-center gap-1.5 shrink-0">
       <input type="hidden" id="bookingDateMobile" />
-      <button type="button" id="dateTriggerMobile" onclick="toggleGlobalDatePicker('dateTriggerMobile', event)" class="h-8 flex items-center gap-1.5 bg-white hover:bg-[#FEF9EC] px-2.5 rounded-full border border-[#E4D8C3] text-[11px] font-bold text-slate-800 transition">
+      <button type="button" id="dateTriggerMobile" onclick="openDateFrameModal(1, event)" class="h-8 flex items-center gap-1.5 bg-white hover:bg-[#FEF9EC] px-2.5 rounded-full border border-[#E4D8C3] text-[11px] font-bold text-slate-800 transition">
         <svg class="w-3.5 h-3.5 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span id="dateDisplayMobile" class="font-outfit">11/12/2026</span>
+        <span id="dateDisplayMobile" class="font-outfit">11/12</span>
+      </button>
+      <button type="button" id="frameTriggerMobile" onclick="openDateFrameModal(2, event)" class="h-8 flex items-center gap-1 bg-[#FEF9EC] hover:bg-amber-50 px-2.5 rounded-full border border-[#E0C892] text-[11px] font-extrabold text-[#854D0E] transition">
+        <svg class="w-3 h-3 text-[#9E720C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="frameDisplayMobile" class="font-outfit whitespace-nowrap">Khung B</span>
+        <svg class="w-3 h-3 text-[#9E720C]/80 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
       </button>
     </div>
     <!-- Zone Filter Pills -->
@@ -1208,14 +1237,14 @@
                   <label id="lblCkEmail" class="block text-[11px] font-bold text-slate-600 mb-1">Email nhận vé QR *</label>
                   <input type="email" id="ckEmail" required placeholder="guest@gmail.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#C59B27]" />
                 </div>
-                <div>
+                <div class="relative" id="occasionDropdownWrap">
                   <label id="lblCkOccasion" class="block text-[11px] font-bold text-slate-600 mb-1">Dịp đặc biệt</label>
-                  <select id="ckOccasion" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:border-[#C59B27]">
-                    <option id="optOccRelax" value="Relax">Thư giãn bãi biển</option>
-                    <option id="optOccBirthday" value="Birthday">Sinh nhật</option>
-                    <option id="optOccAnniversary" value="Anniversary">Kỷ niệm</option>
-                    <option id="optOccParty" value="VIP Party">Tiệc nhóm VIP</option>
-                  </select>
+                  <input type="hidden" id="ckOccasion" value="Relax" />
+                  <button type="button" id="ckOccasionTrigger" onclick="toggleOccasionDropdown(event)" class="w-full px-3 py-2 rounded-xl border border-slate-200 hover:border-[#C59B27] bg-white text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 transition cursor-pointer text-left">
+                    <span id="ckOccasionDisplay" class="truncate">Thư giãn bãi biển</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" id="ckOccasionChevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                  </button>
+                  <div id="ckOccasionPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-2xl border border-slate-200 p-1.5 space-y-0.5 z-[85]"></div>
                 </div>
               </div>
             </div>
@@ -1283,9 +1312,6 @@
                 <input type="text" id="promoCodeInput" placeholder="Mã giảm giá (VD: COLUMBO10)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:border-[#C59B27]" />
                 <button id="btnApplyPromo" type="button" onclick="applyPromoCode()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-xs">Áp dụng</button>
               </div>
-
-              <!-- Deposit Notice -->
-              <div id="depositCapNotice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/90 text-[11px] font-bold text-[#854D0E] flex items-center gap-2"></div>
 
               <!-- Totals -->
               <div id="checkoutTotalsBox" class="space-y-1.5 pt-2 border-t border-slate-100 text-xs"></div>
@@ -1525,18 +1551,42 @@
     </div>
   </div>
 
-  <!-- ==================== 11. ROOT FLOATING SEARCHABLE DROPDOWNS, DATE PICKER & TOAST ==================== -->
-  <div id="globalDatePickerPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed w-[304px] max-w-[92vw] bg-white rounded-[22px] overflow-hidden z-[96] border border-slate-200 p-3.5 space-y-3">
-    <div class="flex items-center justify-between">
-      <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
-      <div id="globalDpMonthLabel" class="font-outfit font-extrabold text-sm text-slate-900">Tháng 12 / 2026</div>
-      <button type="button" onclick="shiftGlobalDpMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">→</button>
+  <!-- ==================== 11. ROOT FLOATING HOVER CARD, 2-STEP DATE+FRAME MODAL, DROPDOWNS & TOAST ==================== -->
+  <!-- Single Root Map Table 3-Frame Hover Tooltip (Desktop) -->
+  <div id="mapTableHoverCard" class="hidden fixed z-[70] pointer-events-none p-4"></div>
+
+  <!-- Modern 2-Step Date -> Mandatory Time Frame Centered Modal -->
+  <div id="globalDatePickerBackdrop" onclick="closeGlobalDatePicker()" class="hidden fixed inset-0 z-[95] bg-slate-900/45 backdrop-blur-[3px]"></div>
+  <div id="globalDatePickerPanel" onclick="event.stopPropagation()" class="hidden custom-dd-panel fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] max-w-[93vw] max-h-[90dvh] overflow-y-auto bg-white rounded-[26px] z-[96] border border-slate-200/90 shadow-2xl">
+    <!-- Modal Header -->
+    <div class="relative px-5 pt-5 pb-3.5 border-b border-slate-100 text-center">
+      <h3 id="dfModalTitle" class="font-outfit font-extrabold text-[17px] text-slate-900">Chọn ngày đến</h3>
+      <p id="dfModalSub" class="text-xs font-semibold text-slate-500 mt-0.5">Bước 1 / 2</p>
+      <button type="button" onclick="closeGlobalDatePicker()" aria-label="Đóng" class="absolute right-4 top-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 font-bold text-xs flex items-center justify-center transition">✕</button>
     </div>
-    <div id="globalDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
-    <div id="globalDpDaysGrid" class="grid grid-cols-7 gap-1"></div>
-    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-      <button type="button" id="btnGlobalDpToday" onclick="selectGlobalDpDate(getTodayIso())" class="px-3 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Hôm nay</button>
-      <button type="button" id="btnGlobalDpClose" onclick="closeGlobalDatePicker()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[11px] transition">Đóng</button>
+
+    <!-- Step 1: Calendar Date -->
+    <div id="dfStep1View" class="p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <button type="button" onclick="shiftGlobalDpMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">←</button>
+        <div id="globalDpMonthLabel" class="font-outfit font-extrabold text-sm text-slate-900">Tháng 12 / 2026</div>
+        <button type="button" onclick="shiftGlobalDpMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center transition">→</button>
+      </div>
+      <div id="globalDpWeekdays" class="grid grid-cols-7 text-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider"></div>
+      <div id="globalDpDaysGrid" class="grid grid-cols-7 gap-1"></div>
+      <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
+        <button type="button" id="btnGlobalDpToday" onclick="selectGlobalDpDate(getTodayIso())" class="px-3.5 py-1.5 rounded-xl bg-[#FEF9EC] hover:bg-amber-100 text-[#9E720C] font-extrabold text-[11px] transition">Hôm nay</button>
+        <button type="button" id="btnGlobalDpClose" onclick="closeGlobalDatePicker()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[11px] transition">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Mandatory Time Frame Selection -->
+    <div id="dfStep2View" class="hidden p-4 sm:p-5 space-y-3.5">
+      <button type="button" id="btnDfChangeDate" onclick="setDateFrameModalStep(1)" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-950 transition">
+        <span>‹</span>
+        <span id="lblDfChangeDate">Đổi ngày</span>
+      </button>
+      <div id="dfFrameCardsList" class="space-y-2.5"></div>
     </div>
   </div>
 
@@ -1830,7 +1880,27 @@
         promoOk: (code, pct) => `Đã áp dụng mã ${code} (-${pct}%)!`,
         promoBad: 'Mã giảm giá không hợp lệ (thử COLUMBO10).',
         copiedBackend: 'Đã copy toàn bộ code Convex Backend!',
-        todayBtn: 'Hôm nay'
+        todayBtn: 'Hôm nay',
+        dfStep1Title: 'Chọn ngày đến',
+        dfStep2Title: 'Chọn khung giờ đến',
+        dfStep1Sub: 'Bước 1 / 2 • Chọn ngày sau đó chọn khung giờ',
+        dfStep2Sub: (dateDisp) => `Cho ngày ${dateDisp} • Bước 2 / 2`,
+        dfChangeDate: 'Đổi ngày',
+        dfTablesAvail: (n) => `${n} bàn trống`,
+        dfTablesShort: (n) => `${n} bàn`,
+        dfSoldOut: 'Hết bàn',
+        dfEnded: 'Đã qua giờ',
+        hoverFrameHead: 'TRẠNG THÁI KHUNG GIỜ',
+        hoverDepositLbl: 'Giá cọc bàn:',
+        cardFramesHead: 'Khung giờ của bàn này',
+        cardGroupsOf: (cap) => `Nhóm 2–${cap} khách`,
+        cardArrivalHead: 'Chọn giờ đến',
+        cardArrivalSub: (frameName) => `Giờ đến trong ${frameName}`,
+        cardArrivalPh: 'Chọn giờ đến',
+        arrivalRequiredToast: 'Vui lòng chọn giờ đến trước khi đặt bàn!',
+        frameEndedToast: 'Khung giờ này hôm nay đã qua giờ nhận đặt. Vui lòng chọn khung giờ khác!',
+        qrTimeFrameLbl: 'Khung giờ:',
+        qrArrivalLbl: 'Giờ đến:'
       },
       en: {
         subBrand: 'Da Nang • Luxury Beach Club',
@@ -2066,7 +2136,27 @@
         promoOk: (code, pct) => `Applied promo ${code} (-${pct}%)!`,
         promoBad: 'Invalid promo code (try COLUMBO10).',
         copiedBackend: 'Copied complete Convex Backend code!',
-        todayBtn: 'Today'
+        todayBtn: 'Today',
+        dfStep1Title: 'Choose a date',
+        dfStep2Title: 'Choose a time frame',
+        dfStep1Sub: 'Step 1 of 2 • Pick a date then select a time frame',
+        dfStep2Sub: (dateDisp) => `For ${dateDisp} • Step 2 of 2`,
+        dfChangeDate: 'Change date',
+        dfTablesAvail: (n) => `${n} tables available`,
+        dfTablesShort: (n) => `${n} avail`,
+        dfSoldOut: 'Sold out',
+        dfEnded: 'Ended',
+        hoverFrameHead: 'FRAME AVAILABILITY',
+        hoverDepositLbl: 'Booking Deposit:',
+        cardFramesHead: 'Time frames for this table',
+        cardGroupsOf: (cap) => `Groups of 2–${cap} guests`,
+        cardArrivalHead: 'Select arrival time',
+        cardArrivalSub: (frameName) => `Arrival times in ${frameName}`,
+        cardArrivalPh: 'Choose arrival time',
+        arrivalRequiredToast: 'Please select an arrival time before booking!',
+        frameEndedToast: 'This time frame has already ended for today. Please choose another frame!',
+        qrTimeFrameLbl: 'Time Frame:',
+        qrArrivalLbl: 'Arrival:'
       }
     };
 
@@ -2172,6 +2262,7 @@
       return {
         lang: 'vi',
         selectedDate: today,
+        selectedTimeFrame: getDefaultFrameForDate(today),
         customMapBg: '',
         customMapOpacity: 0.35,
         allowFbOrdering: true,
@@ -2336,15 +2427,115 @@
     }
 
     // =========================================================================
-    // 3. RUNTIME VARIABLES & STATE PERSISTENCE
+    // 3. TIME FRAMES (A / B / C) & RUNTIME VARIABLES
     // =========================================================================
+    const TIME_FRAMES = [
+      {
+        id: 'A',
+        labelVi: 'Khung A',
+        labelEn: 'Frame A',
+        range: '10:00 – 15:00',
+        shortRange: '10:00–15:00',
+        cutoffMin: 14 * 60 + 30,
+        slots: ['10:00', '11:00', '12:00', '13:00', '14:00'],
+        icon: 'sun'
+      },
+      {
+        id: 'B',
+        labelVi: 'Khung B',
+        labelEn: 'Frame B',
+        range: '15:00 – 21:00',
+        shortRange: '15:00–21:00',
+        cutoffMin: 20 * 60 + 30,
+        slots: ['15:00', '16:00', '17:00', '18:00', '19:00', '20:00'],
+        icon: 'sunset'
+      },
+      {
+        id: 'C',
+        labelVi: 'Khung C',
+        labelEn: 'Frame C',
+        range: '21:00 – 03:00',
+        shortRange: '21:00–03:00',
+        cutoffMin: null,
+        slots: ['21:00', '22:00', '23:00', '00:00', '01:00'],
+        icon: 'moon'
+      }
+    ];
+
+    function getVietnamNowParts() {
+      const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const y = vn.getUTCFullYear();
+      const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(vn.getUTCDate()).padStart(2, '0');
+      const hh = vn.getUTCHours();
+      const mm = vn.getUTCMinutes();
+      return { iso: `${y}-${m}-${d}`, minutesOfDay: hh * 60 + mm, hh, mm };
+    }
+
+    function getFrameMeta(frameId) {
+      return TIME_FRAMES.find(f => f.id === frameId) || TIME_FRAMES[1];
+    }
+
+    function getFrameLabel(frameId, lang = (typeof state !== 'undefined' ? state.lang : 'vi')) {
+      const f = getFrameMeta(frameId);
+      return lang === 'en' ? f.labelEn : f.labelVi;
+    }
+
+    function isFrameEndedForDate(dateIso, frameId) {
+      const vn = getVietnamNowParts();
+      if (!dateIso) return false;
+      if (dateIso < vn.iso) return true;
+      if (dateIso > vn.iso) return false;
+      const f = getFrameMeta(frameId);
+      return f.cutoffMin !== null && vn.minutesOfDay >= f.cutoffMin;
+    }
+
+    function getDefaultFrameForDate(dateIso) {
+      for (const f of TIME_FRAMES) {
+        if (!isFrameEndedForDate(dateIso, f.id)) return f.id;
+      }
+      return 'C';
+    }
+
+    function getAvailableArrivalSlots(dateIso, frameId) {
+      const f = getFrameMeta(frameId);
+      if (isFrameEndedForDate(dateIso, frameId)) return [];
+      const vn = getVietnamNowParts();
+      if (dateIso !== vn.iso) return [...f.slots];
+      const filtered = f.slots.filter(slot => {
+        const [h, m] = slot.split(':').map(Number);
+        const effMin = (h < 6 ? h + 24 : h) * 60 + (m || 0);
+        return effMin > vn.minutesOfDay - 15;
+      });
+      if (filtered.length > 0) return filtered;
+      const rounded = Math.ceil((vn.minutesOfDay + 10) / 15) * 15;
+      const rh = Math.floor(rounded / 60) % 24;
+      const rm = rounded % 60;
+      return [`${String(rh).padStart(2, '0')}:${String(rm).padStart(2, '0')}`];
+    }
+
+    function getArrivalIconSvg(iconType) {
+      if (iconType === 'sun') {
+        return `<svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+      }
+      if (iconType === 'moon') {
+        return `<svg class="w-4 h-4 text-indigo-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+      }
+      return `<svg class="w-4 h-4 text-rose-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>`;
+    }
+
     let state = loadState();
     let activeZoneFilter = 'all';
     let selectedTableId = 'V04';
+    let selectedArrivalTime = '';
+    let arrivalDropdownOpen = false;
     let galleryIdx = 0;
     let dateStripStart = state.selectedDate;
     let globalDpYear = new Date().getFullYear();
     let globalDpMonth = new Date().getMonth();
+    let dfModalStep = 1;
+    let pendingDpDate = state.selectedDate;
+    let calPendingAfterConfirm = false;
     let dobDpYear = 1998;
     let dobDpMonth = 0;
     let dobDpDay = 1;
@@ -2398,8 +2589,7 @@
     let lastPinchDist = null;
 
     function getTodayIso() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return getVietnamNowParts().iso;
     }
 
     function addDaysIso(iso, delta) {
@@ -2543,6 +2733,9 @@
         });
         merged.currentUser = sanitizeUserForSession(merged.currentUser);
         if (merged.selectedDate < getTodayIso()) merged.selectedDate = getTodayIso();
+        if (!['A', 'B', 'C'].includes(merged.selectedTimeFrame) || isFrameEndedForDate(merged.selectedDate, merged.selectedTimeFrame)) {
+          merged.selectedTimeFrame = getDefaultFrameForDate(merged.selectedDate);
+        }
         return merged;
       } catch (e) {
         return def;
@@ -2804,56 +2997,169 @@
       }
       if (!e.target.closest('#globalDatePickerPanel') &&
           !e.target.closest('#dateTriggerDesktop') &&
-          !e.target.closest('#dateTriggerMobile')) {
+          !e.target.closest('#dateTriggerMobile') &&
+          !e.target.closest('#frameTriggerDesktop') &&
+          !e.target.closest('#frameTriggerMobile')) {
         closeGlobalDatePicker();
       }
       if (!e.target.closest('#dobDatePickerPanel') &&
           !e.target.closest('#dobTriggerBtn')) {
         closeDobDatePicker();
       }
+      if (!e.target.closest('#occasionDropdownWrap')) {
+        closeOccasionDropdown();
+      }
+      if (arrivalDropdownOpen && !e.target.closest('.arrival-dd-wrap')) {
+        arrivalDropdownOpen = false;
+        renderSelectedTableCard();
+      }
     });
 
     // =========================================================================
-    // 5. MODERN GLOBAL DATE PICKER (BLOCKS PAST DATES)
+    // 4B. MODERN CUSTOM OCCASION DROPDOWN (CHECKOUT STEP 2)
     // =========================================================================
+    function getOccasionOptions() {
+      const t = I18N[state.lang];
+      return [
+        { value: 'Relax', label: t.occRelax },
+        { value: 'Birthday', label: t.occBirthday },
+        { value: 'Anniversary', label: t.occAnniversary },
+        { value: 'VIP Party', label: t.occParty }
+      ];
+    }
+
+    function renderOccasionDropdown() {
+      const inp = document.getElementById('ckOccasion');
+      const disp = document.getElementById('ckOccasionDisplay');
+      const panel = document.getElementById('ckOccasionPanel');
+      const opts = getOccasionOptions();
+      const curVal = inp ? inp.value : 'Relax';
+      const curOpt = opts.find(o => o.value === curVal) || opts[0];
+      if (disp) disp.textContent = curOpt.label;
+      if (panel) {
+        panel.innerHTML = opts.map(o => `
+          <button type="button" data-occ-val="${escHtml(o.value)}" onclick="selectOccasion(this.dataset.occVal)" class="custom-dd-item ${o.value === curOpt.value ? 'is-selected' : ''} w-full px-3 py-2 rounded-xl hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 transition text-left">
+            <span class="truncate">${escHtml(o.label)}</span>
+            ${o.value === curOpt.value ? '<span class="text-[#9E720C] font-black shrink-0">✓</span>' : ''}
+          </button>
+        `).join('');
+      }
+    }
+
+    function toggleOccasionDropdown(ev) {
+      if (ev) ev.stopPropagation();
+      const panel = document.getElementById('ckOccasionPanel');
+      const chev = document.getElementById('ckOccasionChevron');
+      if (!panel) return;
+      renderOccasionDropdown();
+      const willOpen = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willOpen);
+      if (chev) chev.style.transform = willOpen ? 'rotate(180deg)' : '';
+    }
+
+    function closeOccasionDropdown() {
+      document.getElementById('ckOccasionPanel')?.classList.add('hidden');
+      const chev = document.getElementById('ckOccasionChevron');
+      if (chev) chev.style.transform = '';
+    }
+
+    function selectOccasion(val) {
+      const inp = document.getElementById('ckOccasion');
+      if (inp) inp.value = val;
+      renderOccasionDropdown();
+      closeOccasionDropdown();
+    }
+
+    // =========================================================================
+    // 5. MODERN 2-STEP DATE -> MANDATORY TIME FRAME PICKER MODAL
+    // =========================================================================
+    function formatModalDateHeading(iso) {
+      if (!iso) return '';
+      if (state.lang === 'en') {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      return formatDisplayDate(iso);
+    }
+
     function syncDateDisplays() {
+      const t = I18N[state.lang];
       const disp = formatDisplayDate(state.selectedDate);
+      const shortMob = disp ? disp.slice(0, 5) : '';
+      const frame = getFrameMeta(state.selectedTimeFrame);
+      const frameName = state.lang === 'en' ? frame.labelEn : frame.labelVi;
+      const availCnt = countAvailableTablesForFrame(state.selectedDate, frame.id);
+
       const d1 = document.getElementById('bookingDateDesktop');
       const d2 = document.getElementById('bookingDateMobile');
       const s1 = document.getElementById('dateDisplayDesktop');
       const s2 = document.getElementById('dateDisplayMobile');
+      const f1 = document.getElementById('frameDisplayDesktop');
+      const f1r = document.getElementById('frameRangeDesktop');
+      const f1a = document.getElementById('frameAvailBadgeDesktop');
+      const f2 = document.getElementById('frameDisplayMobile');
+
       if (d1) d1.value = state.selectedDate;
       if (d2) d2.value = state.selectedDate;
       if (s1) s1.textContent = disp;
-      if (s2) s2.textContent = disp;
+      if (s2) s2.textContent = shortMob;
+      if (f1) f1.textContent = frameName;
+      if (f1r) f1r.textContent = frame.range;
+      if (f1a) f1a.textContent = t.dfTablesShort(availCnt);
+      if (f2) f2.textContent = frameName;
+    }
+
+    function openDateFrameModal(step = 1, ev, preselectDate) {
+      if (ev) ev.stopPropagation();
+      hideMapTableHoverCard();
+      closeCountryDropdowns();
+      closeDobDatePicker();
+      closeOccasionDropdown();
+
+      const targetDate = preselectDate && preselectDate >= getTodayIso() ? preselectDate : state.selectedDate;
+      pendingDpDate = targetDate;
+      const [y, m] = targetDate.split('-').map(Number);
+      globalDpYear = y;
+      globalDpMonth = m - 1;
+      dfModalStep = step === 2 ? 2 : 1;
+
+      if (dfModalStep === 2) {
+        fetchDateStatusesForPreview(pendingDpDate);
+      }
+
+      renderDateFrameModal();
+      document.getElementById('globalDatePickerBackdrop')?.classList.remove('hidden');
+      document.getElementById('globalDatePickerPanel')?.classList.remove('hidden');
     }
 
     function toggleGlobalDatePicker(triggerId, ev) {
-      if (ev) ev.stopPropagation();
-      const panel = document.getElementById('globalDatePickerPanel');
-      const trigger = document.getElementById(triggerId);
-      if (!panel || !trigger) return;
+      openDateFrameModal(1, ev);
+    }
 
-      const willOpen = panel.classList.contains('hidden');
-      if (!willOpen) {
-        closeGlobalDatePicker();
-        return;
-      }
-
-      const [y, m] = state.selectedDate.split('-').map(Number);
-      globalDpYear = y;
-      globalDpMonth = m - 1;
-      renderGlobalDpGrid();
-
-      const rect = trigger.getBoundingClientRect();
-      const leftPos = Math.max(12, Math.min(window.innerWidth - 316, rect.left + rect.width / 2 - 152));
-      panel.style.left = leftPos + 'px';
-      panel.style.top = (rect.bottom + 8) + 'px';
-      panel.classList.remove('hidden');
+    function setDateFrameModalStep(step) {
+      dfModalStep = step === 2 ? 2 : 1;
+      if (dfModalStep === 2) fetchDateStatusesForPreview(pendingDpDate);
+      renderDateFrameModal();
     }
 
     function closeGlobalDatePicker() {
       document.getElementById('globalDatePickerPanel')?.classList.add('hidden');
+      document.getElementById('globalDatePickerBackdrop')?.classList.add('hidden');
+      calPendingAfterConfirm = false;
+    }
+
+    async function fetchDateStatusesForPreview(dateIso) {
+      if (!convexClient || !convexApi || !dateIso) return;
+      try {
+        const res = await convexClient.query(convexApi.bookings.getTableStatusesByDate, { date: dateIso });
+        if (res && res.date === dateIso && res.byFrame) {
+          if (!state.reservationsByDate) state.reservationsByDate = {};
+          state.reservationsByDate[dateIso] = res.byFrame;
+          if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2 && pendingDpDate === dateIso) {
+            renderDateFrameStep2();
+          }
+        }
+      } catch (_) {}
     }
 
     function shiftGlobalDpMonth(delta) {
@@ -2865,18 +3171,107 @@
 
     function selectGlobalDpDate(iso) {
       if (!iso || iso < getTodayIso()) return;
-      if (activeCheckoutHold && activeCheckoutHold.date !== iso) {
+      pendingDpDate = iso;
+      dfModalStep = 2;
+      fetchDateStatusesForPreview(iso);
+      renderDateFrameModal();
+    }
+
+    function commitDateAndFrame(frameId) {
+      const dateIso = pendingDpDate || state.selectedDate;
+      if (!dateIso || dateIso < getTodayIso()) return;
+      if (isFrameEndedForDate(dateIso, frameId)) {
+        showToast(I18N[state.lang].frameEndedToast);
+        return;
+      }
+      const dateChanged = state.selectedDate !== dateIso;
+      const frameChanged = state.selectedTimeFrame !== frameId;
+
+      if (activeCheckoutHold && (activeCheckoutHold.date !== dateIso || (activeCheckoutHold.timeFrame || 'B') !== frameId)) {
         releaseAllCheckoutHold(true);
       }
-      state.selectedDate = iso;
-      dateStripStart = iso;
+
+      state.selectedDate = dateIso;
+      state.selectedTimeFrame = frameId;
+      if (dateChanged || frameChanged) {
+        selectedArrivalTime = '';
+        arrivalDropdownOpen = false;
+      }
+      dateStripStart = dateIso;
       saveState();
       syncDateDisplays();
-      subscribeConvexDateStatuses(iso);
+      subscribeConvexDateStatuses(dateIso);
       renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
+      const shouldOpenTableCard = calPendingAfterConfirm;
       closeGlobalDatePicker();
+      if (shouldOpenTableCard && window.innerWidth < 1024) {
+        document.getElementById('mobileTableSheet')?.classList.remove('hidden');
+      }
+    }
+
+    function renderDateFrameModal() {
+      const t = I18N[state.lang];
+      const titleEl = document.getElementById('dfModalTitle');
+      const subEl = document.getElementById('dfModalSub');
+      const s1 = document.getElementById('dfStep1View');
+      const s2 = document.getElementById('dfStep2View');
+      const chgLbl = document.getElementById('lblDfChangeDate');
+
+      if (dfModalStep === 1) {
+        if (titleEl) titleEl.textContent = t.dfStep1Title;
+        if (subEl) subEl.textContent = t.dfStep1Sub;
+        s1?.classList.remove('hidden');
+        s2?.classList.add('hidden');
+        renderGlobalDpGrid();
+      } else {
+        if (titleEl) titleEl.textContent = t.dfStep2Title;
+        if (subEl) subEl.textContent = t.dfStep2Sub(formatModalDateHeading(pendingDpDate));
+        if (chgLbl) chgLbl.textContent = t.dfChangeDate;
+        s1?.classList.add('hidden');
+        s2?.classList.remove('hidden');
+        renderDateFrameStep2();
+      }
+    }
+
+    function renderDateFrameStep2() {
+      const list = document.getElementById('dfFrameCardsList');
+      if (!list) return;
+      const t = I18N[state.lang];
+      const targetDate = pendingDpDate || state.selectedDate;
+      const isSameDate = targetDate === state.selectedDate;
+
+      list.innerHTML = TIME_FRAMES.map(f => {
+        const ended = isFrameEndedForDate(targetDate, f.id);
+        const availCnt = ended ? 0 : countAvailableTablesForFrame(targetDate, f.id);
+        const isCurrent = isSameDate && state.selectedTimeFrame === f.id && !ended;
+        const label = state.lang === 'en' ? f.labelEn : f.labelVi;
+        const disabled = ended;
+
+        const rightBadge = ended
+          ? `<span class="text-xs font-bold text-slate-400">${escHtml(t.dfEnded)}</span>`
+          : availCnt > 0
+            ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold ${isCurrent ? 'text-emerald-400' : 'text-emerald-600'}"><span>✓</span><span>${escHtml(t.dfTablesAvail(availCnt))}</span></span>`
+            : `<span class="text-xs font-extrabold text-rose-500">${escHtml(t.dfSoldOut)}</span>`;
+
+        return `
+          <button type="button" ${disabled ? 'disabled' : `data-frame-id="${f.id}" onclick="commitDateAndFrame(this.dataset.frameId)"`}
+            class="tf-card-btn w-full px-4 py-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 ${
+              disabled
+                ? 'bg-slate-50 border-slate-100 opacity-55 cursor-not-allowed'
+                : isCurrent
+                  ? 'bg-[#0B1221] text-white border-[#0B1221] shadow-lg'
+                  : 'bg-white hover:bg-[#FEF9EC] text-slate-900 border-slate-200 hover:border-[#C59B27]'
+            }">
+            <div>
+              <div class="font-outfit font-extrabold text-[14px] ${disabled ? 'text-slate-400' : isCurrent ? 'text-white' : 'text-slate-900'}">${escHtml(label)}</div>
+              <div class="text-xs font-semibold mt-0.5 ${disabled ? 'text-slate-400 line-through' : isCurrent ? 'text-slate-300' : 'text-slate-500'}">${escHtml(f.range)}</div>
+            </div>
+            <div class="shrink-0">${rightBadge}</div>
+          </button>
+        `;
+      }).join('');
     }
 
     function renderGlobalDpGrid() {
@@ -2905,7 +3300,7 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${globalDpYear}-${String(globalDpMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isPast = iso < todayIso;
-        const isSel = iso === state.selectedDate;
+        const isSel = iso === (pendingDpDate || state.selectedDate);
         const isToday = iso === todayIso;
         html += `
           <button type="button" ${isPast ? 'disabled' : `onclick="selectGlobalDpDate('${iso}')"`}
@@ -3188,11 +3583,12 @@
       saveState();
       applyLanguageUI();
       syncSidebarPromoUI();
+      syncDateDisplays();
       renderZonePills();
       renderMapMarkers();
       renderSelectedTableCard();
       updateAuthHeaderUI();
-      renderGlobalDpGrid();
+      if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden')) renderDateFrameModal();
       if (!document.getElementById('menuModal')?.classList.contains('hidden')) renderMenuModalContent();
       if (!document.getElementById('cartModal')?.classList.contains('hidden')) {
         if (checkoutStep === 1) renderCheckoutStep1();
@@ -3305,16 +3701,13 @@
         btnCancelQuickRebook: t.quickRebookCancel,
         btnConflictPickTable: t.conflictPickBtn,
         checkoutConflictDesc: t.conflictBannerDesc,
-        menuExternalLink: t.menuPdfBtn,
-        optOccRelax: t.occRelax,
-        optOccBirthday: t.occBirthday,
-        optOccAnniversary: t.occAnniversary,
-        optOccParty: t.occParty
+        menuExternalLink: t.menuPdfBtn
       };
       Object.entries(mapIds).forEach(([id, txt]) => {
         const el = document.getElementById(id);
         if (el) el.textContent = txt;
       });
+      renderOccasionDropdown();
       const placeholders = {
         profFirstName: t.profFirstNamePh,
         profLastName: t.profLastNamePh,
@@ -3384,20 +3777,57 @@
     }
 
     // =========================================================================
-    // 7. ZONE PILLS, MAP PAN/ZOOM & 89 TABLE MARKERS
+    // 7. ZONE PILLS, MAP PAN/ZOOM, 3-FRAME HOVER CARD & TABLE MARKERS
     // =========================================================================
-    function getTableStatus(tableId, dateIso = state.selectedDate) {
-      const dayMap = (state.reservationsByDate && state.reservationsByDate[dateIso]) || {};
-      return dayMap[tableId] || 'available';
+    function getFrameStatusMap(dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
+      const dayEntry = state.reservationsByDate && state.reservationsByDate[dateIso];
+      if (!dayEntry || typeof dayEntry !== 'object') return {};
+      if (dayEntry.A || dayEntry.B || dayEntry.C) {
+        return dayEntry[frameId] || {};
+      }
+      return dayEntry;
     }
 
-    function setTableStatus(tableId, status, dateIso = state.selectedDate) {
+    function getTableStatus(tableId, dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
+      const frameMap = getFrameStatusMap(dateIso, frameId);
+      return frameMap[tableId] || 'available';
+    }
+
+    function getTableFrameAvailability(tableId, dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
+      if (isFrameEndedForDate(dateIso, frameId)) return 'ended';
+      if (isTableHeldByMe(tableId, dateIso, frameId)) return 'held_by_me';
+      return getTableStatus(tableId, dateIso, frameId);
+    }
+
+    function countAvailableTablesForFrame(dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
+      if (isFrameEndedForDate(dateIso, frameId)) return 0;
+      return (state.tables || []).filter(tb => {
+        const st = getTableStatus(tb.id, dateIso, frameId);
+        return st === 'available' || isTableHeldByMe(tb.id, dateIso, frameId);
+      }).length;
+    }
+
+    function isTableAvailableAnyFrame(tableId, dateIso) {
+      return TIME_FRAMES.some(f => {
+        const av = getTableFrameAvailability(tableId, dateIso, f.id);
+        return av === 'available' || av === 'held_by_me';
+      });
+    }
+
+    function setTableStatus(tableId, status, dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
       if (!state.reservationsByDate) state.reservationsByDate = {};
-      if (!state.reservationsByDate[dateIso]) state.reservationsByDate[dateIso] = {};
+      const existing = state.reservationsByDate[dateIso];
+      if (!existing || (!existing.A && !existing.B && !existing.C)) {
+        const legacy = (existing && typeof existing === 'object') ? { ...existing } : {};
+        state.reservationsByDate[dateIso] = { A: { ...legacy }, B: { ...legacy }, C: { ...legacy } };
+      }
+      if (!state.reservationsByDate[dateIso][frameId]) {
+        state.reservationsByDate[dateIso][frameId] = {};
+      }
       if (status === 'available') {
-        delete state.reservationsByDate[dateIso][tableId];
+        delete state.reservationsByDate[dateIso][frameId][tableId];
       } else {
-        state.reservationsByDate[dateIso][tableId] = status;
+        state.reservationsByDate[dateIso][frameId][tableId] = status;
       }
     }
 
@@ -3423,7 +3853,9 @@
       const bar = document.getElementById('zonePillsBar');
       if (!bar) return;
       const t = I18N[state.lang];
-      const availTotal = state.tables.filter(tb => getTableStatus(tb.id) === 'available').length;
+      const frameEnded = isFrameEndedForDate(state.selectedDate, state.selectedTimeFrame);
+      const availTotal = frameEnded ? 0 : state.tables.filter(tb => getTableStatus(tb.id) === 'available').length;
+      syncDateDisplays();
 
       let html = `
         <button type="button" onclick="setActiveZoneFilter('all')" class="h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${activeZoneFilter === 'all' ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-white hover:bg-[#FEF9EC] text-slate-700 border-[#E4D8C3]'}">
@@ -3434,7 +3866,7 @@
 
       Object.values(state.zones).forEach(z => {
         const zTables = state.tables.filter(tb => tb.zone === z.id);
-        const zAvail = zTables.filter(tb => getTableStatus(tb.id) === 'available').length;
+        const zAvail = frameEnded ? 0 : zTables.filter(tb => getTableStatus(tb.id) === 'available').length;
         const zName = state.lang === 'en' ? z.nameEn : z.nameVi;
         const isAct = activeZoneFilter === z.id;
         html += `
@@ -3472,27 +3904,22 @@
       }
 
       const t = I18N[state.lang];
-      const includeHoverCutout = window.innerWidth >= 1024 && !window.matchMedia('(hover: none)').matches;
+      const enableDesktopHover = window.innerWidth >= 1024 && !window.matchMedia('(hover: none)').matches;
+      const frameEnded = isFrameEndedForDate(state.selectedDate, state.selectedTimeFrame);
       layer.innerHTML = state.tables.map(tb => {
-        const status = getTableStatus(tb.id);
+        const rawStatus = getTableStatus(tb.id);
+        const status = frameEnded ? 'reserved' : rawStatus;
         const zone = state.zones[tb.zone] || state.zones.vip;
         const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
         const statusTxt = status === 'available' ? t.statusAvailable : status === 'holding' ? t.statusHolding : t.statusReserved;
         const pricing = getEffectiveTablePricing(tb);
-        const shortPrice = pricing.depositPrice >= 1000000
-          ? `${(pricing.depositPrice / 1000000).toFixed(pricing.depositPrice % 1000000 === 0 ? 0 : 1)}${state.lang === 'en' ? 'M' : 'tr'}`
-          : pricing.depositPrice >= 1000
-            ? `${Math.round(pricing.depositPrice / 1000)}K`
-            : formatMoney(pricing.depositPrice);
         const isSel = tb.id === selectedTableId;
         const isInCart = cartTables.includes(tb.id);
         const isDimmed = activeZoneFilter !== 'all' && tb.zone !== activeZoneFilter;
-        const hoverPng = includeHoverCutout ? safeUrl(tb.hoverImg || zone.hoverImg, '') : '';
         const safeId = escHtml(tb.id);
         const safeZoneClass = String(tb.zone || 'vip').replace(/[^a-zA-Z0-9_-]/g, '');
         const posX = Number(tb.x) || 0;
         const posY = Number(tb.y) || 0;
-        const capNum = Number(tb.capacity) || 4;
 
         return `
           <div role="button"
@@ -3501,15 +3928,10 @@
                aria-pressed="${isSel ? 'true' : 'false'}"
                data-table-id="${safeId}"
                onclick="handleTableClick(event, this.dataset.tableId)"
+               ${enableDesktopHover ? 'onmouseenter="showMapTableHoverCard(event, this.dataset.tableId)" onmouseleave="hideMapTableHoverCard()"' : ''}
                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTableClick(event,this.dataset.tableId);}"
                style="left:${posX}px; top:${posY}px;"
                class="table-marker status-${status} zone-${safeZoneClass} ${isSel ? 'is-selected' : ''} ${isInCart ? 'is-in-cart' : ''} ${isDimmed ? 'is-dimmed' : ''}">
-            ${includeHoverCutout ? `
-              <div class="table-hover-cutout">
-                <img src="${escHtml(hoverPng)}" alt="" loading="lazy" />
-                <div class="table-hover-pill"><span>${safeId} · ${capNum}p</span><strong>${escHtml(shortPrice)}</strong></div>
-              </div>
-            ` : ''}
             <span>${safeId}</span>
             ${isInCart ? `<span class="table-cart-dot" aria-hidden="true"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6.5 4.8 9.2 10 3"/></svg></span>` : ''}
             ${status === 'holding' && !isInCart ? `<span class="table-hold-dot" aria-hidden="true"></span>` : ''}
@@ -3548,10 +3970,86 @@
       }
     }
 
+    function showMapTableHoverCard(ev, tableId) {
+      if (isPanningMap || window.innerWidth < 1024) return;
+      const card = document.getElementById('mapTableHoverCard');
+      const tb = state.tables.find(x => x.id === tableId);
+      if (!card || !tb) return;
+
+      const t = I18N[state.lang];
+      const zone = state.zones[tb.zone] || state.zones.vip;
+      const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
+      const pricing = getEffectiveTablePricing(tb);
+
+      const frameRows = TIME_FRAMES.map(f => {
+        const av = getTableFrameAvailability(tb.id, state.selectedDate, f.id);
+        const fLabel = state.lang === 'en' ? f.labelEn : f.labelVi;
+        const isCurrent = f.id === state.selectedTimeFrame;
+        let pillCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        let pillTxt = t.statusAvailable;
+        if (av === 'held_by_me') {
+          pillCls = 'bg-amber-100 text-amber-900 border-amber-300';
+          pillTxt = t.holdStatusOwnedBadge;
+        } else if (av === 'holding') {
+          pillCls = 'bg-amber-50 text-amber-700 border-amber-200';
+          pillTxt = t.statusHolding;
+        } else if (av === 'reserved') {
+          pillCls = 'bg-rose-50 text-rose-600 border-rose-200';
+          pillTxt = t.dfSoldOut;
+        } else if (av === 'ended') {
+          pillCls = 'bg-slate-100 text-slate-400 border-slate-200';
+          pillTxt = t.dfEnded;
+        }
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl ${isCurrent ? 'bg-[#F5F8FC] ring-1 ring-slate-200/80' : ''}">
+            <div class="flex items-center gap-2 min-w-0 text-[12px]">
+              <span class="font-bold text-slate-800 whitespace-nowrap">${escHtml(fLabel)}</span>
+              <span class="text-slate-400 font-medium whitespace-nowrap ${av === 'ended' ? 'line-through' : ''}">${escHtml(f.range)}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold whitespace-nowrap shrink-0 ${pillCls}">${escHtml(pillTxt)}</span>
+          </div>
+        `;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="font-outfit font-extrabold text-[15px] text-slate-900 leading-tight">${escHtml(tb.id)} — ${escHtml(zoneName)}</div>
+        <div class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-slate-400 mt-3 mb-1.5">${escHtml(t.hoverFrameHead)}</div>
+        <div class="space-y-1">${frameRows}</div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-500 font-semibold">${escHtml(t.hoverDepositLbl)}</span>
+          <span class="font-outfit font-extrabold text-[14px] text-[#B45309]">${escHtml(formatMoney(pricing.depositPrice))}</span>
+        </div>
+      `;
+
+      const targetRect = ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+      card.classList.remove('hidden');
+      const cardW = card.offsetWidth || 280;
+      const cardH = card.offsetHeight || 220;
+      const margin = 14;
+      let left = targetRect ? targetRect.right + 12 : (ev.clientX + 16);
+      if (left + cardW + margin > window.innerWidth) {
+        left = targetRect ? (targetRect.left - cardW - 12) : (ev.clientX - cardW - 16);
+      }
+      left = Math.max(margin, Math.min(window.innerWidth - cardW - margin, left));
+      let top = targetRect ? (targetRect.top + targetRect.height / 2 - cardH / 2) : (ev.clientY - cardH / 2);
+      top = Math.max(68, Math.min(window.innerHeight - cardH - margin, top));
+
+      card.style.left = Math.round(left) + 'px';
+      card.style.top = Math.round(top) + 'px';
+    }
+
+    function hideMapTableHoverCard() {
+      document.getElementById('mapTableHoverCard')?.classList.add('hidden');
+    }
+
     function handleTableClick(ev, tableId) {
       ev.stopPropagation();
+      hideMapTableHoverCard();
       const prevId = selectedTableId;
       selectedTableId = tableId;
+      if (prevId !== tableId) {
+        arrivalDropdownOpen = false;
+      }
       galleryIdx = 0;
       dateStripStart = state.selectedDate;
       // Fast O(1) DOM class toggle instead of rebuilding all 123 table nodes on every tap
@@ -3604,6 +4102,7 @@
 
       vp.addEventListener('mousedown', (e) => {
         if (e.target.closest('.table-marker') || e.target.closest('.map-promo-pin')) return;
+        hideMapTableHoverCard();
         refreshViewportMetrics();
         isPanningMap = true;
         panStartX = e.clientX;
@@ -3625,6 +4124,7 @@
 
       vp.addEventListener('wheel', (e) => {
         e.preventDefault();
+        hideMapTableHoverCard();
         refreshViewportMetrics();
         const factor = e.deltaY < 0 ? 1.12 : 0.89;
         const rect = cachedVpRect || vp.getBoundingClientRect();
@@ -3747,20 +4247,65 @@
     }
 
     // =========================================================================
-    // 8. SELECTED TABLE LUXURY CARD & 5-DAY STRIP (NO JUMP)
+    // 8. SELECTED TABLE LUXURY CARD, 3-FRAME SELECTOR & ARRIVAL TIME DROPDOWN
     // =========================================================================
+    function selectTableCardFrame(frameId) {
+      if (!['A', 'B', 'C'].includes(frameId)) return;
+      if (isFrameEndedForDate(state.selectedDate, frameId)) {
+        showToast(I18N[state.lang].frameEndedToast);
+        return;
+      }
+      if (state.selectedTimeFrame === frameId) return;
+      if (activeCheckoutHold && (activeCheckoutHold.timeFrame || 'B') !== frameId) {
+        releaseAllCheckoutHold(true);
+      }
+      state.selectedTimeFrame = frameId;
+      selectedArrivalTime = '';
+      arrivalDropdownOpen = false;
+      saveState();
+      syncDateDisplays();
+      renderZonePills();
+      renderMapMarkers();
+      renderSelectedTableCard();
+    }
+
+    function toggleArrivalTimeDropdown(ev) {
+      if (ev) ev.stopPropagation();
+      arrivalDropdownOpen = !arrivalDropdownOpen;
+      renderSelectedTableCard();
+    }
+
+    function selectArrivalTime(slot, ev) {
+      if (ev) ev.stopPropagation();
+      selectedArrivalTime = slot || '';
+      arrivalDropdownOpen = false;
+      renderSelectedTableCard();
+    }
+
     function renderSelectedTableCard() {
       const tb = state.tables.find(x => x.id === selectedTableId) || state.tables[0];
       if (!tb) return;
       const t = I18N[state.lang];
       const zone = state.zones[tb.zone] || state.zones.vip;
-      const status = getTableStatus(tb.id);
-      const heldByMe = isTableHeldByMe(tb.id);
-      const isAvail = status === 'available' || heldByMe;
+      const activeFrame = getFrameMeta(state.selectedTimeFrame);
+      const activeFrameName = state.lang === 'en' ? activeFrame.labelEn : activeFrame.labelVi;
+      const curAv = getTableFrameAvailability(tb.id, state.selectedDate, state.selectedTimeFrame);
+      const heldByMe = curAv === 'held_by_me';
+      const isAvail = curAv === 'available' || heldByMe;
       const isInCart = cartTables.includes(tb.id);
       const pricing = getEffectiveTablePricing(tb);
       const zoneName = state.lang === 'en' ? zone.nameEn : zone.nameVi;
       const perkText = state.lang === 'en' ? zone.perkEn : zone.perkVi;
+      const capNum = Number(tb.capacity) || 4;
+
+      // Keep selectedArrivalTime valid for active (date, frame)
+      const availSlots = getAvailableArrivalSlots(state.selectedDate, state.selectedTimeFrame);
+      if (heldByMe && activeCheckoutHold?.arrivalTime && !selectedArrivalTime) {
+        selectedArrivalTime = activeCheckoutHold.arrivalTime;
+      }
+      if (selectedArrivalTime && !availSlots.includes(selectedArrivalTime) && !(heldByMe && activeCheckoutHold?.arrivalTime === selectedArrivalTime)) {
+        selectedArrivalTime = '';
+      }
 
       const mediaList = (Array.isArray(tb.gallery) && tb.gallery.length) ? tb.gallery : (zone.gallery || []);
       const curMedia = mediaList[galleryIdx % Math.max(1, mediaList.length)] || { type: 'image', url: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80' };
@@ -3771,11 +4316,97 @@
 
       const statusBadge = heldByMe
         ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-700 animate-pulse"></span>${escHtml(t.holdStatusOwnedBadge)}</span>`
-        : status === 'available'
+        : curAv === 'available'
           ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>${t.statusAvailable}</span>`
-          : status === 'holding'
+          : curAv === 'holding'
             ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-amber-900"></span>${t.statusHolding}</span>`
-            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
+            : curAv === 'ended'
+              ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-600/90 text-slate-200 text-[10px] font-bold shadow-xs">${escHtml(t.dfEnded)}</span>`
+              : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-700/90 text-slate-100 text-[10px] font-bold shadow-xs"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${t.statusReserved}</span>`;
+
+      const frameCardsHtml = TIME_FRAMES.map(f => {
+        const av = getTableFrameAvailability(tb.id, state.selectedDate, f.id);
+        const fLabel = state.lang === 'en' ? f.labelEn : f.labelVi;
+        const canBook = av === 'available' || av === 'held_by_me';
+        const isSelFrame = f.id === state.selectedTimeFrame;
+        let rightTxt = t.statusAvailable;
+        let rightCls = 'text-emerald-600';
+        if (av === 'held_by_me') {
+          rightTxt = t.holdStatusOwnedBadge;
+          rightCls = 'text-amber-700';
+        } else if (av === 'holding') {
+          rightTxt = t.statusHolding;
+          rightCls = 'text-amber-600';
+        } else if (av === 'reserved') {
+          rightTxt = t.dfSoldOut;
+          rightCls = 'text-rose-600';
+        } else if (av === 'ended') {
+          rightTxt = t.dfEnded;
+          rightCls = 'text-slate-400';
+        }
+
+        if (!canBook) {
+          return `
+            <div class="px-3 py-2 rounded-xl bg-slate-50/90 border border-slate-100 flex items-center justify-between gap-2 opacity-75">
+              <div class="flex items-center gap-2 text-xs min-w-0">
+                <span class="font-bold text-slate-400">${escHtml(fLabel)}</span>
+                <span class="text-slate-400 line-through font-medium">${escHtml(f.range)}</span>
+              </div>
+              <span class="text-[11px] font-extrabold whitespace-nowrap shrink-0 ${rightCls}">${escHtml(rightTxt)}</span>
+            </div>
+          `;
+        }
+        return `
+          <button type="button" data-frame-id="${f.id}" onclick="selectTableCardFrame(this.dataset.frameId)"
+            class="tf-card-btn w-full px-3 py-2.5 rounded-xl border text-left transition ${isSelFrame ? 'bg-emerald-50/95 border-emerald-500 ring-2 ring-emerald-500/20' : 'bg-emerald-50/40 hover:bg-emerald-50/85 border-emerald-200/75'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs min-w-0">
+                <span class="font-extrabold text-slate-900">${escHtml(fLabel)}</span>
+                <span class="text-slate-500 font-semibold">${escHtml(f.range)}</span>
+              </div>
+              <span class="text-[11px] font-extrabold whitespace-nowrap shrink-0 ${rightCls}">${escHtml(rightTxt)}</span>
+            </div>
+            <div class="text-[11px] font-bold text-[#B45309] mt-0.5">${escHtml(t.cardGroupsOf(capNum))}</div>
+          </button>
+        `;
+      }).join('');
+
+      const arrivalIcon = getArrivalIconSvg(activeFrame.icon);
+      const arrivalSectionHtml = isAvail ? `
+        <div class="arrival-dd-wrap space-y-1.5 pt-0.5">
+          <div class="font-outfit font-extrabold text-[13px] text-slate-900">
+            ${escHtml(t.cardArrivalHead)} <span class="text-rose-500">*</span>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-500">${escHtml(t.cardArrivalSub(activeFrameName))}</div>
+          <div class="relative">
+            <button type="button" onclick="toggleArrivalTimeDropdown(event)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border ${arrivalDropdownOpen ? 'border-slate-900 ring-2 ring-slate-900/10' : selectedArrivalTime ? 'border-[#C59B27]' : 'border-slate-200 hover:border-slate-300'} flex items-center justify-between gap-2 text-xs font-bold transition cursor-pointer">
+              <span class="flex items-center gap-2 min-w-0">
+                ${selectedArrivalTime ? arrivalIcon : ''}
+                <span class="${selectedArrivalTime ? 'text-slate-900 font-extrabold' : 'text-slate-500'} truncate">${escHtml(selectedArrivalTime || t.cardArrivalPh)}</span>
+              </span>
+              <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform ${arrivalDropdownOpen ? 'rotate-180' : ''}" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+            </button>
+            ${arrivalDropdownOpen ? `
+              <div class="mt-1.5 rounded-2xl bg-white border border-slate-200 shadow-[0_14px_30px_-8px_rgba(15,23,42,0.16)] p-1.5 max-h-48 overflow-y-auto space-y-0.5">
+                ${availSlots.map(slot => {
+                  const isSlotSel = slot === selectedArrivalTime;
+                  return `
+                    <button type="button" data-slot="${escHtml(slot)}" onclick="selectArrivalTime(this.dataset.slot, event)"
+                      class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold transition ${isSlotSel ? 'bg-[#FEF9EC] text-[#9E720C]' : 'text-slate-800 hover:bg-slate-50'}">
+                      <span class="flex items-center gap-2.5">
+                        ${arrivalIcon}
+                        <span class="font-outfit font-bold text-[13px]">${escHtml(slot)}</span>
+                      </span>
+                      ${isSlotSel ? '<span class="text-[#9E720C] font-black">✓</span>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      ` : '';
 
       const capHeading = state.lang === 'en' ? 'Capacity & Zone' : 'Sức chứa & Khu vực';
       const safeMediaUrl = safeUrl(curMedia.url, '');
@@ -3805,10 +4436,10 @@
             <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between text-white">
               <div>
                 <div class="font-outfit font-extrabold text-[26px] leading-none tracking-tight">${safeTbId}</div>
-                <div class="text-[11px] text-slate-200/95 font-medium mt-1">${escHtml(formatDisplayDate(state.selectedDate))}</div>
+                <div class="text-[11px] text-slate-200/95 font-medium mt-1">${escHtml(formatDisplayDate(state.selectedDate))} • ${escHtml(activeFrameName)} (${escHtml(activeFrame.range)})</div>
               </div>
-              <div class="px-2.5 py-1 rounded-xl bg-white/12 backdrop-blur-md border border-white/15 text-[11px] font-bold text-amber-100">
-                ${Number(tb.capacity) || 4} ${escHtml(t.guests)}
+              <div class="px-2.5 py-1 rounded-xl bg-white/12 backdrop-blur-md border border-white/15 text-[11px] font-bold text-amber-100 shrink-0">
+                ${capNum} ${escHtml(t.guests)}
               </div>
             </div>
           </div>
@@ -3823,7 +4454,7 @@
               </div>
               <div class="p-2.5 rounded-2xl bg-[#FAF6EE] border border-[#ECE2D0]">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escHtml(capHeading)}</div>
-                <div class="font-outfit font-bold text-[13px] text-slate-900 mt-0.5 truncate">${Number(tb.capacity) || 4} ${escHtml(t.guests)} · ${safeZoneName}</div>
+                <div class="font-outfit font-bold text-[13px] text-slate-900 mt-0.5 truncate">${capNum} ${escHtml(t.guests)} · ${safeZoneName}</div>
               </div>
             </div>
 
@@ -3852,14 +4483,15 @@
               </div>
               <div class="grid grid-cols-5 gap-1.5">
                 ${stripDays.map(dIso => {
-                  const st = getTableStatus(tb.id, dIso);
+                  const anyAvail = isTableAvailableAnyFrame(tb.id, dIso);
+                  const curFrameSt = getTableStatus(tb.id, dIso, state.selectedTimeFrame);
                   const isCur = dIso === state.selectedDate;
                   const parts = dIso.split('-');
                   const dtObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
                   const wdIdx = (dtObj.getDay() + 6) % 7;
                   const wdLbl = t.weekdays[wdIdx] || '';
                   const shortD = `${parts[2]}/${parts[1]}`;
-                  const dotCol = st === 'available' ? 'bg-emerald-500' : st === 'holding' ? 'bg-amber-400' : 'bg-slate-400';
+                  const dotCol = anyAvail ? 'bg-emerald-500' : curFrameSt === 'holding' ? 'bg-amber-400' : 'bg-slate-400';
                   return `
                     <button type="button" data-date-iso="${escHtml(dIso)}" onclick="selectStripDate(this.dataset.dateIso)" class="py-1.5 px-1 rounded-xl border text-center transition ${isCur ? 'bg-slate-900 text-[#FDE68A] border-slate-900 shadow-xs' : 'bg-[#FAF6EE]/70 hover:bg-white text-slate-700 border-[#E6DAC6]'}">
                       <div class="text-[9px] font-semibold uppercase ${isCur ? 'text-amber-200/80' : 'text-slate-400'}">${escHtml(wdLbl)}</div>
@@ -3870,6 +4502,15 @@
                 }).join('')}
               </div>
             </div>
+
+            <!-- 3 Time Frames for this Table -->
+            <div class="space-y-2 pt-1 border-t border-slate-100">
+              <div class="font-outfit font-extrabold text-[13px] text-slate-900">${escHtml(t.cardFramesHead)}</div>
+              <div class="space-y-1.5">${frameCardsHtml}</div>
+            </div>
+
+            <!-- Mandatory Arrival Time Custom Dropdown -->
+            ${arrivalSectionHtml}
 
             <!-- Primary CTA -->
             ${isAvail ? (isInCart ? `
@@ -3882,12 +4523,12 @@
                 </button>
               </div>
             ` : `
-              <button type="button" data-table-id="${safeTbId}" onclick="bookSelectedTable(this.dataset.tableId)" class="w-full py-3.5 rounded-2xl bg-gold-lux hover:brightness-105 shadow-[0_8px_20px_-6px_rgba(184,134,11,0.55)] text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition">
+              <button type="button" data-table-id="${safeTbId}" onclick="bookSelectedTable(this.dataset.tableId)" class="w-full py-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 shadow-[0_10px_24px_-8px_rgba(15,23,42,0.45)] text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition">
                 ${escHtml(t.addToCart)}
               </button>
             `) : `
               <button type="button" disabled class="w-full py-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs uppercase tracking-wider cursor-not-allowed">
-                ${escHtml(t.soldOutBtn)}
+                ${escHtml(curAv === 'ended' ? t.dfEnded : t.soldOutBtn)}
               </button>
             `}
           </div>
@@ -3908,10 +4549,11 @@
     // =========================================================================
     // 8B. FINNS-STYLE 10-MINUTE CHECKOUT TABLE SOFT-LOCK ENGINE
     // =========================================================================
-    function isTableHeldByMe(tableId, dateIso = state.selectedDate) {
+    function isTableHeldByMe(tableId, dateIso = state.selectedDate, frameId = state.selectedTimeFrame) {
       return Boolean(
         activeCheckoutHold &&
         activeCheckoutHold.date === dateIso &&
+        (activeCheckoutHold.timeFrame || 'B') === frameId &&
         activeCheckoutHold.holdUntil > Date.now() &&
         Array.isArray(activeCheckoutHold.tables) &&
         activeCheckoutHold.tables.includes(tableId)
@@ -3973,7 +4615,8 @@
         const remainMs = Math.max(0, activeCheckoutHold.holdUntil - Date.now());
         const cdStr = formatCountdownMs(remainMs);
         const isUrgent = remainMs <= 2 * 60 * 1000;
-        const tablesStr = activeCheckoutHold.tables.join(', ');
+        const tablesStr = activeCheckoutHold.tables.join(', ')
+          + (activeCheckoutHold.timeFrame ? ` (${getFrameLabel(activeCheckoutHold.timeFrame)}${activeCheckoutHold.arrivalTime ? ` • ${activeCheckoutHold.arrivalTime}` : ''})` : '');
 
         if (modalBanner) {
           const showInModal = checkoutStep !== 3;
@@ -4026,13 +4669,14 @@
     function handleCheckoutHoldExpired() {
       const expiredTables = activeCheckoutHold?.tables ? [...activeCheckoutHold.tables] : [];
       const expiredDate = activeCheckoutHold?.date || state.selectedDate;
+      const expiredFrame = activeCheckoutHold?.timeFrame || state.selectedTimeFrame;
       const expiredToken = activeCheckoutHold?.holdToken;
       if (expiredToken && convexClient && convexApi) {
         convexClient.mutation(convexApi.bookings.releaseTableHold, { holdToken: expiredToken }).catch(() => {});
       }
       expiredTables.forEach(tid => {
-        if (getTableStatus(tid, expiredDate) === 'holding') {
-          setTableStatus(tid, 'available', expiredDate);
+        if (getTableStatus(tid, expiredDate, expiredFrame) === 'holding') {
+          setTableStatus(tid, 'available', expiredDate, expiredFrame);
         }
       });
       cartTables = cartTables.filter(id => !expiredTables.includes(id));
@@ -4091,6 +4735,8 @@
           }
           activeCheckoutHold.holdUntil = live.holdUntil;
           activeCheckoutHold.tables = [...live.tableCodes];
+          if (live.timeFrame) activeCheckoutHold.timeFrame = live.timeFrame;
+          if (live.arrivalTime) activeCheckoutHold.arrivalTime = live.arrivalTime;
           cartTables = [...live.tableCodes];
           saveCheckoutHoldToStorage();
           updateCartBadge();
@@ -4104,14 +4750,15 @@
       const held = activeCheckoutHold;
       const heldTables = held?.tables ? [...held.tables] : [...cartTables];
       const heldDate = held?.date || state.selectedDate;
+      const heldFrame = held?.timeFrame || state.selectedTimeFrame;
       const token = held?.holdToken;
 
       clearCheckoutHoldLocal(false);
       cartTables = [];
       checkoutIdempotencyKey = '';
       heldTables.forEach(tid => {
-        if (getTableStatus(tid, heldDate) === 'holding') {
-          setTableStatus(tid, 'available', heldDate);
+        if (getTableStatus(tid, heldDate, heldFrame) === 'holding') {
+          setTableStatus(tid, 'available', heldDate, heldFrame);
         }
       });
 
@@ -4156,10 +4803,14 @@
             holdToken: parsed.holdToken,
             holdKey: live.holdKey,
             date: live.date,
+            timeFrame: live.timeFrame || parsed.timeFrame || getDefaultFrameForDate(live.date),
+            arrivalTime: live.arrivalTime || parsed.arrivalTime || '',
             tables: [...live.tableCodes],
             holdUntil: live.holdUntil
           };
           state.selectedDate = live.date;
+          state.selectedTimeFrame = activeCheckoutHold.timeFrame;
+          if (activeCheckoutHold.arrivalTime) selectedArrivalTime = activeCheckoutHold.arrivalTime;
           dateStripStart = live.date;
           cartTables = [...live.tableCodes];
           saveCheckoutHoldToStorage();
@@ -4179,24 +4830,24 @@
 
     function selectStripDate(dIso) {
       if (dIso < getTodayIso()) return;
-      if (activeCheckoutHold && activeCheckoutHold.date !== dIso) {
-        releaseAllCheckoutHold(true);
-      }
-      state.selectedDate = dIso;
-      saveState();
-      syncDateDisplays();
-      subscribeConvexDateStatuses(dIso);
-      renderZonePills();
-      renderMapMarkers();
-      renderSelectedTableCard();
+      if (dIso === state.selectedDate) return;
+      openDateFrameModal(2, null, dIso);
     }
 
     async function bookSelectedTable(tableId) {
       if (isAcquiringHold) return;
       const t = I18N[state.lang];
 
+      if (isFrameEndedForDate(state.selectedDate, state.selectedTimeFrame)) {
+        showToast(t.frameEndedToast);
+        return;
+      }
+
       // Nếu bàn đã nằm trong phiên giữ 10 phút của chính mình -> mở thẳng cửa sổ thanh toán!
       if (isTableHeldByMe(tableId)) {
+        if (!selectedArrivalTime && activeCheckoutHold?.arrivalTime) {
+          selectedArrivalTime = activeCheckoutHold.arrivalTime;
+        }
         if (!cartTables.includes(tableId)) cartTables.push(tableId);
         closeMobileTableSheet();
         const fbEnabled = state.allowFbOrdering !== false;
@@ -4207,6 +4858,13 @@
           document.getElementById('checkoutConflictBanner')?.classList.add('hidden');
         }
         openCartModal(targetStep);
+        return;
+      }
+
+      if (!selectedArrivalTime) {
+        arrivalDropdownOpen = true;
+        renderSelectedTableCard();
+        showToast(t.arrivalRequiredToast);
         return;
       }
 
@@ -4221,12 +4879,15 @@
           const existingToken =
             activeCheckoutHold &&
             activeCheckoutHold.date === state.selectedDate &&
+            (activeCheckoutHold.timeFrame || 'B') === state.selectedTimeFrame &&
             activeCheckoutHold.holdUntil > Date.now()
               ? activeCheckoutHold.holdToken
               : undefined;
 
           const res = await convexClient.mutation(convexApi.bookings.acquireTableHold, {
             date: state.selectedDate,
+            timeFrame: state.selectedTimeFrame,
+            arrivalTime: selectedArrivalTime,
             tableCode: tableId,
             holdToken: existingToken
           });
@@ -4235,12 +4896,14 @@
             holdToken: res.holdToken,
             holdKey: res.holdKey,
             date: res.date,
+            timeFrame: res.timeFrame || state.selectedTimeFrame,
+            arrivalTime: res.arrivalTime || selectedArrivalTime,
             tables: [...res.tableCodes],
             holdUntil: res.holdUntil
           };
           cartTables = [...res.tableCodes];
           checkoutHoldExpiredBannerVisible = false;
-          res.tableCodes.forEach(code => setTableStatus(code, 'holding', res.date));
+          res.tableCodes.forEach(code => setTableStatus(code, 'holding', res.date, activeCheckoutHold.timeFrame));
           saveCheckoutHoldToStorage();
           startCheckoutHoldCountdown();
           subscribeActiveCheckoutHold();
@@ -4254,16 +4917,22 @@
             holdToken: activeCheckoutHold?.holdToken || ('LOCAL-' + Date.now()),
             holdKey: 'LOCAL',
             date: state.selectedDate,
+            timeFrame: state.selectedTimeFrame,
+            arrivalTime: selectedArrivalTime,
             tables: [...cartTables],
             holdUntil: fallbackUntil
           };
-          setTableStatus(tableId, 'holding', state.selectedDate);
+          setTableStatus(tableId, 'holding', state.selectedDate, state.selectedTimeFrame);
           startCheckoutHoldCountdown();
         }
       } catch (err) {
         const msg = String(err && (err.data || err.message || err));
+        if (msg.includes('TIME_FRAME_ENDED')) {
+          showToast(t.frameEndedToast);
+          return;
+        }
         if (msg.includes('TABLE_UNAVAILABLE')) {
-          setTableStatus(tableId, 'holding', state.selectedDate);
+          setTableStatus(tableId, 'holding', state.selectedDate, state.selectedTimeFrame);
           renderZonePills();
           renderMapMarkers();
           renderSelectedTableCard();
@@ -4352,9 +5021,10 @@
       if (activeCheckoutHold && activeCheckoutHold.tables) {
         const token = activeCheckoutHold.holdToken;
         const holdDate = activeCheckoutHold.date || state.selectedDate;
+        const holdFrame = activeCheckoutHold.timeFrame || state.selectedTimeFrame;
         activeCheckoutHold.tables = activeCheckoutHold.tables.filter(id => id !== tableId);
-        if (getTableStatus(tableId, holdDate) === 'holding') {
-          setTableStatus(tableId, 'available', holdDate);
+        if (getTableStatus(tableId, holdDate, holdFrame) === 'holding') {
+          setTableStatus(tableId, 'available', holdDate, holdFrame);
         }
         if (activeCheckoutHold.tables.length === 0) {
           clearCheckoutHoldLocal(false);
@@ -4440,27 +5110,27 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isPast = iso < todayIso;
-        const st = getTableStatus(selectedTableId, iso);
+        const anyAvail = !isPast && isTableAvailableAnyFrame(selectedTableId, iso);
         const isSel = iso === calSelectedDate;
         const statusCls = isPast
           ? 'bg-slate-50 text-slate-300 border-slate-100 opacity-45 cursor-not-allowed'
-          : st === 'available'
+          : anyAvail
             ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
             : 'bg-rose-50 text-rose-600 border-rose-200';
         html += `
           <button type="button" ${isPast ? 'disabled' : `onclick="selectCalendarDay('${iso}')"`}
             class="h-10 rounded-xl border font-outfit font-extrabold text-xs flex flex-col items-center justify-center transition ${statusCls} ${isSel && !isPast ? 'ring-2 ring-slate-900 scale-105' : ''}">
             <span>${d}</span>
-            ${!isPast ? `<span class="w-1.5 h-1.5 rounded-full ${st === 'available' ? 'bg-emerald-500' : 'bg-rose-500'}"></span>` : ''}
+            ${!isPast ? `<span class="w-1.5 h-1.5 rounded-full ${anyAvail ? 'bg-emerald-500' : 'bg-rose-500'}"></span>` : ''}
           </button>
         `;
       }
       grid.innerHTML = html;
 
       const isSelPast = calSelectedDate < todayIso;
-      const selStatus = getTableStatus(selectedTableId, calSelectedDate);
+      const selAnyAvail = !isSelPast && isTableAvailableAnyFrame(selectedTableId, calSelectedDate);
       if (cta) {
-        if (!isSelPast && selStatus === 'available') {
+        if (selAnyAvail) {
           cta.disabled = false;
           cta.className = 'w-full py-3 rounded-2xl bg-gold-lux text-white font-extrabold text-xs uppercase tracking-wider shadow-md hover:brightness-105 transition';
           cta.textContent = t.calSelectBtn(formatDisplayDate(calSelectedDate));
@@ -4474,19 +5144,9 @@
 
     function confirmCalendarAndBook() {
       if (calSelectedDate < getTodayIso()) return;
-      if (activeCheckoutHold && activeCheckoutHold.date !== calSelectedDate) {
-        releaseAllCheckoutHold(true);
-      }
-      state.selectedDate = calSelectedDate;
-      dateStripStart = calSelectedDate;
-      saveState();
-      syncDateDisplays();
-      subscribeConvexDateStatuses(calSelectedDate);
-      renderZonePills();
-      renderMapMarkers();
-      renderSelectedTableCard();
       closeModal('calendarModal');
-      bookSelectedTable(selectedTableId);
+      calPendingAfterConfirm = true;
+      openDateFrameModal(2, null, calSelectedDate);
     }
 
     // =========================================================================
@@ -4802,18 +5462,24 @@
 
     function renderCheckoutStep2() {
       setPaymentMethod(paymentMethod);
+      renderOccasionDropdown();
 
       const itemsBox = document.getElementById('checkoutSummaryItems');
       const totBox = document.getElementById('checkoutTotalsBox');
       if (!itemsBox || !totBox) return;
 
       const t = I18N[state.lang];
+      const activeFrame = getFrameMeta(state.selectedTimeFrame);
+      const frameLbl = state.lang === 'en' ? activeFrame.labelEn : activeFrame.labelVi;
+      const arrTime = selectedArrivalTime || activeCheckoutHold?.arrivalTime || '';
+      const slotMeta = `${formatDisplayDate(state.selectedDate)} • ${frameLbl}${arrTime ? ` • ${arrTime}` : ''}`;
+
       let rows = cartTables.map(tid => {
         const tb = state.tables.find(x => x.id === tid);
         const dep = tb ? getEffectiveTablePricing(tb).depositPrice : 0;
         return `
           <div class="flex items-center justify-between gap-2 font-bold text-slate-800">
-            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(formatDisplayDate(state.selectedDate))}) <span class="text-[10px] font-semibold text-[#9E720C]">• ${escHtml(t.sumDepositTag)}</span></span>
+            <span class="truncate">${escHtml(t.sumTablePrefix)} ${escHtml(tid)} (${escHtml(slotMeta)}) <span class="text-[10px] font-semibold text-[#9E720C]">• ${escHtml(t.sumDepositTag)}</span></span>
             <span class="flex items-center gap-2 shrink-0">
               <span>${escHtml(formatMoney(dep))}</span>
               <button type="button" data-table-id="${escHtml(tid)}" onclick="removeTableFromCart(this.dataset.tableId)" class="w-5 h-5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center text-[10px] font-black transition" title="${escHtml(t.removeTableBtn)}">✕</button>
@@ -4831,17 +5497,7 @@
       }
       itemsBox.innerHTML = rows.join('') || `<div class="text-slate-400">${escHtml(t.sumEmpty)}</div>`;
 
-      const { tableSubtotal, gross, discount, net, payable, minDepPerTable } = computeOrderTotals();
-      const depNoticeEl = document.getElementById('depositCapNotice');
-      if (depNoticeEl) {
-        if (cartTables.length > 0 && (tableSubtotal > 0 || minDepPerTable > 0)) {
-          depNoticeEl.classList.remove('hidden');
-          const shownRate = cartTables.length === 1 ? tableSubtotal : minDepPerTable;
-          depNoticeEl.innerHTML = `<span class="shrink-0">ℹ️</span><span>${escHtml(t.minDepositNotice(formatMoney(shownRate), cartTables.length, formatMoney(tableSubtotal)))}</span>`;
-        } else {
-          depNoticeEl.classList.add('hidden');
-        }
-      }
+      const { gross, discount, payable } = computeOrderTotals();
 
       totBox.innerHTML = `
         <div class="flex justify-between text-slate-500"><span>${escHtml(t.sumSubtotal)}</span><span class="font-bold">${escHtml(formatMoney(gross))}</span></div>
@@ -4920,13 +5576,15 @@
       const codeLbl = isFbOnly ? t.qrFbCodeLbl : t.qrCodeLbl;
       const paidLbl = isFbOnly ? t.qrFbPaidLbl : (st === 'PAID' ? t.qrPaidConfirmedLbl : t.qrPaidLbl);
       const bookedAtStr = formatDateTimeDisplay(w.createdAt, w.orderCode);
+      const wFrame = w.timeFrame ? getFrameMeta(w.timeFrame) : null;
+      const wFrameTxt = wFrame ? `${state.lang === 'en' ? wFrame.labelEn : wFrame.labelVi} (${wFrame.range})` : '';
 
       const remainMs = Math.max(0, (w.holdUntil || 0) - Date.now());
       let qrSvgHtml = '';
       if (typeof window.qrcode === 'function' && w.orderCode) {
         try {
           const qr = window.qrcode(0, 'M');
-          qr.addData(`COLUMBO|${w.orderCode}|${w.date || ''}|${(w.tables || []).join(',')}`);
+          qr.addData(`COLUMBO|${w.orderCode}|${w.date || ''}|${w.timeFrame || ''}|${w.arrivalTime || ''}|${(w.tables || []).join(',')}`);
           qr.make();
           qrSvgHtml = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
         } catch (_) {}
@@ -4949,6 +5607,8 @@
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div><span class="text-slate-400">${escHtml(t.qrGuestLbl)}</span> <strong class="text-slate-900">${escHtml(w.guestName)}</strong></div>
           <div><span class="text-slate-400">${escHtml(t.qrDateLbl)}</span> <strong class="text-slate-900">${escHtml(formatDisplayDate(w.date))}</strong></div>
+          ${wFrameTxt ? `<div><span class="text-slate-400">${escHtml(t.qrTimeFrameLbl)}</span> <strong class="text-slate-900">${escHtml(wFrameTxt)}</strong></div>` : ''}
+          ${w.arrivalTime ? `<div><span class="text-slate-400">${escHtml(t.qrArrivalLbl)}</span> <strong class="text-[#9E720C]">${escHtml(w.arrivalTime)}</strong></div>` : ''}
           <div><span class="text-slate-400">${escHtml(t.qrTableLbl)}</span> <strong class="text-[#9E720C]">${escHtml((w.tables || []).join(', ') || t.fbOrderFallback)}</strong></div>
           <div><span class="text-slate-400">${escHtml(paidLbl)}</span> <strong class="${st === 'PAID' ? 'text-emerald-600' : 'text-[#9E720C]'}">${escHtml(formatMoney(w.payable))}</strong></div>
           ${bookedAtStr ? `<div class="col-span-2 pt-1 border-t border-slate-100/90"><span class="text-slate-400">${escHtml(t.qrBookedAtLbl)}</span> <strong class="text-slate-800 font-mono text-[11px]">${escHtml(bookedAtStr)}</strong></div>` : ''}
@@ -4972,6 +5632,8 @@
       activeOrderWatch.holdUntil = live.holdUntil;
       if (typeof live.payableAmount === 'number') activeOrderWatch.payable = live.payableAmount;
       if (live.createdAt && !activeOrderWatch.createdAt) activeOrderWatch.createdAt = live.createdAt;
+      if (live.timeFrame && !activeOrderWatch.timeFrame) activeOrderWatch.timeFrame = live.timeFrame;
+      if (live.arrivalTime && !activeOrderWatch.arrivalTime) activeOrderWatch.arrivalTime = live.arrivalTime;
 
       if (activeOrderWatch.status !== 'PENDING' && activeOrderCountdownTimer) {
         clearInterval(activeOrderCountdownTimer);
@@ -4985,6 +5647,8 @@
         if (live.holdUntil != null && localRec.holdUntil !== live.holdUntil) { localRec.holdUntil = live.holdUntil; dirty = true; }
         if (typeof live.payableAmount === 'number' && localRec.paid !== live.payableAmount) { localRec.paid = live.payableAmount; dirty = true; }
         if (live.createdAt && !localRec.createdAt) { localRec.createdAt = new Date(live.createdAt).toISOString(); dirty = true; }
+        if (live.timeFrame && !localRec.timeFrame) { localRec.timeFrame = live.timeFrame; dirty = true; }
+        if (live.arrivalTime && !localRec.arrivalTime) { localRec.arrivalTime = live.arrivalTime; dirty = true; }
         if (dirty) {
           saveState();
           renderProfileBookingsList();
@@ -5114,8 +5778,12 @@
                 .map(([id, qty]) => ({ id, qty: Math.max(1, Math.min(50, Math.floor(Number(qty) || 1))) }))
                 .filter(a => a.qty >= 1)
             : [];
+          const effectiveFrame = activeCheckoutHold?.timeFrame || state.selectedTimeFrame || 'B';
+          const effectiveArrival = selectedArrivalTime || activeCheckoutHold?.arrivalTime || undefined;
           const res = await convexClient.action(convexApi.bookings.createVerifiedOrder, {
             date: state.selectedDate,
+            timeFrame: effectiveFrame,
+            arrivalTime: effectiveArrival,
             tableCodes: [...cartTables],
             addons: addonList,
             depositPercent,
@@ -5153,11 +5821,15 @@
           showToast(t.turnstileFailedToast);
           return;
         }
+        if (msg.includes('TIME_FRAME_ENDED')) {
+          showToast(t.frameEndedToast);
+          return;
+        }
         if (msg.includes('TABLE_UNAVAILABLE')) {
           const match = msg.match(/TABLE_UNAVAILABLE:([A-Z0-9_-]+)/i);
           const code = match ? match[1].toUpperCase() : '';
           if (code) {
-            setTableStatus(code, 'holding', state.selectedDate);
+            setTableStatus(code, 'holding', state.selectedDate, state.selectedTimeFrame);
             cartTables = cartTables.filter(id => id !== code);
             checkoutIdempotencyKey = '';
             updateCartBadge();
@@ -5195,10 +5867,14 @@
       }
 
       const bookedTables = [...cartTables];
-      bookedTables.forEach(tid => setTableStatus(tid, orderStatus === 'PAID' ? 'reserved' : 'holding', state.selectedDate));
+      const bookedFrame = bookedTables.length ? (activeCheckoutHold?.timeFrame || state.selectedTimeFrame || 'B') : undefined;
+      const bookedArrival = bookedTables.length ? (selectedArrivalTime || activeCheckoutHold?.arrivalTime || undefined) : undefined;
+      bookedTables.forEach(tid => setTableStatus(tid, orderStatus === 'PAID' ? 'reserved' : 'holding', state.selectedDate, bookedFrame || state.selectedTimeFrame));
       const booking = {
         id: orderId,
         date: state.selectedDate,
+        timeFrame: bookedFrame,
+        arrivalTime: bookedArrival,
         tables: bookedTables,
         addons: { ...cartAddons },
         name,
@@ -5224,12 +5900,16 @@
         status: orderStatus,
         guestName: name,
         date: state.selectedDate,
+        timeFrame: bookedFrame,
+        arrivalTime: bookedArrival,
         tables: bookedTables,
         payable,
         createdAt: createdAtMs
       });
 
       clearCheckoutHoldLocal(false);
+      selectedArrivalTime = '';
+      arrivalDropdownOpen = false;
       cartTables = [];
       cartAddons = {};
       appliedPromo = null;
@@ -5528,12 +6208,14 @@
           : st === 'CANCELLED' ? t.cancelledBadge
           : t.expiredBadge;
         const bookedTime = formatTimeOnly(b.createdAt, b.id);
+        const bFrameMeta = b.timeFrame ? getFrameMeta(b.timeFrame) : null;
+        const bSlotStr = bFrameMeta ? `${state.lang === 'en' ? bFrameMeta.labelEn : bFrameMeta.labelVi}${b.arrivalTime ? ` (${b.arrivalTime})` : ''}` : '';
         return `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-outfit font-extrabold text-slate-900 text-xs truncate">${escHtml(b.id)}</div>
-                <div class="text-[11px] font-bold text-[#9E720C] mt-0.5">${escHtml(t.qrTableLbl)} ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}</div>
+                <div class="text-[11px] font-bold text-[#9E720C] mt-0.5">${escHtml(t.qrTableLbl)} ${escHtml((b.tables || []).join(', ') || t.fbOrderFallback)}${bSlotStr ? ` • ${escHtml(bSlotStr)}` : ''}</div>
                 <div class="text-[11px] text-slate-500">${escHtml(formatDisplayDate(b.date))}${bookedTime ? ` • ${escHtml(t.bookedAtShort)} ${escHtml(bookedTime)}` : ''} • ${escHtml(formatMoney(b.paid))}</div>
               </div>
               <span class="inline-flex items-center justify-center text-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${badgeCls} font-extrabold text-[10px]">${escHtml(badgeTxt)}</span>
@@ -5583,6 +6265,14 @@
               b.createdAt = new Date(live.createdAt).toISOString();
               changed = true;
             }
+            if (live.timeFrame && !b.timeFrame) {
+              b.timeFrame = live.timeFrame;
+              changed = true;
+            }
+            if (live.arrivalTime && !b.arrivalTime) {
+              b.arrivalTime = live.arrivalTime;
+              changed = true;
+            }
           }
         } catch (_) {}
       }));
@@ -5619,6 +6309,8 @@
             if (live.holdUntil != null) resolvedHoldUntil = live.holdUntil;
             if (typeof live.payableAmount === 'number') resolvedPaid = live.payableAmount;
             if (live.createdAt && !resolvedCreatedAt) resolvedCreatedAt = new Date(live.createdAt).toISOString();
+            if (live.timeFrame && !b.timeFrame) b.timeFrame = live.timeFrame;
+            if (live.arrivalTime && !b.arrivalTime) b.arrivalTime = live.arrivalTime;
             b.status = resolvedStatus;
             b.holdUntil = resolvedHoldUntil;
             b.paid = resolvedPaid;
@@ -5636,6 +6328,8 @@
         status: resolvedStatus,
         guestName: b.name || (state.currentUser?.name || ''),
         date: b.date,
+        timeFrame: b.timeFrame || undefined,
+        arrivalTime: b.arrivalTime || undefined,
         tables: b.tables || [],
         payable: resolvedPaid,
         createdAt: resolvedCreatedAt
@@ -5927,10 +6621,10 @@
     function syncCartConflictsWithLiveStatuses() {
       if (isSubmittingCheckout || !cartTables.length) return;
       const taken = cartTables.filter(tid => {
-        const st = getTableStatus(tid, state.selectedDate);
+        const st = getTableStatus(tid, state.selectedDate, state.selectedTimeFrame);
         if (st === 'available') return false;
         // Không báo xung đột cho chính bàn đang nằm trong phiên tạm khóa 10 phút của chính khách!
-        if (st === 'holding' && isTableHeldByMe(tid, state.selectedDate)) return false;
+        if (st === 'holding' && isTableHeldByMe(tid, state.selectedDate, state.selectedTimeFrame)) return false;
         return true;
       });
       if (!taken.length) return;
@@ -5963,6 +6657,9 @@
       if (!document.getElementById('calendarModal')?.classList.contains('hidden')) {
         renderCalendarModal();
       }
+      if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2) {
+        renderDateFrameStep2();
+      }
     }
 
     function subscribeConvexDateStatuses(dateIso) {
@@ -5977,12 +6674,20 @@
         (res) => {
           if (!res || res.date !== state.selectedDate) return;
           if (!state.reservationsByDate) state.reservationsByDate = {};
-          state.reservationsByDate[res.date] = res.statuses || {};
+          if (res.byFrame && (res.byFrame.A || res.byFrame.B || res.byFrame.C)) {
+            state.reservationsByDate[res.date] = res.byFrame;
+          } else {
+            const legacy = res.statuses || {};
+            state.reservationsByDate[res.date] = { A: { ...legacy }, B: { ...legacy }, C: { ...legacy } };
+          }
           syncCartConflictsWithLiveStatuses();
           saveState();
           renderZonePills();
           renderMapMarkers();
           renderSelectedTableCard();
+          if (!document.getElementById('globalDatePickerPanel')?.classList.contains('hidden') && dfModalStep === 2) {
+            renderDateFrameStep2();
+          }
         },
         (err) => console.warn('[Convex] Date status subscription error:', err)
       );
@@ -6029,8 +6734,10 @@
         stopActiveOrderWatch();
         renderCheckoutHoldUI();
       }
+      hideMapTableHoverCard();
       closeCountryDropdowns();
       closeDobDatePicker();
+      closeOccasionDropdown();
     }
 
     // =========================================================================

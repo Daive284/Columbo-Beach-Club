@@ -1232,8 +1232,11 @@ export const getDashboardSnapshot = query({
   args: {
     token: v.string(),
     date: v.string(),
+    timeFrame: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
   },
-  handler: async (ctx, { token, date }) => {
+  handler: async (ctx, { token, date, timeFrame }) => {
     const session = await requireAdminSession(ctx, token);
     const now = Date.now();
     const todayVn = getVietnamTodayIso(now);
@@ -1291,6 +1294,11 @@ export const getDashboardSnapshot = query({
       string,
       Record<string, "holding" | "reserved">
     > = {};
+    const dateStatusesByFrame: Record<
+      "A" | "B" | "C",
+      Record<string, "holding" | "reserved">
+    > = { A: {}, B: {}, C: {} };
+
     for (const lk of scopedLocks) {
       const isExpiredHold =
         lk.status === "holding" &&
@@ -1299,14 +1307,30 @@ export const getDashboardSnapshot = query({
         lk.holdUntil <= now;
       if (isExpiredHold) continue;
       if (!statusesByDate[lk.date]) statusesByDate[lk.date] = {};
-      statusesByDate[lk.date][lk.tableCode] = lk.status;
+      if (statusesByDate[lk.date][lk.tableCode] !== "reserved") {
+        statusesByDate[lk.date][lk.tableCode] = lk.status;
+      }
+      if (lk.date === date) {
+        const frames: Array<"A" | "B" | "C"> = lk.timeFrame
+          ? [lk.timeFrame]
+          : ["A", "B", "C"];
+        for (const f of frames) {
+          if (dateStatusesByFrame[f][lk.tableCode] !== "reserved") {
+            dateStatusesByFrame[f][lk.tableCode] = lk.status;
+          }
+        }
+      }
     }
+
+    const activeFrame = timeFrame || "B";
 
     const sortedOrders = scopedOrders
       .sort((a, b) => b._creationTime - a._creationTime)
       .map((o) => ({
         orderCode: o.orderCode,
         date: o.date,
+        timeFrame: o.timeFrame,
+        arrivalTime: o.arrivalTime,
         tableCodes: o.tableCodes,
         addons: o.addons,
         guestName: o.guestName,
@@ -1342,7 +1366,9 @@ export const getDashboardSnapshot = query({
 
     return {
       date,
-      dateStatuses: statusesByDate[date] || {},
+      timeFrame: activeFrame,
+      dateStatuses: dateStatusesByFrame[activeFrame] || {},
+      dateStatusesByFrame,
       statusesByDate,
       orders: sortedOrders,
       auditLogs: recentAuditLogs,
@@ -1478,17 +1504,21 @@ export const setTableStatusAdmin = mutation({
     token: v.string(),
     date: v.string(),
     tableCode: v.string(),
+    timeFrame: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
     status: v.union(
       v.literal("available"),
       v.literal("holding"),
       v.literal("reserved")
     ),
   },
-  handler: async (ctx, { token, date, tableCode, status }) => {
+  handler: async (ctx, { token, date, tableCode, timeFrame, status }) => {
     const session = await requireAdminSession(ctx, token);
     await ctx.db.patch(session._id, { lastActiveAt: Date.now() });
     const dateStr = date.trim();
     const code = tableCode.trim().toUpperCase();
+    const frame = timeFrame || "B";
     if (!isValidIsoDate(dateStr)) {
       throw new ConvexError("INVALID_BOOKING_DATE");
     }
@@ -1500,18 +1530,20 @@ export const setTableStatusAdmin = mutation({
       throw new ConvexError("TABLE_NOT_FOUND");
     }
 
-    const existingLocks = await ctx.db
+    const allDateLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) =>
         q.eq("date", dateStr).eq("tableCode", code)
       )
       .collect();
+    const existingLocks = allDateLocks.filter(
+      (lk) => !lk.timeFrame || lk.timeFrame === frame
+    );
     const existing = existingLocks[0];
 
     const now = Date.now();
     if (status === "available") {
       for (const lk of existingLocks) await ctx.db.delete(lk._id);
-      // Nếu bàn vừa mở lại thuộc về một đơn khách PENDING không còn bàn giữ nào, đồng bộ đơn sang CANCELLED
       if (existing?.orderCode) {
         const linkedOrder = await ctx.db
           .query("orders")
@@ -1536,9 +1568,9 @@ export const setTableStatusAdmin = mutation({
         date: dateStr,
         orderCode: existing?.orderCode,
         actor: `admin:${session.username}`,
-        details: `from=${existing?.status || "available"}; to=available`,
+        details: `frame=${frame}; from=${existing?.status || "available"}; to=available`,
       });
-      return { date: dateStr, tableCode: code, status: "available" };
+      return { date: dateStr, tableCode: code, timeFrame: frame, status: "available" };
     }
 
     const holdUntil = status === "holding" ? now + HOLD_TTL_MS : undefined;
@@ -1547,10 +1579,10 @@ export const setTableStatusAdmin = mutation({
       for (const dup of existingLocks.slice(1)) await ctx.db.delete(dup._id);
       await ctx.db.patch(existing._id, {
         status,
+        timeFrame: existing.timeFrame || frame,
         holdUntil,
       });
 
-      // Đồng bộ trạng thái đơn khách sang PAID khi Admin xác nhận khóa bàn ("Đã đặt") trực tiếp trên Sơ đồ!
       if (status === "reserved" && existing.orderCode) {
         const linkedOrder = await ctx.db
           .query("orders")
@@ -1581,7 +1613,7 @@ export const setTableStatusAdmin = mutation({
               tableCode: code,
               date: dateStr,
               actor: `admin:${session.username}`,
-              details: `syncedOrderPaid=true; tables=${linkedOrder.tableCodes.join(",")}`,
+              details: `frame=${frame}; syncedOrderPaid=true; tables=${linkedOrder.tableCodes.join(",")}`,
             });
           }
         }
@@ -1590,6 +1622,7 @@ export const setTableStatusAdmin = mutation({
       await ctx.db.insert("tableLocks", {
         date: dateStr,
         tableCode: code,
+        timeFrame: frame,
         status,
         orderCode: `ADMIN-${session.username}-${now}`,
         holdUntil,
@@ -1602,10 +1635,10 @@ export const setTableStatusAdmin = mutation({
       date: dateStr,
       orderCode: existing?.orderCode,
       actor: `admin:${session.username}`,
-      details: `from=${existing?.status || "available"}; to=${status}`,
+      details: `frame=${frame}; from=${existing?.status || "available"}; to=${status}`,
     });
 
-    return { date: dateStr, tableCode: code, status };
+    return { date: dateStr, tableCode: code, timeFrame: frame, status };
   },
 });
 
@@ -1662,6 +1695,11 @@ export const updateOrderStatus = mutation({
         .collect();
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
+          const overlapsFrame =
+            !existing.timeFrame ||
+            !order.timeFrame ||
+            existing.timeFrame === order.timeFrame;
+          if (!overlapsFrame) continue;
           const isExpiredHold =
             existing.status === "holding" &&
             typeof existing.holdUntil === "number" &&
@@ -1702,6 +1740,7 @@ export const updateOrderStatus = mutation({
         await ctx.db.insert("tableLocks", {
           date: order.date,
           tableCode: code,
+          timeFrame: order.timeFrame,
           status: "reserved",
           orderCode,
           holdUntil: undefined,

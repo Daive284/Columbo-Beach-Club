@@ -13,6 +13,9 @@ export default defineSchema({
   tableLocks: defineTable({
     date: v.string(),
     tableCode: v.string(),
+    timeFrame: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
     status: v.union(v.literal("holding"), v.literal("reserved")),
     orderCode: v.string(),
     holdUntil: v.optional(v.number()),
@@ -26,6 +29,10 @@ export default defineSchema({
     holdKey: v.string(),
     holdToken: v.string(),
     date: v.string(),
+    timeFrame: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
+    arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     holdUntil: v.number(),
     createdAt: v.number(),
@@ -37,6 +44,10 @@ export default defineSchema({
   orders: defineTable({
     orderCode: v.string(),
     date: v.string(),
+    timeFrame: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"))
+    ),
+    arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     addons: v.array(
       v.object({

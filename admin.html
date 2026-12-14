@@ -504,10 +504,29 @@
     let convexApi = null;
     let unsubDashboard = null;
 
+    const ADMIN_TIME_FRAMES = [
+      { id: 'A', label: 'Khung A', shortRange: '10–15h', range: '10:00 – 15:00' },
+      { id: 'B', label: 'Khung B', shortRange: '15–21h', range: '15:00 – 21:00' },
+      { id: 'C', label: 'Khung C', shortRange: '21–03h', range: '21:00 – 03:00' }
+    ];
+
+    function getAdminFrameMeta(frameId) {
+      return ADMIN_TIME_FRAMES.find(f => f.id === frameId) || ADMIN_TIME_FRAMES[1];
+    }
+
+    function getDefaultAdminFrame() {
+      const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const mins = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+      if (mins < 14 * 60 + 30) return 'A';
+      if (mins < 20 * 60 + 30) return 'B';
+      return 'C';
+    }
+
     let session = null;
     let activeSection = 'overview';
     let mountedSection = null;
     let selectedDate = getTodayIso();
+    let selectedTimeFrame = getDefaultAdminFrame();
 
     // Time & Analytics Filters
     let periodScope = 'month';
@@ -521,6 +540,7 @@
     // Live Convex Data
     let liveOrders = [];
     let dateStatuses = {};
+    let dateStatusesByFrame = { A: {}, B: {}, C: {} };
     let statusesByDate = {};
     let config = null;
 
@@ -546,8 +566,8 @@
     let hasMovedDraggingTable = false;
 
     function getTodayIso() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      return `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}-${String(vn.getUTCDate()).padStart(2, '0')}`;
     }
 
     function formatDisplayDate(iso) {
@@ -982,14 +1002,24 @@
 
       unsubDashboard = convexClient.onUpdate(
         convexApi.admin.getDashboardSnapshot,
-        { token: session.token, date: selectedDate },
+        { token: session.token, date: selectedDate, timeFrame: selectedTimeFrame },
         (snap) => {
           if (!snap) return;
           liveOrders = snap.orders || [];
           liveAuditLogs = snap.auditLogs || [];
           liveStaffUsers = snap.staffUsers || [];
           if (snap.securityStatus) liveSecurityStatus = snap.securityStatus;
-          dateStatuses = snap.dateStatuses || {};
+          if (snap.dateStatusesByFrame && (snap.dateStatusesByFrame.A || snap.dateStatusesByFrame.B || snap.dateStatusesByFrame.C)) {
+            dateStatusesByFrame = {
+              A: snap.dateStatusesByFrame.A || {},
+              B: snap.dateStatusesByFrame.B || {},
+              C: snap.dateStatusesByFrame.C || {}
+            };
+            dateStatuses = dateStatusesByFrame[selectedTimeFrame] || snap.dateStatuses || {};
+          } else {
+            dateStatuses = snap.dateStatuses || {};
+            dateStatusesByFrame = { A: { ...dateStatuses }, B: { ...dateStatuses }, C: { ...dateStatuses } };
+          }
           statusesByDate = snap.statusesByDate || {};
 
           // Preserve local in-flight drag coordinates while actively dragging!
@@ -1018,6 +1048,7 @@
           if (activeSection === 'map' && mountedSection === 'map') {
             if (!draggingTableId) {
               patchMapMarkersInPlace();
+              patchMapFrameSwitcherInPlace();
               patchMapToolbarCounts();
               if (!isEditingInspectorInput()) {
                 patchTableInspectorInPlace();
@@ -1070,10 +1101,11 @@
     }
 
     // =========================================================================
-    // MODERN LUXURY GOLD CUSTOM DATE PICKER & PERIOD / MONTH / YEAR POPOVERS
+    // MODERN LUXURY GOLD CUSTOM DATE PICKER, SELECTS & PERIOD / MONTH / YEAR POPOVERS
     // =========================================================================
-    let activePopoverType = null; // 'date' | 'period' | 'month' | 'year' | null
+    let activePopoverType = null; // 'date' | 'period' | 'month' | 'year' | 'select' | null
     let activePopoverAnchor = null;
+    let activeSelectConfig = null;
     let calViewYear = Number(selectedDate.slice(0, 4));
     let calViewMonth = Number(selectedDate.slice(5, 7)) - 1; // 0..11
     let yearGridStart = Number(selectedDate.slice(0, 4)) - 3;
@@ -1089,6 +1121,81 @@
       document.querySelectorAll('.lux-pill-trigger.is-open').forEach(el => el.classList.remove('is-open'));
       activePopoverType = null;
       activePopoverAnchor = null;
+      activeSelectConfig = null;
+    }
+
+    function openAdminSelectPopover(triggerEl, cfg, ev) {
+      if (ev) ev.stopPropagation();
+      const pop = document.getElementById('adminFloatingPopover');
+      if (!pop || !triggerEl) return;
+
+      if (activePopoverType === 'select' && activePopoverAnchor === triggerEl && !pop.classList.contains('hidden')) {
+        closeAdminPopover();
+        return;
+      }
+
+      closeAdminPopover();
+      activePopoverType = 'select';
+      activePopoverAnchor = triggerEl;
+      activeSelectConfig = {
+        title: cfg.title || 'Chọn mục',
+        options: Array.isArray(cfg.options) ? cfg.options : [],
+        currentVal: cfg.currentVal ?? '',
+        searchable: Boolean(cfg.searchable),
+        searchPh: cfg.searchPh || 'Tìm nhanh...',
+        query: '',
+        width: cfg.width || Math.max(210, Math.round(triggerEl.getBoundingClientRect().width)),
+        onSelect: cfg.onSelect
+      };
+      triggerEl.classList.add('is-open');
+      renderActivePopoverContent();
+      pop.classList.remove('hidden');
+      positionAdminPopover(triggerEl);
+
+      if (activeSelectConfig.searchable) {
+        setTimeout(() => document.getElementById('admPopSelectSearch')?.focus({ preventScroll: true }), 15);
+      }
+    }
+
+    function filterAdminSelectPopover(q) {
+      if (!activeSelectConfig) return;
+      activeSelectConfig.query = q || '';
+      renderAdminSelectOptionsList();
+    }
+
+    function pickAdminSelectOption(val) {
+      const cb = activeSelectConfig?.onSelect;
+      const opt = (activeSelectConfig?.options || []).find(o => String(o.value) === String(val));
+      closeAdminPopover();
+      if (typeof cb === 'function') cb(val, opt);
+    }
+
+    function renderAdminSelectOptionsList() {
+      const list = document.getElementById('admPopSelectList');
+      if (!list || !activeSelectConfig) return;
+      const q = (activeSelectConfig.query || '').trim().toLowerCase();
+      const filtered = activeSelectConfig.options.filter(o =>
+        !q ||
+        String(o.label || '').toLowerCase().includes(q) ||
+        String(o.sub || '').toLowerCase().includes(q) ||
+        String(o.value || '').toLowerCase().includes(q)
+      );
+      list.innerHTML = filtered.length ? filtered.map(o => {
+        const isSel = String(o.value) === String(activeSelectConfig.currentVal);
+        return `
+          <button type="button" data-sel-val="${escHtml(o.value)}" onclick="pickAdminSelectOption(this.dataset.selVal)"
+                  class="w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition ${isSel ? 'bg-[#1A150D] text-[#FDE68A] shadow-xs' : 'hover:bg-amber-50 text-stone-800'}">
+            <span class="flex items-center gap-2 min-w-0">
+              ${o.dot ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${o.dot}"></span>` : ''}
+              <span class="min-w-0">
+                <span class="block text-xs font-extrabold truncate">${escHtml(o.label)}</span>
+                ${o.sub ? `<span class="block text-[10px] ${isSel ? 'text-amber-200/75' : 'text-stone-400'} truncate">${escHtml(o.sub)}</span>` : ''}
+              </span>
+            </span>
+            ${isSel ? '<span class="text-[#FDE68A] font-black text-xs shrink-0">✓</span>' : ''}
+          </button>
+        `;
+      }).join('') : `<div class="py-4 text-center text-xs font-semibold text-stone-400">Không tìm thấy kết quả</div>`;
     }
 
     function toggleAdminPopover(type, triggerEl, ev) {
@@ -1277,6 +1384,20 @@
             </div>
           </div>
         `;
+      } else if (activePopoverType === 'select' && activeSelectConfig) {
+        pop.style.width = Math.min(310, Math.max(196, activeSelectConfig.width || 228)) + 'px';
+        pop.innerHTML = `
+          <div class="space-y-2" onclick="event.stopPropagation()">
+            ${activeSelectConfig.title ? `<div class="px-2 text-[10px] font-extrabold uppercase tracking-wider text-amber-800/70">${escHtml(activeSelectConfig.title)}</div>` : ''}
+            ${activeSelectConfig.searchable ? `
+              <div class="relative">
+                <input type="text" id="admPopSelectSearch" value="${escHtml(activeSelectConfig.query || '')}" oninput="filterAdminSelectPopover(this.value)" placeholder="${escHtml(activeSelectConfig.searchPh)}" class="w-full px-3 py-1.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs font-semibold text-stone-800 focus:outline-none focus:border-[#C59217]" />
+              </div>
+            ` : ''}
+            <div id="admPopSelectList" class="max-h-60 overflow-y-auto space-y-0.5 pr-0.5"></div>
+          </div>
+        `;
+        renderAdminSelectOptionsList();
       }
     }
 
@@ -1582,11 +1703,12 @@
     function exportPeriodCsvReport() {
       const periodOrders = filterOrdersByPeriod(liveOrders, periodScope);
       const rows = [
-        ['Ma Don', 'Ngay Den', 'Khach Hang', 'So Dien Thoai', 'Email', 'Ban Dat', 'Gia Tri Gop', 'Giam Gia', 'Tong Sau Giam', 'Tien Coc', 'Phan Tram Coc', 'Trang Thai']
+        ['Ma Don', 'Ngay Den', 'Khung Gio', 'Gio Den', 'Khach Hang', 'So Dien Thoai', 'Email', 'Ban Dat', 'Gia Tri Gop', 'Giam Gia', 'Tong Sau Giam', 'Tien Coc', 'Phan Tram Coc', 'Trang Thai']
       ];
       periodOrders.forEach(o => {
+        const tfLabel = o.timeFrame ? `Khung ${o.timeFrame} (${getAdminFrameMeta(o.timeFrame).range})` : '';
         rows.push([
-          o.orderCode, o.date, o.guestName || '', o.guestPhone || '', o.guestEmail || '',
+          o.orderCode, o.date, tfLabel, o.arrivalTime || '', o.guestName || '', o.guestPhone || '', o.guestEmail || '',
           (o.tableCodes || []).join(' '), o.grossAmount || 0, o.discountAmount || 0,
           o.netAmount || 0, o.payableAmount || 0, (o.depositPercent || 0) + '%', o.status
         ]);
@@ -1945,7 +2067,7 @@
                           <span class="w-9 h-9 rounded-full bg-[#1A150D] text-[#FDE68A] text-[11px] font-extrabold flex items-center justify-center shrink-0">${escHtml(initials)}</span>
                           <div class="min-w-0">
                             <div class="text-xs font-extrabold text-stone-900 truncate">${escHtml(o.guestName || 'Khách hàng')}${o.paymentIssue === 'AWAITING_MANUAL_APPROVAL' ? ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-extrabold">Tiền về</span>' : ''}</div>
-                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHMS(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
+                            <div class="text-[10.5px] text-stone-500 truncate">${o.createdAt ? `<span class="font-mono font-bold text-stone-700">${escHtml(formatTimeHMS(o.createdAt))}</span> • ` : ''}${formatDisplayDate(o.date)}${o.timeFrame ? ` • <strong class="text-stone-800">Khung ${escHtml(o.timeFrame)}</strong>${o.arrivalTime ? ` (${escHtml(o.arrivalTime)})` : ''}` : ''} • ${(o.tableCodes || []).join(', ') || 'F&B'} • <strong class="text-[#9A6E08]">${formatCompactMoney(o.payableAmount)}</strong></div>
                           </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -2007,7 +2129,10 @@
                       <tr class="hover:bg-amber-50/50 transition">
                         <td class="px-4 py-3">
                           <div class="font-extrabold text-stone-900">${escHtml(o.orderCode)}</div>
-                          <div class="text-[11px] text-stone-500">Ngày đến: <strong>${formatDisplayDate(o.date)}</strong></div>
+                          <div class="text-[11px] text-stone-500 flex flex-wrap items-center gap-1 mt-0.5">
+                            <span>Ngày đến: <strong>${formatDisplayDate(o.date)}</strong></span>
+                            ${o.timeFrame ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100/90 text-[#9A6E08] font-extrabold text-[10px]">Khung ${escHtml(o.timeFrame)}${o.arrivalTime ? ` • ${escHtml(o.arrivalTime)}` : ''}</span>` : ''}
+                          </div>
                           ${o.createdAt ? `<div class="text-[10px] font-mono text-stone-500 mt-0.5">Giờ đặt: <strong class="text-stone-700">${escHtml(formatDateTime(o.createdAt, true))}</strong></div>` : ''}
                         </td>
                         <td class="px-4 py-3">
@@ -2110,7 +2235,7 @@
 
       body.innerHTML = `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 h-full">
-          <!-- COMPACT SINGLE-ROW TOOLBAR: Mode + Zone Filters + Legend -->
+          <!-- COMPACT SINGLE-ROW TOOLBAR: Mode + 3-Frame Switcher + Zone Filters -->
           <div class="bento-card rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <div class="flex items-center bg-amber-100/70 p-0.5 rounded-full border border-amber-200/80">
@@ -2120,10 +2245,12 @@
               </div>
               <div id="addZonePickerWrap" class="hidden flex items-center gap-1.5 pl-1">
                 <span class="text-[11px] font-bold text-emerald-700">Thêm vào:</span>
-                <select id="selNewTableZone" onchange="newTableZone=this.value" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-[11px] font-extrabold text-emerald-900 focus:outline-none">
-                  ${Object.values(config.zones).map(z => `<option value="${z.id}" ${z.id === newTableZone ? 'selected' : ''}>${escHtml(z.nameVi)}</option>`).join('')}
-                </select>
+                <button type="button" id="btnNewTableZoneTrigger" onclick="openNewTableZoneSelect(this, event)" class="lux-pill-trigger inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-[11px] font-extrabold text-emerald-900 transition">
+                  <span id="lblNewTableZone">${escHtml(config.zones[newTableZone]?.nameVi || 'VIP Pool')}</span>
+                  <svg class="w-3 h-3 text-emerald-700 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                </button>
               </div>
+              <div id="mapFrameSwitcherBar" class="flex items-center bg-[#1A150D]/5 p-0.5 rounded-full border border-amber-200/80"></div>
             </div>
 
             <div id="mapZoneFilterBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
@@ -2170,11 +2297,89 @@
       `;
 
       updateMapModeButtonsInPlace();
+      patchMapFrameSwitcherInPlace();
       patchMapToolbarCounts();
       patchMapMarkersInPlace();
       patchTableInspectorInPlace();
       bindAdminMapEvents();
       requestAnimationFrame(() => resetAdminMapView());
+    }
+
+    function setAdminTimeFrame(frameId) {
+      if (!['A', 'B', 'C'].includes(frameId) || selectedTimeFrame === frameId) return;
+      selectedTimeFrame = frameId;
+      dateStatuses = (dateStatusesByFrame && dateStatusesByFrame[frameId]) ? { ...dateStatusesByFrame[frameId] } : {};
+      patchMapFrameSwitcherInPlace();
+      patchMapMarkersInPlace();
+      patchTableInspectorInPlace();
+      subscribeDashboardRealtime();
+    }
+
+    function patchMapFrameSwitcherInPlace() {
+      const bar = document.getElementById('mapFrameSwitcherBar');
+      if (!bar) return;
+      bar.innerHTML = ADMIN_TIME_FRAMES.map(f => {
+        const isAct = selectedTimeFrame === f.id;
+        const lockedCnt = Object.values((dateStatusesByFrame && dateStatusesByFrame[f.id]) || {}).filter(s => s === 'reserved' || s === 'holding').length;
+        return `
+          <button type="button" data-frame="${f.id}" onclick="setAdminTimeFrame(this.dataset.frame)"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap transition flex items-center gap-1 ${isAct ? 'bg-[#1A150D] text-[#FDE68A] shadow-xs' : 'text-stone-600 hover:text-stone-900'}">
+            <span>${escHtml(f.label)}</span>
+            <span class="text-[9.5px] font-bold ${isAct ? 'text-amber-200/80' : 'text-stone-400'}">${escHtml(f.shortRange)}</span>
+            ${lockedCnt > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black ${isAct ? 'bg-amber-400/20 text-[#FDE68A]' : 'bg-amber-100 text-[#9A6E08]'}">${lockedCnt}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function openNewTableZoneSelect(triggerEl, ev) {
+      if (!config) return;
+      openAdminSelectPopover(triggerEl, {
+        title: 'Chọn khu vực thêm bàn',
+        currentVal: newTableZone,
+        options: Object.values(config.zones).map(z => ({ value: z.id, label: z.nameVi, dot: z.color })),
+        onSelect: (val, opt) => {
+          newTableZone = val;
+          const lbl = document.getElementById('lblNewTableZone');
+          if (lbl && opt) lbl.textContent = opt.label;
+        }
+      }, ev);
+    }
+
+    function openInspectorTableJumpSelect(triggerEl, ev) {
+      if (!config) return;
+      openAdminSelectPopover(triggerEl, {
+        title: 'Chuyển nhanh tới bàn',
+        currentVal: selectedTableId,
+        searchable: true,
+        searchPh: 'Tìm mã bàn (V04, S01, A05...)',
+        width: 240,
+        options: config.tables.map(tb => ({
+          value: tb.id,
+          label: tb.id,
+          sub: config.zones[tb.zone]?.nameVi || tb.zone,
+          dot: config.zones[tb.zone]?.color || '#C59217'
+        })),
+        onSelect: (val) => selectMapTable(val)
+      }, ev);
+    }
+
+    function openInspectorZoneSelect(triggerEl, ev) {
+      if (!config) return;
+      const curVal = document.getElementById('inpTbZone')?.value || 'vip';
+      openAdminSelectPopover(triggerEl, {
+        title: 'Chọn khu vực của bàn',
+        currentVal: curVal,
+        options: Object.values(config.zones).map(z => ({ value: z.id, label: z.nameVi, dot: z.color })),
+        onSelect: (val, opt) => {
+          const inp = document.getElementById('inpTbZone');
+          const lbl = document.getElementById('lblInpTbZone');
+          const dot = document.getElementById('dotInpTbZone');
+          if (inp) inp.value = val;
+          if (lbl && opt) lbl.textContent = opt.label;
+          if (dot && opt?.dot) dot.style.background = opt.dot;
+        }
+      }, ev);
     }
 
     function setMapEditorMode(mode) {
@@ -2227,7 +2432,11 @@
 
     function setMapZoneFilter(zId) {
       mapZoneFilter = zId;
-      if (zId !== 'all') newTableZone = zId;
+      if (zId !== 'all') {
+        newTableZone = zId;
+        const lbl = document.getElementById('lblNewTableZone');
+        if (lbl && config?.zones?.[zId]) lbl.textContent = config.zones[zId].nameVi;
+      }
       patchMapToolbarCounts();
       patchMapMarkersInPlace();
     }
@@ -2264,32 +2473,50 @@
       }
       const editZone = config.zones[editTb.zone] || config.zones.vip;
       const editStatus = dateStatuses[editTb.id] || 'available';
+      const activeFrameMeta = getAdminFrameMeta(selectedTimeFrame);
       const isConfirmDel = confirmDeleteTableId === editTb.id;
       const globalDefaultDep = Math.max(0, Number(config.settings?.minDepositPerTable ?? 500000) || 0);
       const inheritedDeposit = editZone.depositPrice != null ? Number(editZone.depositPrice) : globalDefaultDep;
 
       wrap.innerHTML = `
-        <!-- Header & Quick Jump Select -->
+        <!-- Header & Quick Jump Custom Select -->
         <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-100">
           <div class="min-w-0">
             <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#B8860B]">Bàn đang chọn</div>
             <div class="text-base font-extrabold text-stone-900 truncate">${escHtml(editTb.id)} • ${escHtml(editZone.nameVi)}</div>
           </div>
-          <select onchange="selectMapTable(this.value)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-stone-800 max-w-[132px]">
-            ${config.tables.map(tb => `<option value="${escHtml(tb.id)}" ${tb.id === editTb.id ? 'selected' : ''}>${escHtml(tb.id)} • ${escHtml((config.zones[tb.zone]?.nameVi || tb.zone))}</option>`).join('')}
-          </select>
+          <button type="button" onclick="openInspectorTableJumpSelect(this, event)" class="lux-pill-trigger inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-extrabold text-stone-800 max-w-[136px] shrink-0 transition">
+            <span class="truncate">${escHtml(editTb.id)}</span>
+            <svg class="w-3.5 h-3.5 text-[#9A6E08] shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
         </div>
 
-        <!-- Instant Status Switcher -->
-        <div class="space-y-1.5">
+        <!-- Instant Status Switcher (Per-Frame) -->
+        <div class="space-y-2">
           <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
-            <span>Trạng thái ngày ${formatDisplayDate(selectedDate)}</span>
+            <span>${formatDisplayDate(selectedDate)} • ${escHtml(activeFrameMeta.label)} (${escHtml(activeFrameMeta.shortRange)})</span>
             <span class="text-emerald-700">Realtime</span>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'available')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'available' ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-emerald-50'}">Còn trống</button>
             <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'holding')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'holding' ? 'bg-amber-400 text-stone-950 border-amber-500 shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-amber-50'}">Đang giữ</button>
             <button type="button" data-table-id="${escHtml(editTb.id)}" onclick="quickSetTableStatus(this.dataset.tableId, 'reserved')" class="py-2 rounded-xl text-[11px] font-extrabold border transition ${editStatus === 'reserved' ? 'bg-[#1A150D] text-[#FDE68A] border-[#1A150D] shadow-xs' : 'bg-white text-stone-700 border-amber-200/80 hover:bg-stone-100'}">Đã đặt</button>
+          </div>
+          <!-- 3-Frame Quick Glance for this Table -->
+          <div class="grid grid-cols-3 gap-1">
+            ${ADMIN_TIME_FRAMES.map(f => {
+              const fSt = (dateStatusesByFrame && dateStatusesByFrame[f.id] && dateStatusesByFrame[f.id][editTb.id]) || 'available';
+              const fAct = f.id === selectedTimeFrame;
+              const dotCol = fSt === 'available' ? 'bg-emerald-500' : fSt === 'holding' ? 'bg-amber-400' : 'bg-rose-500';
+              const stLabel = fSt === 'available' ? 'Trống' : fSt === 'holding' ? 'Giữ' : 'Đặt';
+              return `
+                <button type="button" data-frame="${f.id}" onclick="setAdminTimeFrame(this.dataset.frame)"
+                        class="px-2 py-1 rounded-xl border text-[10px] font-bold flex items-center justify-between gap-1 transition ${fAct ? 'bg-amber-50 border-[#C59217] text-stone-900' : 'bg-white border-amber-100 text-stone-500 hover:bg-amber-50/60'}">
+                  <span class="truncate">${escHtml(f.label)}</span>
+                  <span class="inline-flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full ${dotCol}"></span>${stLabel}</span>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -2302,9 +2529,14 @@
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Khu vực</label>
-              <select id="inpTbZone" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/90 focus:border-[#C59217] focus:outline-none text-xs font-bold">
-                ${Object.values(config.zones).map(z => `<option value="${z.id}" ${z.id === editTb.zone ? 'selected' : ''}>${escHtml(z.nameVi)}</option>`).join('')}
-              </select>
+              <input type="hidden" id="inpTbZone" value="${escHtml(editTb.zone)}" />
+              <button type="button" id="btnInpTbZoneTrigger" onclick="openInspectorZoneSelect(this, event)" class="lux-pill-trigger w-full px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50/70 border border-amber-200/90 text-xs font-bold text-stone-800 flex items-center justify-between gap-1.5 transition text-left">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span id="dotInpTbZone" class="w-2 h-2 rounded-full shrink-0" style="background:${editZone.color || '#C59217'}"></span>
+                  <span id="lblInpTbZone" class="truncate">${escHtml(editZone.nameVi)}</span>
+                </span>
+                <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+              </button>
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-stone-500 mb-0.5">Sức chứa</label>
@@ -2540,17 +2772,24 @@
 
     async function quickSetTableStatus(tableCode, status) {
       // Optimistic local patch for zero-delay feedback
-      if (status === 'available') delete dateStatuses[tableCode];
-      else dateStatuses[tableCode] = status;
+      if (!dateStatusesByFrame[selectedTimeFrame]) dateStatusesByFrame[selectedTimeFrame] = {};
+      if (status === 'available') {
+        delete dateStatuses[tableCode];
+        delete dateStatusesByFrame[selectedTimeFrame][tableCode];
+      } else {
+        dateStatuses[tableCode] = status;
+        dateStatusesByFrame[selectedTimeFrame][tableCode] = status;
+      }
+      patchMapFrameSwitcherInPlace();
       patchMapMarkersInPlace();
       patchTableInspectorInPlace();
 
       try {
         await convexClient.mutation(convexApi.admin.setTableStatusAdmin, {
-          token: session.token, date: selectedDate, tableCode, status
+          token: session.token, date: selectedDate, timeFrame: selectedTimeFrame, tableCode, status
         });
         const label = status === 'available' ? 'Còn trống' : status === 'holding' ? 'Đang giữ' : 'Đã đặt';
-        showToast(`Bàn ${tableCode} (${formatDisplayDate(selectedDate)}) → ${label} • Đã đồng bộ!`);
+        showToast(`Bàn ${tableCode} (${formatDisplayDate(selectedDate)} • Khung ${selectedTimeFrame}) → ${label} • Đã đồng bộ!`);
       } catch (err) {
         showToast('Lỗi đổi trạng thái bàn: ' + (err?.message || ''), true);
       }
@@ -2783,6 +3022,56 @@
     // =========================================================================
     // SECTION 4: F&B MENU & ENTRY TICKETS (GOLD THEME)
     // =========================================================================
+    const FB_CATEGORY_OPTIONS = [
+      { value: 'cocktails', label: 'Cocktails', dot: '#EA580C' },
+      { value: 'bottles', label: 'Champagne & Chai', dot: '#B8860B' },
+      { value: 'food', label: 'Đồ ăn & Khay VIP', dot: '#16A34A' },
+      { value: 'mocktails', label: 'Mocktails & Nước ép', dot: '#0D9488' },
+      { value: 'vip', label: 'Shisha & Decor', dot: '#7C3AED' }
+    ];
+
+    function getFbCategoryLabel(val) {
+      return (FB_CATEGORY_OPTIONS.find(c => c.value === val) || FB_CATEGORY_OPTIONS[0]).label;
+    }
+
+    function openFbCategorySelect(triggerEl, ev) {
+      const row = triggerEl.closest('[data-fb-row]');
+      const inp = row?.querySelector('[data-f="category"]');
+      const lbl = triggerEl.querySelector('[data-fb-cat-lbl]');
+      const curVal = inp?.value || 'cocktails';
+      openAdminSelectPopover(triggerEl, {
+        title: 'Chọn nhóm món F&B',
+        currentVal: curVal,
+        options: FB_CATEGORY_OPTIONS,
+        onSelect: (val, opt) => {
+          if (inp) inp.value = val;
+          if (lbl && opt) lbl.textContent = opt.label;
+        }
+      }, ev);
+    }
+
+    function openTicketStatusSelect(triggerEl, ev) {
+      const row = triggerEl.closest('[data-tk-row]');
+      const inp = row?.querySelector('[data-t="status"]');
+      const lbl = triggerEl.querySelector('[data-tk-st-lbl]');
+      const dot = triggerEl.querySelector('[data-tk-st-dot]');
+      const curVal = inp?.value || 'open';
+      openAdminSelectPopover(triggerEl, {
+        title: 'Trạng thái vé',
+        currentVal: curVal,
+        width: 176,
+        options: [
+          { value: 'open', label: 'Mở bán', dot: '#16A34A' },
+          { value: 'closed', label: 'Tạm đóng', dot: '#94A3B8' }
+        ],
+        onSelect: (val, opt) => {
+          if (inp) inp.value = val;
+          if (lbl && opt) lbl.textContent = opt.label;
+          if (dot && opt?.dot) dot.style.background = opt.dot;
+        }
+      }, ev);
+    }
+
     function renderMenuSection() {
       const body = document.getElementById('adminMainBody');
       const items = config.fbAddons || [];
@@ -2831,9 +3120,11 @@
                   </div>
                   <div class="sm:col-span-2">
                     <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Nhóm</label>
-                    <select data-f="category" class="w-full px-2 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs font-bold">
-                      ${['cocktails', 'bottles', 'food', 'mocktails', 'vip'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-                    </select>
+                    <input type="hidden" data-f="category" value="${escHtml(it.category || 'cocktails')}" />
+                    <button type="button" onclick="openFbCategorySelect(this, event)" class="lux-pill-trigger w-full px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50/70 border border-amber-200/80 text-xs font-bold text-stone-800 flex items-center justify-between gap-1 transition text-left">
+                      <span data-fb-cat-lbl class="truncate">${escHtml(getFbCategoryLabel(it.category || 'cocktails'))}</span>
+                      <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                    </button>
                   </div>
                   <div class="sm:col-span-2">
                     <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Giá (VNĐ)</label>
@@ -2890,10 +3181,12 @@
                     <input type="text" data-t="desc" value="${escHtml(tk.desc || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200/80 text-xs" />
                   </div>
                   <div class="sm:col-span-2 flex items-center justify-end gap-2">
-                    <select data-t="status" class="px-2 py-1.5 rounded-xl bg-white border border-amber-200/80 text-[11px] font-bold">
-                      <option value="open" ${tk.status === 'open' ? 'selected' : ''}>Mở bán</option>
-                      <option value="closed" ${tk.status !== 'open' ? 'selected' : ''}>Tạm đóng</option>
-                    </select>
+                    <input type="hidden" data-t="status" value="${tk.status === 'open' ? 'open' : 'closed'}" />
+                    <button type="button" onclick="openTicketStatusSelect(this, event)" class="lux-pill-trigger px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50/70 border border-amber-200/80 text-[11px] font-bold text-stone-800 flex items-center gap-1.5 transition whitespace-nowrap">
+                      <span data-tk-st-dot class="w-2 h-2 rounded-full shrink-0" style="background:${tk.status === 'open' ? '#16A34A' : '#94A3B8'}"></span>
+                      <span data-tk-st-lbl>${tk.status === 'open' ? 'Mở bán' : 'Tạm đóng'}</span>
+                      <svg class="w-3 h-3 text-stone-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                    </button>
                     <button type="button" onclick="deleteTicketItem(${idx})" class="px-2 py-1.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">Xóa</button>
                   </div>
                 </div>

@@ -92,6 +92,52 @@ async function writeBookingAudit(
   });
 }
 
+type TimeFrameId = "A" | "B" | "C";
+const ALL_TIME_FRAMES: TimeFrameId[] = ["A", "B", "C"];
+const TIME_FRAME_VALIDATOR = v.union(
+  v.literal("A"),
+  v.literal("B"),
+  v.literal("C")
+);
+
+function doesLockOverlapFrame(
+  lockFrame: TimeFrameId | undefined,
+  targetFrame: TimeFrameId | undefined
+): boolean {
+  if (!lockFrame || !targetFrame) return true; // Legacy whole-day locks safely block all frames
+  return lockFrame === targetFrame;
+}
+
+function isFrameEndedVietnam(
+  dateStr: string,
+  frame: TimeFrameId,
+  nowMs: number
+): boolean {
+  const vnDate = new Date(nowMs + VIETNAM_OFFSET_MS);
+  const todayVn = vnDate.toISOString().slice(0, 10);
+  if (dateStr > todayVn) return false;
+  if (dateStr < todayVn) return true;
+  const mins = vnDate.getUTCHours() * 60 + vnDate.getUTCMinutes();
+  if (frame === "A") return mins >= 14 * 60 + 30; // 10:00–15:00 cutoff 14:30
+  if (frame === "B") return mins >= 20 * 60 + 30; // 15:00–21:00 cutoff 20:30
+  return false; // Frame C (21:00–03:00) open throughout the evening
+}
+
+function applyLockToFrameMap(
+  byFrame: Record<TimeFrameId, Record<string, "holding" | "reserved">>,
+  tableCode: string,
+  status: "holding" | "reserved",
+  lockFrame: TimeFrameId | undefined
+) {
+  const targetFrames: TimeFrameId[] = lockFrame ? [lockFrame] : ALL_TIME_FRAMES;
+  for (const f of targetFrames) {
+    const prev = byFrame[f][tableCode];
+    if (prev !== "reserved") {
+      byFrame[f][tableCode] = status;
+    }
+  }
+}
+
 function isExpiredTableLock(
   lk: { status: "holding" | "reserved"; holdUntil?: number },
   now: number
@@ -109,31 +155,44 @@ function isExpiredTableLock(
 // ============================================================================
 
 /**
- * Lấy trạng thái tất cả bàn theo một ngày cụ thể (real-time subscription).
+ * Lấy trạng thái tất cả bàn theo một ngày cụ thể (tách riêng 3 khung giờ A/B/C real-time).
  * Chỉ trả về trạng thái công khai, không lộ orderCode của đơn khác.
  */
 export const getTableStatusesByDate = query({
-  args: { date: v.string() },
-  handler: async (ctx, { date }) => {
+  args: {
+    date: v.string(),
+    timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+  },
+  handler: async (ctx, { date, timeFrame }) => {
     const now = Date.now();
     const locks = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) => q.eq("date", date))
       .collect();
 
-    const statuses: Record<string, "holding" | "reserved"> = {};
+    const byFrame: Record<TimeFrameId, Record<string, "holding" | "reserved">> = {
+      A: {},
+      B: {},
+      C: {},
+    };
 
     for (const lk of locks) {
       if (isExpiredTableLock(lk, now)) continue;
-      statuses[lk.tableCode] = lk.status;
+      applyLockToFrameMap(byFrame, lk.tableCode, lk.status, lk.timeFrame);
     }
 
-    return { date, statuses };
+    const activeFrame: TimeFrameId = timeFrame || "B";
+    return {
+      date,
+      timeFrame: activeFrame,
+      statuses: byFrame[activeFrame],
+      byFrame,
+    };
   },
 });
 
 /**
- * Lấy trạng thái tất cả bàn từ hôm nay trở đi (dùng index by_date, không quét dữ liệu quá khứ).
+ * Lấy trạng thái tất cả bàn từ hôm nay trở đi theo từng ngày & từng khung giờ A/B/C.
  */
 export const getAllTableStatuses = query({
   args: {},
@@ -144,12 +203,17 @@ export const getAllTableStatuses = query({
       .query("tableLocks")
       .withIndex("by_date", (q) => q.gte("date", todayVn))
       .collect();
-    const byDate: Record<string, Record<string, "holding" | "reserved">> = {};
+    const byDate: Record<
+      string,
+      Record<TimeFrameId, Record<string, "holding" | "reserved">>
+    > = {};
 
     for (const lk of locks) {
       if (isExpiredTableLock(lk, now)) continue;
-      if (!byDate[lk.date]) byDate[lk.date] = {};
-      byDate[lk.date][lk.tableCode] = lk.status;
+      if (!byDate[lk.date]) {
+        byDate[lk.date] = { A: {}, B: {}, C: {} };
+      }
+      applyLockToFrameMap(byDate[lk.date], lk.tableCode, lk.status, lk.timeFrame);
     }
 
     return byDate;
@@ -186,6 +250,8 @@ export const getCheckoutHoldStatus = query({
       active: true,
       holdKey: hold.holdKey,
       date: hold.date,
+      timeFrame: hold.timeFrame || "B",
+      arrivalTime: hold.arrivalTime,
       tableCodes: aliveCodes,
       holdUntil: hold.holdUntil,
       serverNow: now,
@@ -194,22 +260,29 @@ export const getCheckoutHoldStatus = query({
 });
 
 /**
- * Khóa tạm bàn 10 phút ngay khi khách bấm "Đặt bàn này ngay" (Finns Beach Club checkout soft-lock).
+ * Khóa tạm bàn 10 phút theo đúng ngày + khung giờ A/B/C ngay khi khách bấm "Đặt bàn này ngay".
  */
 export const acquireTableHold = mutation({
   args: {
     date: v.string(),
     tableCode: v.string(),
+    timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    arrivalTime: v.optional(v.string()),
     holdToken: v.optional(v.string()),
   },
-  handler: async (ctx, { date, tableCode, holdToken }) => {
+  handler: async (ctx, { date, tableCode, timeFrame, arrivalTime, holdToken }) => {
     const now = Date.now();
     const dateStr = date.trim();
     const code = tableCode.trim().toUpperCase();
+    const frame: TimeFrameId = timeFrame || "B";
+    const cleanArrival = arrivalTime?.trim().slice(0, 16) || undefined;
     const todayVn = getVietnamTodayIso(now);
     const maxDateVn = addDaysToIso(todayVn, MAX_BOOKING_DAYS_AHEAD);
     if (!isValidIsoDate(dateStr) || dateStr < todayVn || dateStr > maxDateVn) {
       throw new ConvexError("INVALID_BOOKING_DATE");
+    }
+    if (isFrameEndedVietnam(dateStr, frame, now)) {
+      throw new ConvexError("TIME_FRAME_ENDED");
     }
 
     const tb = await ctx.db
@@ -218,7 +291,7 @@ export const acquireTableHold = mutation({
       .unique();
     if (!tb) throw new ConvexError("TABLE_NOT_FOUND");
 
-    // Kiểm tra phiên giữ bàn hiện có của chính khách (nếu có)
+    // Kiểm tra phiên giữ bàn hiện có của chính khách (nếu khác ngày hoặc khác khung giờ thì nhả sạch lock cũ)
     let existingHold = null;
     const cleanToken = (holdToken || "").trim();
     if (cleanToken) {
@@ -227,8 +300,11 @@ export const acquireTableHold = mutation({
         .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanToken))
         .unique();
       if (found) {
-        if (found.holdUntil <= now || found.date !== dateStr) {
-          // Phiên cũ đã hết hạn hoặc khác ngày -> nhả sạch lock cũ
+        if (
+          found.holdUntil <= now ||
+          found.date !== dateStr ||
+          (found.timeFrame || "B") !== frame
+        ) {
           const oldLocks = await ctx.db
             .query("tableLocks")
             .withIndex("by_order", (q) => q.eq("orderCode", found.holdKey))
@@ -244,20 +320,28 @@ export const acquireTableHold = mutation({
     const activeHoldKey = existingHold?.holdKey || `HOLD-${now}-${randomHex(4).toUpperCase()}`;
     const activeHoldToken = existingHold?.holdToken || randomHex(24);
 
-    // Nếu bàn đã nằm trong chính phiên giữ chỗ hiện tại của khách -> giữ nguyên, trả về luôn
     if (existingHold && existingHold.tableCodes.includes(code)) {
       const myLocks = await ctx.db
         .query("tableLocks")
         .withIndex("by_order", (q) => q.eq("orderCode", activeHoldKey))
         .collect();
       const hasMyLock = myLocks.some(
-        (lk) => lk.tableCode === code && lk.status === "holding" && !isExpiredTableLock(lk, now)
+        (lk) =>
+          lk.tableCode === code &&
+          lk.status === "holding" &&
+          doesLockOverlapFrame(lk.timeFrame, frame) &&
+          !isExpiredTableLock(lk, now)
       );
       if (hasMyLock) {
+        if (cleanArrival && cleanArrival !== existingHold.arrivalTime) {
+          await ctx.db.patch(existingHold._id, { arrivalTime: cleanArrival });
+        }
         return {
           holdToken: activeHoldToken,
           holdKey: activeHoldKey,
           date: dateStr,
+          timeFrame: frame,
+          arrivalTime: cleanArrival || existingHold.arrivalTime,
           tableCodes: existingHold.tableCodes,
           holdUntil: existingHold.holdUntil,
           serverNow: now,
@@ -270,7 +354,7 @@ export const acquireTableHold = mutation({
       throw new ConvexError("INVALID_TABLE_COUNT");
     }
 
-    // Kiểm tra xung đột nguyên tử trên bàn vừa chọn
+    // Kiểm tra xung đột nguyên tử CHỈ trong khung giờ đang chọn (trừ đơn cũ khóa cả ngày)
     const existingLocks = await ctx.db
       .query("tableLocks")
       .withIndex("by_date_table", (q) =>
@@ -279,6 +363,7 @@ export const acquireTableHold = mutation({
       .collect();
     for (const lk of existingLocks) {
       if (lk.orderCode === activeHoldKey) continue;
+      if (!doesLockOverlapFrame(lk.timeFrame, frame)) continue;
       if (isExpiredTableLock(lk, now)) {
         await ctx.db.delete(lk._id);
       } else {
@@ -287,11 +372,14 @@ export const acquireTableHold = mutation({
     }
 
     const holdUntil = existingHold ? existingHold.holdUntil : now + HOLD_TTL_MS;
-    const alreadyHasLock = existingLocks.some((lk) => lk.orderCode === activeHoldKey);
+    const alreadyHasLock = existingLocks.some(
+      (lk) => lk.orderCode === activeHoldKey && lk.timeFrame === frame
+    );
     if (!alreadyHasLock) {
       await ctx.db.insert("tableLocks", {
         date: dateStr,
         tableCode: code,
+        timeFrame: frame,
         status: "holding",
         orderCode: activeHoldKey,
         holdUntil,
@@ -305,6 +393,8 @@ export const acquireTableHold = mutation({
     if (existingHold) {
       await ctx.db.patch(existingHold._id, {
         tableCodes: nextCodes,
+        timeFrame: frame,
+        arrivalTime: cleanArrival || existingHold.arrivalTime,
         holdUntil,
       });
     } else {
@@ -312,6 +402,8 @@ export const acquireTableHold = mutation({
         holdKey: activeHoldKey,
         holdToken: activeHoldToken,
         date: dateStr,
+        timeFrame: frame,
+        arrivalTime: cleanArrival,
         tableCodes: nextCodes,
         holdUntil,
         createdAt: now,
@@ -327,6 +419,8 @@ export const acquireTableHold = mutation({
       holdToken: activeHoldToken,
       holdKey: activeHoldKey,
       date: dateStr,
+      timeFrame: frame,
+      arrivalTime: cleanArrival || existingHold?.arrivalTime,
       tableCodes: nextCodes,
       holdUntil,
       serverNow: now,
@@ -509,6 +603,8 @@ export const getGuestOrderStatus = query({
     return {
       orderCode: order.orderCode,
       date: order.date,
+      timeFrame: order.timeFrame,
+      arrivalTime: order.arrivalTime,
       tableCodes: order.tableCodes,
       status: effectiveStatus,
       payableAmount: order.payableAmount,
@@ -548,6 +644,8 @@ export const getOrderBasicStatus = query({
     return {
       orderCode: order.orderCode,
       date: order.date,
+      timeFrame: order.timeFrame,
+      arrivalTime: order.arrivalTime,
       status: effectiveStatus,
       payableAmount: order.payableAmount,
       holdUntil: order.holdUntil,
@@ -597,6 +695,8 @@ export const seedTables = internalMutation({
 export const holdTablesAndCreateOrderInternal = internalMutation({
   args: {
     date: v.string(),
+    timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     addons: v.array(
       v.object({
@@ -762,6 +862,12 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         ? (zonesCfgRow.value as Record<string, { depositPrice?: unknown }>)
         : {};
 
+    const frame: TimeFrameId = args.timeFrame || "B";
+    const cleanArrivalTime = args.arrivalTime?.trim().slice(0, 16) || undefined;
+    if (isFrameEndedVietnam(dateStr, frame, now)) {
+      throw new ConvexError("TIME_FRAME_ENDED");
+    }
+
     // Kiểm tra phiên tạm giữ 10 phút của chính khách (nếu có) để chuyển quyền sang đơn chính thức
     let ownCheckoutHold = null;
     const cleanHoldToken = args.holdToken?.trim();
@@ -770,7 +876,11 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
         .query("checkoutHolds")
         .withIndex("by_holdToken", (q) => q.eq("holdToken", cleanHoldToken))
         .unique();
-      if (foundHold && foundHold.date === dateStr) {
+      if (
+        foundHold &&
+        foundHold.date === dateStr &&
+        (foundHold.timeFrame || "B") === frame
+      ) {
         ownCheckoutHold = foundHold;
       }
     }
@@ -812,6 +922,9 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       for (const existingLock of existingLocks) {
         if (ownHoldKey && existingLock.orderCode === ownHoldKey) {
           await ctx.db.delete(existingLock._id);
+          continue;
+        }
+        if (!doesLockOverlapFrame(existingLock.timeFrame, frame)) {
           continue;
         }
         if (!isExpiredTableLock(existingLock, now)) {
@@ -919,11 +1032,12 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     const orderCode = generateOrderCode(now);
     const orderSecret = randomHex(24);
 
-    // 3. Atomic Write Locks + Pending Order (KHÔNG gắn hẹn giờ tự hủy 10 phút sau khi khách đã đặt xong)
+    // 3. Atomic Write Locks + Pending Order (theo đúng khung giờ A/B/C, không hẹn giờ tự hủy sau khi đặt)
     for (const code of uniqueTableCodes) {
       await ctx.db.insert("tableLocks", {
         date: dateStr,
         tableCode: code,
+        timeFrame: frame,
         status: "holding",
         orderCode,
         holdUntil: undefined,
@@ -933,6 +1047,8 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
     await ctx.db.insert("orders", {
       orderCode,
       date: dateStr,
+      timeFrame: frame,
+      arrivalTime: cleanArrivalTime,
       tableCodes: uniqueTableCodes,
       addons: normalizedAddons,
       guestName,
@@ -955,7 +1071,7 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       orderCode,
       date: dateStr,
       actor: `guest:${guestEmail}`,
-      details: `tables=${uniqueTableCodes.join(",")}; payable=${payableAmount}`,
+      details: `frame=${frame}${cleanArrivalTime ? `; arrival=${cleanArrivalTime}` : ""}; tables=${uniqueTableCodes.join(",")}; payable=${payableAmount}`,
     });
 
     return {
@@ -963,6 +1079,8 @@ export const holdTablesAndCreateOrderInternal = internalMutation({
       payableAmount,
       netAmount,
       holdUntil: postOrderHoldUntil,
+      timeFrame: frame,
+      arrivalTime: cleanArrivalTime,
       status: "PENDING",
       orderSecret,
       createdAt: now,
@@ -980,6 +1098,8 @@ const TURNSTILE_ENFORCEMENT_ENABLED = false; // Temporarily disabled per user re
 export const createVerifiedOrder = action({
   args: {
     date: v.string(),
+    timeFrame: v.optional(TIME_FRAME_VALIDATOR),
+    arrivalTime: v.optional(v.string()),
     tableCodes: v.array(v.string()),
     addons: v.array(
       v.object({
@@ -1003,6 +1123,8 @@ export const createVerifiedOrder = action({
     netAmount: number;
     holdUntil: number;
     status: string;
+    timeFrame?: string;
+    arrivalTime?: string;
     orderSecret?: string;
     createdAt?: number;
     idempotentReplay?: boolean;
@@ -1241,6 +1363,9 @@ export const markOrderPaid = internalMutation({
         .collect();
       for (const existing of existingLocks) {
         if (existing.orderCode !== orderCode) {
+          if (!doesLockOverlapFrame(existing.timeFrame, order.timeFrame)) {
+            continue;
+          }
           if (isExpiredTableLock(existing, now)) {
             expiredLocksToDelete.push(existing._id);
           } else if (!conflictTables.includes(code)) {
@@ -1299,6 +1424,7 @@ export const markOrderPaid = internalMutation({
         await ctx.db.insert("tableLocks", {
           date: order.date,
           tableCode: code,
+          timeFrame: order.timeFrame,
           status: "reserved",
           orderCode,
           holdUntil: undefined,
